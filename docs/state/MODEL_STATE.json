@@ -1,0 +1,69 @@
+{
+  "projectName": "Grid CMS Platform",
+  "updatedAt": "2026-05-21",
+  "phase": "planning-pre-implementation",
+  "stack": {
+    "frontend": "Next.js App Router",
+    "language": "TypeScript strict",
+    "styling": "Tailwind CSS with CSS variables",
+    "backend": "Supabase DB/Auth/Storage",
+    "editorExperiment": "React Grid Layout as editor-only interaction layer"
+  },
+  "coreDecisions": [
+    "Build a new repository, not the previous Chamama website repo.",
+    "Use a library-agnostic internal layout schema.",
+    "React Grid Layout may be used only in the admin editor, not in the public renderer.",
+    "Public rendering uses normal React, CSS Grid, Tailwind and theme variables.",
+    "Build the system before entering real site content.",
+    "Start with a small MVP and expand module by module."
+  ],
+  "mvpScope": [
+    "Next.js foundation",
+    "Supabase local",
+    "Basic admin shell",
+    "Pages table",
+    "Internal PageLayout schema",
+    "Grid editor spike",
+    "Widget registry",
+    "Hero widget",
+    "RichText widget",
+    "Image widget",
+    "CTA widget",
+    "Public preview renderer",
+    "Basic branding tokens",
+    "Draft/published workflow"
+  ],
+  "futureModules": [
+    "CPT builder",
+    "Taxonomies",
+    "Single/listing/archive templates",
+    "Theme system",
+    "Motion system",
+    "Advanced scrolling",
+    "Complex hero builder",
+    "Carousel of anything",
+    "Modern galleries",
+    "School timetable",
+    "Annual/period Gantt",
+    "Google Calendar integration",
+    "Role holders directory",
+    "Smart forms with Hebrew PDF and signatures",
+    "Meeting booking",
+    "Room booking",
+    "Equipment loans",
+    "Blog/newspaper",
+    "Newsletter automation",
+    "Facebook/Instagram publishing"
+  ],
+  "hardRules": [
+    "Do not introduce external CMS tools without explicit approval.",
+    "Do not persist raw React Grid Layout data as the canonical schema.",
+    "Do not import editor libraries into public renderer.",
+    "Do not perform remote Supabase writes.",
+    "Do not put service role keys in client code.",
+    "Preserve Hebrew UTF-8 and RTL support.",
+    "Use PowerShell-compatible commands in user-facing instructions.",
+    "Update PROJECT_STATE.md after meaningful changes."
+  ],
+  "nextTask": "Create the new repository, initialize Next.js, add docs, set up Supabase local, and create the first admin shell placeholder."
+}
