@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import Link from "next/link";
+import { CreatePageForm } from "@/components/admin/pages/CreatePageForm";
 import { getAdminPagesForSite } from "@/lib/cms/admin-pages";
 import { formatHebrewDateTime } from "@/lib/format/date";
 import { he } from "@/lib/i18n/he";
@@ -16,7 +17,7 @@ export default async function AdminPagesPage() {
 
   return (
     <div dir="rtl" className="space-y-6">
-      <header className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      <header>
         <div>
           <p className="text-sm font-semibold text-zinc-500">
             {he.admin.pages.eyebrow}
@@ -28,20 +29,9 @@ export default async function AdminPagesPage() {
             {he.admin.pages.description}
           </p>
         </div>
-
-        <div className="flex flex-col items-start gap-2 md:items-end">
-          <button
-            type="button"
-            disabled
-            className="cursor-not-allowed rounded-md border border-zinc-200 bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-400"
-          >
-            {he.admin.pages.newPageButton}
-          </button>
-          <p className="text-xs text-zinc-500">
-            {he.admin.pages.createNotImplemented}
-          </p>
-        </div>
       </header>
+
+      <CreatePageForm />
 
       {pages.length === 0 ? (
         <section className="rounded-lg border border-dashed border-zinc-300 bg-white p-8 text-center">

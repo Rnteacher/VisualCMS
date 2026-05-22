@@ -1,8 +1,16 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { ArchivePageButton } from "@/components/admin/pages/ArchivePageButton";
+import { DuplicatePageButton } from "@/components/admin/pages/DuplicatePageButton";
+import { PageMetadataEditor } from "@/components/admin/pages/PageMetadataEditor";
+import { PublishPageButton } from "@/components/admin/pages/PublishPageButton";
+import { StructuredLayoutEditor } from "@/components/admin/pages/StructuredLayoutEditor";
+import { GridVisualEditor } from "@/components/admin/pages/visual-editor/GridVisualEditor";
 import { getAdminPageById } from "@/lib/cms/admin-pages";
 import { formatHebrewDateTime } from "@/lib/format/date";
+import { GridPageRenderer } from "@/lib/grid-cms/renderer/GridPageRenderer";
 import { he } from "@/lib/i18n/he";
+import { normalizeGridPageLayout } from "@/lib/grid-cms/validate";
 
 const statusClasses = {
   published: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -79,6 +87,8 @@ export default async function AdminPageDetailPage({
     );
   }
 
+  const normalizedLayout = normalizeGridPageLayout(page.layout);
+
   return (
     <div dir="rtl" className="space-y-6">
       <header className="space-y-4">
@@ -101,17 +111,18 @@ export default async function AdminPageDetailPage({
               /{page.slug}
             </p>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-zinc-600">
-              {he.admin.pages.detail.readOnlyNotice}
+              {he.admin.pages.detail.editorEarlyNote}
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled
-            className="cursor-not-allowed rounded-md border border-zinc-200 bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-400"
-          >
-            {he.admin.pages.detail.editDisabled}
-          </button>
+          {page.status === "published" ? (
+            <Link
+              href={`/preview/${page.slug}`}
+              className="rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              {he.admin.pages.detail.previewLink}
+            </Link>
+          ) : null}
         </div>
       </header>
 
@@ -164,6 +175,25 @@ export default async function AdminPageDetailPage({
         </dl>
       </section>
 
+      <PageMetadataEditor
+        pageId={page.id}
+        initialTitle={page.title}
+        initialSlug={page.slug}
+        initialDescription={page.description}
+        initialSeoTitle={page.seo_title}
+        initialSeoDescription={page.seo_description}
+      />
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <PublishPageButton pageId={page.id} currentStatus={page.status} />
+        <DuplicatePageButton pageId={page.id} />
+        <ArchivePageButton pageId={page.id} currentStatus={page.status} />
+      </div>
+
+      <StructuredLayoutEditor pageId={page.id} initialLayout={normalizedLayout} />
+
+      <GridVisualEditor pageId={page.id} initialLayout={normalizedLayout} />
+
       <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-semibold text-zinc-950">
           {he.admin.pages.detail.sections.seo}
@@ -192,9 +222,23 @@ export default async function AdminPageDetailPage({
         </dl>
       </section>
 
+      <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+        <div>
+          <h2 className="text-lg font-semibold text-zinc-950">
+            {he.admin.pages.detail.sections.visualPreview}
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-zinc-600">
+            {he.admin.pages.detail.visualPreviewNote}
+          </p>
+        </div>
+        <div className="mt-4 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+          <GridPageRenderer layout={normalizedLayout} />
+        </div>
+      </section>
+
       <JsonBlock
         label={he.admin.pages.detail.sections.layoutJson}
-        value={page.layout}
+        value={normalizedLayout}
       />
       <JsonBlock
         label={he.admin.pages.detail.sections.settingsJson}

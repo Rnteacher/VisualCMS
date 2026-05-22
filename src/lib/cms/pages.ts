@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createServerClient } from "@/lib/supabase/server";
 
 export type Page = {

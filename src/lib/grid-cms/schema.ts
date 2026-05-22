@@ -1,0 +1,165 @@
+/**
+ * Internal grid layout schema — library-agnostic.
+ *
+ * This is the canonical data model stored in the database and used by the
+ * public renderer. It must not reference React Grid Layout or any other
+ * editor-only library. If a visual editor is used, it must adapt to/from
+ * this schema via an adapter layer.
+ */
+
+// ---------------------------------------------------------------------------
+// Primitives
+// ---------------------------------------------------------------------------
+
+/** Named breakpoints used for responsive layouts. */
+export type BreakpointName = "desktop" | "tablet" | "mobile";
+
+/** All supported widget types in the MVP widget registry. */
+export type WidgetType = "hero" | "richText" | "image" | "cta";
+
+// ---------------------------------------------------------------------------
+// Section settings
+// ---------------------------------------------------------------------------
+
+/**
+ * Layout and visual settings that apply to an entire grid section.
+ * Uses semantic tokens rather than raw pixel values so the renderer can
+ * map them to Tailwind classes or CSS variables.
+ */
+export type GridSectionSettings = {
+  /** Constrains the inner content width of this section. */
+  maxWidth: "narrow" | "normal" | "wide" | "full";
+  /** Background style token. */
+  background: "default" | "muted" | "dark" | "brand";
+  /** Vertical padding token (top and bottom). */
+  paddingY: "none" | "sm" | "md" | "lg" | "xl";
+};
+
+// ---------------------------------------------------------------------------
+// Responsive grid placement
+// ---------------------------------------------------------------------------
+
+/**
+ * Describes where one widget sits in the grid at a single breakpoint.
+ *
+ * Uses library-agnostic names (col/row/colSpan/rowSpan) instead of the
+ * React Grid Layout convention (x/y/w/h). An adapter layer converts between
+ * the two when the visual editor is active.
+ */
+export type WidgetPlacement = {
+  /** The widget this placement belongs to. */
+  widgetId: string;
+  /** 1-based column start position. */
+  col: number;
+  /** 1-based row start position. */
+  row: number;
+  /** Number of columns this widget spans. */
+  colSpan: number;
+  /** Number of rows this widget spans. */
+  rowSpan: number;
+};
+
+/**
+ * All breakpoint-specific placement overrides for every widget in a section.
+ * A missing breakpoint key means the renderer should fall back to the next
+ * larger breakpoint (desktop → tablet → mobile).
+ */
+export type ResponsiveGridLayouts = {
+  [B in BreakpointName]?: WidgetPlacement[];
+};
+
+// ---------------------------------------------------------------------------
+// Widget props — one type per WidgetType
+// ---------------------------------------------------------------------------
+
+export type HeroWidgetProps = {
+  heading: string;
+  subheading: string;
+  ctaLabel: string;
+  ctaHref: string;
+  backgroundImageUrl: string | null;
+  /** 0–1 overlay opacity applied over the background image. */
+  overlayOpacity: number;
+};
+
+export type RichTextWidgetProps = {
+  /** Sanitised HTML string produced by a rich-text editor. */
+  html: string;
+};
+
+export type ImageWidgetProps = {
+  src: string;
+  alt: string;
+  caption: string | null;
+  aspectRatio: "auto" | "1/1" | "4/3" | "16/9" | "3/2";
+  objectFit: "cover" | "contain";
+};
+
+export type CtaWidgetProps = {
+  heading: string;
+  body: string;
+  buttonLabel: string;
+  buttonHref: string;
+  align: "start" | "center" | "end";
+};
+
+/**
+ * Maps every WidgetType to its specific props shape.
+ * Used to make WidgetInstance generic and type-safe.
+ */
+export type WidgetPropsByType = {
+  hero: HeroWidgetProps;
+  richText: RichTextWidgetProps;
+  image: ImageWidgetProps;
+  cta: CtaWidgetProps;
+};
+
+// ---------------------------------------------------------------------------
+// Widget instance
+// ---------------------------------------------------------------------------
+
+/**
+ * A single widget placed inside a section. Carries identity, type, and props.
+ * Placement data lives separately in `GridSection.layouts` so it can vary per
+ * breakpoint without duplicating the widget record.
+ */
+export type WidgetInstance<TType extends WidgetType = WidgetType> = {
+  id: string;
+  type: TType;
+  props: WidgetPropsByType[TType];
+};
+
+// ---------------------------------------------------------------------------
+// Section
+// ---------------------------------------------------------------------------
+
+/**
+ * A grid section is the primary layout container inside a page.
+ * It holds settings that apply to the whole section, a responsive placement
+ * map for its widgets, and the widget instances themselves.
+ */
+export type GridSection = {
+  id: string;
+  type: "gridSection";
+  settings: GridSectionSettings;
+  /** Responsive placement map. Keys are breakpoints; values are arrays of
+   *  WidgetPlacement — one entry per widget in this section. */
+  layouts: ResponsiveGridLayouts;
+  /** All widget instances that belong to this section. */
+  widgets: WidgetInstance[];
+};
+
+// ---------------------------------------------------------------------------
+// Page layout (root)
+// ---------------------------------------------------------------------------
+
+/**
+ * The top-level layout object stored in the `pages.layout` JSONB column.
+ *
+ * `version` must be `1` for this shape. If the schema evolves, bump the
+ * version and write a migration/normalizer so old layouts still load.
+ */
+export type GridPageLayout = {
+  version: 1;
+  sections: GridSection[];
+};
