@@ -4,11 +4,6 @@ export function HeroWidget({ props }: { props: HeroWidgetProps }) {
   const hasBackground = Boolean(props.backgroundImageUrl);
   const overlayOpacity = Math.max(0, Math.min(1, props.overlayOpacity));
   const hasPrimaryLink = Boolean(props.ctaLabel && props.ctaHref);
-  const ctaStyle = {
-    backgroundColor: "var(--cms-color-primary, #2563eb)",
-    borderRadius: "var(--cms-btn-radius, 0.75rem)",
-    color: "#ffffff",
-  };
   const headingStyle = {
     fontFamily: "var(--cms-font-heading, 'Heebo', sans-serif)",
   };
@@ -45,8 +40,7 @@ export function HeroWidget({ props }: { props: HeroWidgetProps }) {
         {hasPrimaryLink ? (
           <a
             href={props.ctaHref}
-            className="mt-8 inline-flex px-5 py-3 text-sm font-semibold transition hover:brightness-95"
-            style={ctaStyle}
+            className="cms-themed-button mt-8 inline-flex px-5 py-3 text-sm font-semibold"
           >
             {props.ctaLabel}
           </a>

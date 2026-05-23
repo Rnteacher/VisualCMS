@@ -1,7 +1,12 @@
 import "server-only";
 
 import { createServerClient } from "@/lib/supabase/server";
-import { normalizeSiteTheme } from "@/lib/theme";
+import {
+  isAllowedThemeButtonRadius,
+  isAllowedThemeButtonStyle,
+  isAllowedThemeFontFamily,
+  normalizeSiteTheme,
+} from "@/lib/theme";
 import type { SiteTheme } from "@/lib/theme";
 
 type UpdateSiteGridGapInput = {
@@ -257,6 +262,78 @@ export async function updateSiteAccentColor({
       colors: {
         ...theme.colors,
         accent: normalizedAccentColor,
+      },
+    }),
+  });
+}
+
+type UpdateSiteTypographyFontsInput = {
+  siteSlug: string;
+  headingFontFamily: string;
+  bodyFontFamily: string;
+};
+
+export type UpdateSiteTypographyFontsResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export async function updateSiteTypographyFonts({
+  siteSlug,
+  headingFontFamily,
+  bodyFontFamily,
+}: UpdateSiteTypographyFontsInput): Promise<UpdateSiteTypographyFontsResult> {
+  if (!isAllowedThemeFontFamily(headingFontFamily)) {
+    return { ok: false, error: "invalid_font_family" };
+  }
+
+  if (!isAllowedThemeFontFamily(bodyFontFamily)) {
+    return { ok: false, error: "invalid_font_family" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      typography: {
+        ...theme.typography,
+        headingFontFamily,
+        bodyFontFamily,
+      },
+    }),
+  });
+}
+
+type UpdateSiteButtonTokensInput = {
+  siteSlug: string;
+  buttonStyle: string;
+  buttonRadius: string;
+};
+
+export type UpdateSiteButtonTokensResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export async function updateSiteButtonTokens({
+  siteSlug,
+  buttonStyle,
+  buttonRadius,
+}: UpdateSiteButtonTokensInput): Promise<UpdateSiteButtonTokensResult> {
+  if (!isAllowedThemeButtonStyle(buttonStyle)) {
+    return { ok: false, error: "invalid_button_style" };
+  }
+
+  if (!isAllowedThemeButtonRadius(buttonRadius)) {
+    return { ok: false, error: "invalid_button_radius" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      buttons: {
+        ...theme.buttons,
+        style: buttonStyle,
+        radius: buttonRadius,
       },
     }),
   });

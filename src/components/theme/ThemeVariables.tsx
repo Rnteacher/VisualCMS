@@ -15,5 +15,9 @@ export function ThemeVariables({
     fontFamily: "var(--cms-font-body, 'Assistant', sans-serif)",
   } as CSSProperties;
 
-  return <div style={style}>{children}</div>;
+  return (
+    <div data-cms-button-style={theme.buttons.style} style={style}>
+      {children}
+    </div>
+  );
 }

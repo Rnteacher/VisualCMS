@@ -1,13 +1,15 @@
 import type { CSSProperties, ReactNode } from "react";
 import { connection } from "next/server";
 import { AccentColorEditor } from "@/components/admin/design/AccentColorEditor";
+import { ButtonTokensEditor } from "@/components/admin/design/ButtonTokensEditor";
 import { GridGapEditor } from "@/components/admin/design/GridGapEditor";
 import { PrimaryColorEditor } from "@/components/admin/design/PrimaryColorEditor";
 import { SecondaryColorEditor } from "@/components/admin/design/SecondaryColorEditor";
+import { TypographyFontsEditor } from "@/components/admin/design/TypographyFontsEditor";
 import { ThemeVariables } from "@/components/theme/ThemeVariables";
 import { getSiteTheme } from "@/lib/cms/site-theme";
 import { he } from "@/lib/i18n/he";
-import type { SiteTheme } from "@/lib/theme";
+import type { ButtonStyle, SiteTheme } from "@/lib/theme";
 
 type TokenRow = {
   token: string;
@@ -102,6 +104,25 @@ function ReadOnlyColorTokens({ colors }: { colors: SiteTheme["colors"] }) {
   );
 }
 
+const BUTTON_PREVIEW_STYLES: Record<ButtonStyle, CSSProperties> = {
+  filled: {
+    background: "var(--cms-color-primary)",
+    borderRadius: "var(--cms-btn-radius)",
+    color: "var(--cms-color-surface)",
+  },
+  outline: {
+    background: "transparent",
+    borderRadius: "var(--cms-btn-radius)",
+    color: "var(--cms-color-primary)",
+    border: "2px solid var(--cms-color-primary)",
+  },
+  ghost: {
+    background: "transparent",
+    borderRadius: "var(--cms-btn-radius)",
+    color: "var(--cms-color-primary)",
+  },
+};
+
 function ThemePreview({ theme }: { theme: SiteTheme }) {
   const cardStyle: CSSProperties = {
     background: "var(--cms-color-surface)",
@@ -118,11 +139,8 @@ function ThemePreview({ theme }: { theme: SiteTheme }) {
   const bodyStyle: CSSProperties = {
     color: "var(--cms-color-muted)",
   };
-  const buttonStyle: CSSProperties = {
-    background: "var(--cms-color-primary)",
-    borderRadius: "var(--cms-btn-radius)",
-    color: "var(--cms-color-surface)",
-  };
+  const buttonStyle: CSSProperties =
+    BUTTON_PREVIEW_STYLES[theme.buttons.style] ?? BUTTON_PREVIEW_STYLES.filled;
   const secondaryBadgeStyle: CSSProperties = {
     background: "color-mix(in srgb, var(--cms-color-secondary) 12%, transparent)",
     borderColor: "var(--cms-color-secondary)",
@@ -243,6 +261,10 @@ export default async function AdminDesignPage() {
       </Section>
 
       <Section title={he.admin.design.typography}>
+        <TypographyFontsEditor
+          initialHeadingFontFamily={theme.typography.headingFontFamily}
+          initialBodyFontFamily={theme.typography.bodyFontFamily}
+        />
         <TokenTable rows={typographyRows} />
       </Section>
 
@@ -260,6 +282,10 @@ export default async function AdminDesignPage() {
       </Section>
 
       <Section title={he.admin.design.buttons}>
+        <ButtonTokensEditor
+          initialButtonStyle={theme.buttons.style}
+          initialButtonRadius={theme.buttons.radius}
+        />
         <TokenTable rows={tokenRows(theme.buttons)} />
       </Section>
     </div>

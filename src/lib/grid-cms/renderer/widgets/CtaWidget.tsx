@@ -8,11 +8,6 @@ const alignClasses: Record<CtaWidgetProps["align"], string> = {
 
 export function CtaWidget({ props }: { props: CtaWidgetProps }) {
   const hasButton = Boolean(props.buttonLabel && props.buttonHref);
-  const buttonStyle = {
-    backgroundColor: "var(--cms-color-primary, #2563eb)",
-    borderRadius: "var(--cms-btn-radius, 0.75rem)",
-    color: "#ffffff",
-  };
   const headingStyle = {
     fontFamily: "var(--cms-font-heading, 'Heebo', sans-serif)",
   };
@@ -32,8 +27,7 @@ export function CtaWidget({ props }: { props: CtaWidgetProps }) {
       {hasButton ? (
         <a
           href={props.buttonHref}
-          className="mt-6 inline-flex px-4 py-2 text-sm font-semibold transition hover:brightness-95"
-          style={buttonStyle}
+          className="cms-themed-button mt-6 inline-flex px-4 py-2 text-sm font-semibold"
         >
           {props.buttonLabel}
         </a>
