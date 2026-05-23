@@ -1,10 +1,10 @@
 # PROJECT_STATE — Grid CMS Platform
 
-Updated: 2026-05-22 (session 21 fix / RGL Stage 2B all-section rendering)
+Updated: 2026-05-23 (session 44 / theme Phase 4G minimal accent-color editor)
 
 ## Current Phase
 
-Foundation / structured layout editor — now supports creating draft pages, page metadata editing, multiple sections, section settings, `SectionEditorPanel` delegation, `WidgetEditorPanel` delegation, draft save, protected publish, safe archive, and safe duplicate. Supabase Google OAuth admin auth is in place, admin page list and page detail views read CMS pages from local Supabase, fixed Hebrew UI strings are centralized, the library-agnostic internal grid layout schema and widget registry are defined, and a public read-only GridPageRenderer renders published layouts with normal React/CSS Grid/Tailwind. The admin page list has an inline create form; the admin page detail view includes separate actions for saving metadata as draft, saving layout as draft, publishing the saved page, archiving without deletion, and duplicating into a new draft page. React Grid Layout is installed and used only inside the admin visual editor. Stage 2B enables desktop drag/resize across all sections, converts RGL layout changes back to canonical `WidgetPlacement` values per section, and saves drafts through the existing protected `/admin/pages/[pageId]/layout` route. The canonical layout schema and public preview remain library-agnostic.
+Foundation / visual page editor — page management supports creating draft pages, page metadata editing, draft layout save, protected publish, safe archive, and safe duplicate. Supabase Google OAuth admin auth is in place, admin page list and page detail views read CMS pages from local Supabase, fixed Hebrew UI strings are centralized, the library-agnostic internal grid layout schema and widget registry are defined, and a public read-only GridPageRenderer renders published layouts with normal React/CSS Grid/Tailwind. React Grid Layout is installed and used only inside the admin visual editor. The normal page detail route is now a page settings/metadata screen, not a technical editor/debug page. The protected `/admin/pages/[pageId]/editor` route provides an Elementor-like full-screen visual editor shell with click-to-add widget library, central RGL canvas, selected-section state, section management, and an inspector that edits selected widget props or selected section settings. The inspector also supports local duplicate/delete actions for selected widgets. The full-screen editor tracks dirty local changes, warns before leaving via the page-settings back button, and registers a browser `beforeunload` guard while changes are unsaved. The visual editor has a 3-button breakpoint switcher (desktop / tablet / mobile). Each breakpoint stores a separate canonical `WidgetPlacement[]` under `layouts.desktop`, `layouts.tablet`, or `layouts.mobile`. Drag or resize in any breakpoint writes only to that breakpoint. When a non-desktop breakpoint has no saved placements yet, the canvas falls back to displaying the desktop layout clamped to the breakpoint's column count (4 for mobile, 8 for tablet). The left sidebar now includes a "Responsive Tools" panel with three one-click copy actions: desktop → tablet, desktop → mobile, and tablet → mobile. Each copy action requires browser confirmation before overwriting, applies column clamping (colSpan capped to target column count; col shifted left if overflow), switches the active breakpoint to the target after copy, and marks the layout dirty. The copy helpers (`getBreakpointColumnCount`, `copyBreakpointLayout`) live in `editor-utils.ts` — pure, framework-free, no RGL dependency. The visual editor canvas now shows a device frame label bar above each section list (active breakpoint name · column count · max-width preset) and three zoom levels (100% / 75% / 50%) in the header. Zoom is applied via CSS `transform: scale()` with `transform-origin: top center` on the canvas content wrapper; it is purely visual and does not affect saved layout, RGL coordinates, or breakpoint placements. When zoom is below 100%, an amber note advises that drag/resize is best at 100%. Tablet and mobile canvases are wrapped in a visible device frame (rounded corners, ring, shadow, three-dot header bar) to visually distinguish the constrained canvas from the desktop full-width canvas. The public renderer reads the same canonical breakpoint placements with CSS-only responsive wrappers: mobile uses 4 columns by default, tablet uses 8 columns from `md`, and desktop uses 12 columns from `lg`. Visual editing still saves canonical `GridPageLayout` through the existing protected `/admin/pages/[pageId]/layout` route; no raw RGL layout is persisted. The canonical layout schema and public preview remain library-agnostic and RGL-free.
 
 ## Product Goal
 
@@ -250,6 +250,50 @@ Fixes applied:
 2. Start Next: `npm run dev`
 3. Open `http://localhost:3000/preview/home` or another published page slug
 4. Expected: the public route renders the published page title and the page layout through the read-only GridPageRenderer. If no published page exists for the slug, it renders a Hebrew not-found state.
+
+### Responsive breakpoint editor
+
+1. Ensure Supabase local is running: `supabase start`
+2. Start Next: `npm run dev`
+3. Log in and open any page in the full-screen visual editor
+4. The editor header should show a segmented 3-button switcher: **מחשב / טאבלט / מובייל**
+5. Switching to **טאבלט** with no saved tablet placements should show an amber note ("פריסה זו מבוססת על פריסת מחשב...") and display clamped desktop placements (max 8 cols)
+6. Dragging or resizing a widget in tablet mode should dismiss the fallback note on next drag (tablet layout is now saved) and write only to `layouts.tablet`
+7. Switching to **מובייל** should similarly fall back to desktop at 4 cols until a drag occurs
+8. Saving via "שמירה כטיוטה" should persist all three breakpoint arrays independently in the canonical `GridPageLayout`
+9. Canvas widths: desktop fills the panel, tablet is capped at 768 px, mobile at 390 px
+
+### Breakpoint copy actions
+
+1. Ensure Supabase local is running: `supabase start`
+2. Start Next: `npm run dev`
+3. Log in and open any page in the full-screen visual editor
+4. Add at least one widget in desktop mode so desktop placements exist
+5. In the left sidebar, scroll to **"כלי פריסה רספונסיבית"**
+6. Click **"העתק מחשב ← טאבלט"** — confirm the dialog
+   - Expected: active breakpoint switches to **טאבלט**; canvas shows copied placements clamped to 8 columns; the amber fallback note is gone (placements now exist for tablet)
+7. Adjust a widget position in tablet mode, then click **"העתק טאבלט ← מובייל"** — confirm the dialog
+   - Expected: active breakpoint switches to **מובייל**; canvas shows clamped tablet placements (max 4 cols)
+8. Switch back to **מחשב** — confirm desktop placements are unchanged
+9. Save draft. Refresh the page. Reopen the editor. Confirm all three breakpoint placement arrays persisted.
+10. Test that a widget at col 10, colSpan 3 on desktop copies to tablet as col 6, colSpan 2 (clamped to 8 cols) and mobile as col 1, colSpan 1 (clamped to 4 cols).
+11. Test cancelling the confirmation dialog — confirm no layout change occurs and active breakpoint does not switch.
+
+### Visual responsive preview polish
+
+1. Ensure Supabase local is running: `supabase start`
+2. Start Next: `npm run dev`
+3. Log in and open any page in the full-screen visual editor
+4. Confirm a device frame label bar appears above the sections list showing e.g. **"מחשב · 12 עמודות"**
+5. Switch to **טאבלט** — label should read **"טאבלט · 8 עמודות · 768px"** and the canvas should be wrapped in a device frame (ring + shadow + three-dot bar)
+6. Switch to **מובייל** — label should read **"מובייל · 4 עמודות · 390px"** with a narrower device frame (390 px max-width)
+7. In the header, click **75%** — confirm canvas visually scales down to 75%; amber "editing best at 100%" note appears; zoom level chip highlights as active
+8. Click **50%** — canvas scales further; note remains
+9. Click **100%** — canvas returns to normal; note disappears
+10. Drag/resize a widget at 100% zoom — confirm layout change saves correctly
+11. Save draft at 75% zoom — confirm saved layout is identical to what was saved at 100%; layout is NOT scaled
+12. Refresh and re-open editor — confirm zoom resets to 100% on load (zoom is local UI state, not persisted)
+13. Open `/preview/[slug]` — confirm public preview renders normally with no RGL dependency
 
 ### Hebrew UI string scan
 
@@ -2046,12 +2090,2266 @@ rg "sections\[0\]|firstSection|slice\(0,\s*1\)|slice" src/components/admin/pages
 
 Result: no matches.
 
+## Editor Mode Toggle — Session 22
+
+### Status
+
+The admin page detail view now shows one layout editor at a time. A new client
+wrapper lets the user choose between the structured editor and the visual
+editor without changing either editor's save behavior.
+
+Scope:
+- UX-only mode toggle.
+- Structured editor remains the content/settings-oriented editor.
+- Visual editor remains the desktop positioning editor.
+- Both editors continue to receive the same normalized canonical
+  `GridPageLayout`.
+- Both editors continue to save drafts through the existing protected
+  `POST /admin/pages/[pageId]/layout` route.
+- No new save routes, schema changes, public renderer changes, preview changes,
+  or raw RGL persistence were added.
+- Unsaved changes are not autosynced between modes; the UI now tells users to
+  save before switching.
+
+### Files Created
+
+- `src/components/admin/pages/PageLayoutEditorTabs.tsx` — client wrapper that
+  owns `"structured" | "visual"` mode state, renders tab buttons and guidance
+  copy, and mounts only the selected editor.
+
+### Files Updated
+
+- `src/app/admin/pages/[pageId]/page.tsx` — replaces separate
+  `StructuredLayoutEditor` and `GridVisualEditor` rendering with
+  `PageLayoutEditorTabs`, while leaving metadata, publish/archive/duplicate,
+  persisted visual preview, and JSON debug sections unchanged.
+- `src/lib/i18n/he.ts` — adds fixed Hebrew labels and notes for the editor mode
+  toggle.
+- `docs/state/PROJECT_STATE.md` — documents the session, validation, scans,
+  manual test notes, and next recommended step.
+
+### Validation — Session 22
+
+```
+npx next typegen  -> success
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+Forbidden RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Full RGL presence scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src
+```
+
+Result: matches only in
+`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual flow:
+
+1. Open page detail.
+2. Confirm only one editor is visible at a time.
+3. Switch to structured editor.
+4. Edit content, props, or section settings and save draft.
+5. Switch to visual editor.
+6. Drag or resize widgets and save draft.
+7. Refresh and confirm both editors show the saved canonical layout.
+8. Confirm public preview still renders through `GridPageRenderer`.
+
+## Grid Direction and Width Parity Fix — Session 23
+
+### Status
+
+The visual editor and public/admin preview now interpret desktop grid
+coordinates the same way. The canonical coordinate decision is explicit:
+`col: 1` means the leftmost grid column and `col: 12` means the rightmost grid
+column, even in the RTL admin/site context.
+
+### Behavior
+
+- `SectionRenderer` keeps section chrome/content inheritance compatible with
+  RTL pages, but the CSS grid wrapper that interprets `col`, `row`, `colSpan`,
+  and `rowSpan` is forced to `dir="ltr"`.
+- Each widget wrapper inside the renderer grid restores `dir="rtl"` so Hebrew
+  widget content remains readable and right-to-left.
+- The visual editor already uses an LTR RGL canvas; it now also restores
+  `dir="rtl"` on each widget item.
+- Renderer and visual editor now share the same section max-width helper, so
+  `narrow`, `normal`, `wide`, and `full` section settings constrain the visual
+  canvas and preview with the same Tailwind width tokens.
+- The visual editor canvas wrapper mirrors the renderer's `mx-auto w-full px-4
+  sm:px-6 lg:px-8` inner section structure before measuring the RGL canvas.
+- No raw RGL `x/y/w/h` values are persisted. Saves still post canonical
+  `GridPageLayout` to the existing protected `/layout` route.
+
+### Files Created
+
+- `src/lib/grid-cms/section-style.ts` — shared pure section style helpers:
+  `getSectionMaxWidthClass`, `getSectionPaddingYClass`, and
+  `getSectionBackgroundClass`.
+
+### Files Updated
+
+- `src/lib/grid-cms/renderer/SectionRenderer.tsx` — uses shared section style
+  helpers, forces the placement grid to LTR, and restores RTL direction on
+  widget wrappers.
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx` —
+  uses the shared max-width helper, wraps the RGL canvas with the same section
+  width/padding structure as the renderer, and keeps widget content RTL.
+- `src/lib/i18n/he.ts` — adds fixed Hebrew visual-editor guidance explaining
+  LTR grid coordinates, section-width parity, and RTL widget content.
+- `docs/state/PROJECT_STATE.md` — documents the parity fix, validation, scans,
+  and manual test notes.
+
+### Validation — Session 23
+
+```
+npx next typegen  -> success
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+Forbidden RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Full RGL presence scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src
+```
+
+Result: matches only in
+`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual flow:
+
+1. Create a section with two widgets.
+2. Set one widget to `col=1`, `colSpan=6`.
+3. Set another widget to `col=7`, `colSpan=6`.
+4. Confirm visual editor and preview show the same left/right placement.
+5. Change section `maxWidth` to `narrow`, `normal`, `wide`, and `full`.
+6. Confirm visual editor canvas width changes in the same way as preview.
+7. Drag or resize in the visual editor, save, and refresh.
+8. Confirm preview matches saved positions.
+9. Confirm text inside widgets remains RTL/readable.
+
+## Elementor-like Visual Editor Route — Session 24
+
+### Product Direction Change
+
+The normal admin page detail route is no longer the place for technical layout
+editing, structured editor controls, admin preview panels, or JSON debugging.
+The desired page editing flow is now closer to Elementor:
+
+- `/admin/pages` for page listing.
+- `/admin/pages/[pageId]` for page settings, metadata, status, and actions.
+- `/admin/pages/[pageId]/editor` for the full-screen visual layout editor.
+- Widget library sidebar, central visual canvas, and inspector sidebar in the
+  editor route.
+- No JSON display in the normal page detail UI.
+
+### Status
+
+The protected full-screen visual editor route exists and the normal page detail
+route has been simplified to page settings/metadata. The full-screen editor
+uses the existing canonical visual editor behavior and keeps saving through the
+existing protected layout route.
+
+### Files Created
+
+- `src/app/admin/pages/[pageId]/editor/page.tsx` — protected server route that
+  fetches the CMS page by id, normalizes `page.layout`, and renders the
+  full-screen visual editor shell.
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` —
+  client shell with top bar, back-to-settings link, page title/status, save
+  draft button, widget library placeholder, central canvas, and inspector
+  placeholder.
+
+### Files Updated
+
+- `src/app/admin/pages/[pageId]/page.tsx` — now acts as a page
+  settings/metadata screen. It keeps metadata editing, publish/archive/duplicate
+  actions, the public preview link for published pages, and a link to open the
+  visual editor. It no longer renders `PageLayoutEditorTabs`,
+  `StructuredLayoutEditor`, `GridVisualEditor`, read-only admin preview, Layout
+  JSON, or Settings JSON.
+- `src/components/admin/pages/visual-editor/GridVisualEditor.tsx` — can now be
+  embedded as a canvas with controlled canonical `GridPageLayout` state, while
+  preserving the original panel/default behavior for fallback use.
+- `src/lib/i18n/he.ts` — adds fixed Hebrew strings for page settings,
+  open-visual-editor action, full-screen editor top bar, widget library, and
+  inspector placeholder.
+- `docs/state/PROJECT_STATE.md` — documents the UX direction change,
+  validation, scans, manual test notes, and next recommended step.
+
+### Notes
+
+- Structured editor code remains in the repository as an internal/fallback
+  implementation, but it is no longer rendered in the normal page detail UI.
+- The full-screen editor route remains under `/admin/**`, so it is protected by
+  the existing admin proxy.
+- The visual editor still stores canonical `GridPageLayout` and does not persist
+  raw RGL `x/y/w/h`.
+- No database schema, save route, public renderer, or preview route changes were
+  made.
+
+### Validation — Session 24
+
+```
+npx next typegen  -> success
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success
+  /admin/pages/[pageId]/editor -> dynamic protected admin route
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+Forbidden RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Full RGL presence scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src
+```
+
+Result: matches only in
+`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual flow:
+
+1. Open `/admin/pages`.
+2. Open a page detail route.
+3. Confirm the page detail now shows page settings, not technical editor/debug
+   UI.
+4. Click open visual editor.
+5. Confirm `/admin/pages/[pageId]/editor` opens.
+6. Confirm the full-screen editor shell appears.
+7. Confirm the widget sidebar appears.
+8. Confirm the central grid canvas appears.
+9. Confirm the inspector/sidebar placeholder appears.
+10. Drag or resize widgets in the canvas.
+11. Save draft.
+12. Return to page settings.
+13. Publish.
+14. Confirm public preview renders.
+15. Confirm no JSON debug is visible in normal UI.
+
+## Visual Inspector Widget Prop Editing — Session 25
+
+### Status
+
+The full-screen visual editor now supports selecting widgets directly from the
+canvas and editing their content/settings in the inspector panel. This makes the
+visual editor usable for basic widget content editing without returning to the
+structured fallback editor.
+
+### Behavior
+
+- `VisualPageEditorShell` owns local canonical `GridPageLayout` state, selected
+  widget state, and top-bar draft save state.
+- The top-bar save button still posts `{ layout }` to the existing protected
+  `POST /admin/pages/[pageId]/layout` route.
+- `GridVisualEditor` accepts controlled layout props plus selected widget props
+  and emits canonical layout changes upward.
+- `GridVisualSectionEditor` accepts selected widget state and selection
+  callbacks. Clicking a widget selects it and applies a visible selection ring.
+- The inspector shows a no-selection prompt until a widget is selected.
+- When a widget is selected, the inspector shows the widget type label and
+  renders the existing `WidgetPropsEditor`.
+- Inspector field changes call `updateWidgetProps`, update local canonical
+  layout immediately, and mark the draft as changed.
+- Placement remains visual via drag/resize; raw RGL `x/y/w/h` is still never
+  stored.
+- Widget insertion from the library sidebar remains a placeholder for the next
+  task.
+
+### Files Updated
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` — owns
+  selected widget state, looks up selected widgets, renders `WidgetPropsEditor`
+  in the inspector, and applies prop edits through `updateWidgetProps`.
+- `src/components/admin/pages/visual-editor/GridVisualEditor.tsx` — passes
+  selected widget state and selection callbacks down to section editors while
+  keeping controlled canonical layout updates.
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx` —
+  makes widget frames selectable and visually highlights the selected widget.
+- `src/lib/grid-cms/editor-utils.ts` — adds pure `findWidgetById(layout,
+  widgetId)` helper for editor-side selection lookup.
+- `src/lib/i18n/he.ts` — adds fixed Hebrew strings for selected widget state,
+  no-selection prompt, and inspector widget settings title.
+- `docs/state/PROJECT_STATE.md` — documents inspector editing, validation,
+  scans, manual test notes, and next recommended step.
+
+### Validation — Session 25
+
+```
+npx next typegen  -> success
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+Forbidden RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Full RGL presence scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src
+```
+
+Result: matches only in
+`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual flow:
+
+1. Open `/admin/pages/[pageId]/editor`.
+2. Click a widget in the canvas.
+3. Confirm inspector shows that widget's editable fields.
+4. Edit hero heading/subheading or CTA text.
+5. Confirm canvas updates immediately.
+6. Drag or resize the selected widget.
+7. Confirm selection outline remains or can be reselected.
+8. Save draft from the top bar.
+9. Refresh and confirm props persisted.
+10. Confirm page settings route remains clean.
+11. Confirm public preview renders edited content after publish.
+12. Confirm no raw RGL is stored.
+
+## Visual Widget Insertion — Session 26
+
+### Status
+
+The full-screen visual editor now supports click-to-add widget insertion from
+the widget library sidebar. New widgets are inserted into the selected section,
+or the first section when no section is selected. If a page has no sections, the
+editor creates a default section first and inserts the widget there.
+
+### Behavior
+
+- `VisualPageEditorShell` now owns selected/current section state in addition to
+  canonical layout state, selected widget state, and top-bar draft save state.
+- Selecting a widget also selects its owning section via `findWidgetById`.
+- Clicking a section selects that section and clears a selected widget from a
+  different section.
+- Widget library entries for `hero`, `richText`, `image`, and `cta` are active
+  buttons.
+- Adding a widget updates local canonical `GridPageLayout`, selects the newly
+  inserted widget, selects the insertion section, and opens the inspector for
+  the new widget immediately.
+- Insertion uses canonical `WidgetPlacement` values only. It does not store raw
+  RGL `x/y/w/h`.
+- The sidebar remains click-to-add; drag-from-sidebar is not implemented.
+- Draft saving still posts the full canonical layout to the existing protected
+  `POST /admin/pages/[pageId]/layout` route.
+
+### Files Updated
+
+- `src/lib/grid-cms/editor-utils.ts` — adds
+  `addWidgetToTargetSection(layout, sectionIdOrNull, widgetType)`, which creates
+  a default section when needed, falls back to the first section when no target
+  is selected, stacks the widget below existing desktop placements, and returns
+  the new layout plus inserted widget/section ids.
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` — tracks
+  selected section state, activates the widget library buttons, inserts widgets
+  into the current target section, and selects newly inserted widgets.
+- `src/components/admin/pages/visual-editor/GridVisualEditor.tsx` — passes
+  selected section state and selection callbacks to section editors.
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx` —
+  makes sections selectable, highlights the selected section, and keeps widget
+  clicks tied to both widget and section selection.
+- `src/lib/i18n/he.ts` — adds fixed Hebrew UI strings for add-widget and
+  selected-section sidebar states.
+- `docs/state/PROJECT_STATE.md` — documents visual widget insertion,
+  validation, scans, manual test notes, and the next recommended step.
+
+### Validation — Session 26
+
+```
+npx next typegen  -> success
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+Forbidden RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Full RGL presence scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src
+```
+
+Result: matches only in
+`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual flow:
+
+1. Open `/admin/pages/[pageId]/editor`.
+2. If the page has no sections, click Hero in the widget library.
+3. Confirm a section is created and Hero appears in the canvas.
+4. Confirm Hero is selected and the inspector opens.
+5. Edit Hero props.
+6. Add CTA to the same section.
+7. Select another section if available, then add Image.
+8. Confirm widgets are inserted into the selected section.
+9. Drag or resize newly added widgets.
+10. Save draft.
+11. Refresh and confirm all inserted widgets persisted.
+12. Confirm no raw RGL is stored.
+13. Confirm public preview renders after publish.
+
+## Visual Section Management — Session 27
+
+### Status
+
+The full-screen visual editor now supports basic section management. Users can
+add sections, select sections from the canvas, edit selected section settings in
+the inspector, and remove a selected section when more than one section exists.
+
+### Behavior
+
+- `VisualPageEditorShell` reuses the existing pure section helpers:
+  `addSection`, `removeSection`, and `updateSectionSettings`.
+- The left sidebar now includes an Add Section action above the widget library.
+- Adding a section appends a default section, selects it, clears selected widget
+  state, and marks the local draft as changed.
+- Clicking or focusing a section selects it and clears widget selection so the
+  inspector can show section settings.
+- Clicking a widget still selects both the widget and its owning section; widget
+  selection takes priority in the inspector.
+- The inspector shows widget props when a widget is selected, selected-section
+  settings when only a section is selected, and the no-selection placeholder
+  otherwise.
+- The section inspector edits `maxWidth`, `background`, and `paddingY` using
+  the canonical `GridSectionSettings` values and existing translated option
+  labels.
+- Section setting changes update local canonical `GridPageLayout` immediately.
+- The visual section canvas now reflects `maxWidth`, `background`, and
+  `paddingY` so section setting changes are visible before saving.
+- Removing a section requires browser confirmation, is disabled for the last
+  remaining section, clears widget selection, and selects the first remaining
+  section when possible.
+- Draft saving still posts the full canonical layout to the existing protected
+  `POST /admin/pages/[pageId]/layout` route.
+- No raw RGL `x/y/w/h` values are persisted.
+
+### Files Updated
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` — adds
+  visual-editor section management controls, selected-section inspector mode,
+  safe remove-section behavior, and section setting updates through canonical
+  helpers.
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx` —
+  makes section padding/background settings visible in the canvas and preserves
+  selected section highlighting.
+- `src/lib/i18n/he.ts` — adds fixed Hebrew strings for Add Section, section
+  inspector labels, remove-section confirmation, and last-section protection.
+- `docs/state/PROJECT_STATE.md` — documents visual section management,
+  validation, scans, manual test notes, and next recommended step.
+
+### Validation — Session 27
+
+```
+npx next typegen  -> success
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+Forbidden RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Full RGL presence scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src
+```
+
+Result: matches only in
+`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual flow:
+
+1. Open `/admin/pages/[pageId]/editor`.
+2. Add a section from the visual editor sidebar.
+3. Confirm the new section appears and is selected.
+4. Change maxWidth, background, and padding in the inspector.
+5. Confirm the canvas updates immediately.
+6. Add widgets into the selected section.
+7. Select another section and add widgets there.
+8. Remove a section when more than one exists.
+9. Confirm the last section cannot be removed.
+10. Save draft.
+11. Refresh and confirm sections, settings, and widgets persisted.
+12. Confirm public preview renders after publish.
+13. Confirm no raw RGL is stored.
+
+## Visual Widget Actions — Session 28
+
+### Status
+
+The full-screen visual editor inspector now supports duplicate and delete
+actions for the selected widget. Users can manage widget instances directly in
+the visual editor without returning to the structured fallback editor.
+
+### Behavior
+
+- `removeWidgetFromLayout(layout, widgetId)` remains the canonical delete
+  helper and removes the widget plus all matching placements from every
+  breakpoint in every section.
+- `duplicateWidgetInLayout(layout, widgetId)` was added as a pure helper. It
+  finds the source widget and section, creates a fresh widget id, copies the
+  source widget type and props, inserts the duplicate into the same section, and
+  creates a desktop placement below the existing occupied rows in that section.
+- Duplicate keeps tablet/mobile untouched for now because the visual editor is
+  still desktop-only.
+- The selected-widget inspector now includes a small action area above the prop
+  editor.
+- Duplicate updates local canonical `GridPageLayout`, selects the duplicate,
+  keeps the duplicate's section selected, and immediately shows the duplicate's
+  props in the inspector.
+- Delete requires browser confirmation, updates local canonical
+  `GridPageLayout`, clears selected widget state, and keeps the previous section
+  selected when possible.
+- Actions are local until the user saves the draft from the top bar.
+- Draft saving still posts the full canonical layout to the existing protected
+  `POST /admin/pages/[pageId]/layout` route.
+- No raw RGL `x/y/w/h` values are persisted.
+
+### Files Updated
+
+- `src/lib/grid-cms/editor-utils.ts` — adds
+  `duplicateWidgetInLayout(layout, widgetId)` and reuses existing widget removal
+  behavior.
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` — adds
+  duplicate/delete actions to the selected-widget inspector and wires them to
+  canonical layout helpers.
+- `src/lib/i18n/he.ts` — adds fixed Hebrew strings for widget actions,
+  duplicate/delete labels, confirmation, and status/error text.
+- `docs/state/PROJECT_STATE.md` — documents widget actions, validation, scans,
+  manual test notes, and next recommended step.
+
+### Validation — Session 28
+
+```
+npx next typegen  -> success
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+Forbidden RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Full RGL presence scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src
+```
+
+Result: matches only in
+`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual flow:
+
+1. Open `/admin/pages/[pageId]/editor`.
+2. Add a Hero widget.
+3. Select the Hero.
+4. Duplicate it from the inspector.
+5. Confirm the duplicate appears in the same section below existing widgets.
+6. Confirm the duplicate is selected.
+7. Edit duplicate props.
+8. Delete the duplicate.
+9. Confirm the canvas updates immediately.
+10. Delete another widget.
+11. Save draft.
+12. Refresh and confirm changes persisted.
+13. Confirm no raw RGL is stored.
+14. Confirm public preview renders after publish.
+
+## Visual Editor Dirty-State Guard — Session 29
+
+### Status
+
+The full-screen visual editor now tracks local unsaved layout changes and warns
+before the user leaves the editor through the page-settings back action or by
+refreshing/closing the browser tab.
+
+### Behavior
+
+- `VisualPageEditorShell` owns an `isDirty` flag alongside canonical layout
+  state, selected section state, selected widget state, and save state.
+- `isDirty` starts as `false` and is reset to `false` whenever a fresh
+  `initialLayout` is loaded.
+- The shell marks dirty on every local canonical layout mutation:
+  drag/resize layout changes, widget prop edits, widget add/delete/duplicate,
+  section add/remove, and section settings changes.
+- A successful draft save clears `isDirty`.
+- A failed draft save keeps `isDirty` true and shows a dirty-aware failure
+  message.
+- The top bar shows clear saved/unsaved/saving/error state near the save button.
+- The old back-to-settings `Link` is now a guarded client button. When dirty,
+  it asks for browser confirmation before calling `router.push`.
+- While dirty, the shell registers a `beforeunload` listener so browser refresh,
+  tab close, or hard navigation receives the standard browser warning.
+- The guard is intentionally narrow: it covers the explicit back button and
+  browser unload. It does not add custom app-wide route interception.
+- Draft saving still posts the full canonical layout to the existing protected
+  `POST /admin/pages/[pageId]/layout` route.
+- No raw RGL `x/y/w/h` values are persisted.
+
+### Files Updated
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` — adds
+  dirty tracking, guarded back-to-settings navigation, top-bar state indicators,
+  and a `beforeunload` guard while dirty.
+- `src/lib/i18n/he.ts` — adds fixed Hebrew strings for unsaved changes,
+  all-saved state, leave-without-saving confirmation, save-before-leaving note,
+  and dirty save failure copy.
+- `docs/state/PROJECT_STATE.md` — documents dirty-state behavior, validation,
+  scans, manual test notes, and next recommended step.
+
+### Validation — Session 29
+
+```
+npx next typegen  -> success
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+Forbidden RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Full RGL presence scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src
+```
+
+Result: matches only in
+`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual flow:
+
+1. Open `/admin/pages/[pageId]/editor`.
+2. Add a widget.
+3. Confirm dirty/unsaved indicator appears.
+4. Try going back to page settings.
+5. Confirm warning appears.
+6. Cancel and confirm staying in editor.
+7. Save draft.
+8. Confirm dirty indicator clears.
+9. Try going back again and confirm no warning.
+10. Make another unsaved change.
+11. Try browser refresh.
+12. Confirm browser warns.
+13. Confirm no warning after save.
+14. Confirm save failure keeps dirty state if possible.
+
+## Responsive Public Renderer — Session 31
+
+### Status
+
+The public `GridPageRenderer` / `SectionRenderer` now renders canonical
+responsive breakpoint placements with normal React, CSS Grid, and Tailwind. The
+renderer remains library-agnostic and does not import React Grid Layout.
+
+### Behavior
+
+- `SectionRenderer` reads `section.layouts.desktop`, `section.layouts.tablet`,
+  and `section.layouts.mobile`.
+- The placement grid keeps canonical LTR coordinates with `dir="ltr"`.
+- Widget wrappers restore RTL content direction with `dir="rtl"`.
+- Grid column counts are responsive:
+  - mobile/default: 4 columns
+  - tablet/`md`: 8 columns
+  - desktop/`lg`: 12 columns
+- Each widget renders three breakpoint-specific placement wrappers:
+  mobile, tablet, and desktop.
+- Tailwind visibility classes ensure only one wrapper is visible at a time:
+  mobile below `md`, tablet from `md` to below `lg`, desktop from `lg` upward.
+- Each wrapper uses inline CSS Grid placement for its own canonical breakpoint
+  placement.
+- Current widgets are server-compatible and stateless, so duplicate hidden
+  wrappers are acceptable for now. A code comment notes that future interactive
+  widgets may need a single-instance responsive placement strategy.
+- Fallback behavior is display-only and does not mutate persisted layout:
+  - mobile uses mobile placement if present, else tablet, else desktop, clamped
+    to 4 columns.
+  - tablet uses tablet placement if present, else desktop, clamped to 8 columns.
+  - desktop uses desktop placement.
+- No raw RGL `x/y/w/h` values are used or persisted.
+
+### Files Created
+
+- `src/lib/grid-cms/renderer/responsive-placement.ts` — pure renderer helper
+  for resolving breakpoint placement fallback and clamping placements to the
+  active public column count.
+
+### Files Updated
+
+- `src/lib/grid-cms/renderer/SectionRenderer.tsx` — renders responsive
+  breakpoint wrappers and uses `grid-cols-4 md:grid-cols-8 lg:grid-cols-12`.
+- `docs/state/PROJECT_STATE.md` — documents responsive public rendering,
+  fallback behavior, validation, scans, manual test notes, and next recommended
+  step.
+
+### Validation — Session 31
+
+```
+npx next typegen  -> success
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+Forbidden RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Full RGL presence scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src
+```
+
+Result: matches only in
+`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual flow:
+
+1. In the visual editor, create different placements for desktop, tablet, and
+   mobile.
+2. Save draft.
+3. Publish the page.
+4. Open `/preview/[slug]`.
+5. Resize the browser and confirm desktop width shows desktop placement.
+6. Confirm tablet width shows tablet placement.
+7. Confirm mobile width shows mobile placement.
+8. Confirm fallback works when tablet/mobile placement is empty.
+9. Confirm Hebrew text remains RTL.
+10. Confirm no RGL dependency exists in preview/renderer.
+
+## Theme / Branding Architecture Plan — Session 34
+
+### Status
+
+A comprehensive planning document for the global branding / design token
+architecture has been created. This is documentation only — no runtime changes,
+no migrations, no new routes, no packages, no database schema changes were made.
+
+### File Created
+
+- `docs/theme-branding-plan.md` — 14-section architecture planning document
+  covering:
+  1. **Purpose** — global branding / design token system for the CMS platform
+  2. **Non-goals** — no runtime implementation in this session
+  3. **Guiding constraints** — Hebrew/RTL compatibility, no extra packages, CSS
+     custom property strategy, server-component-first injection
+  4. **`SiteTheme` TypeScript model** — `ColorPalette`, `TypographyTokens`,
+     `RadiusTokens`, `SpacingTokens`, `ShadowTokens`, `ButtonTokens`; full
+     TypeScript type definitions for all token groups
+  5. **Storage recommendation** — `site_settings` table, Option A for MVP: one
+     row per site with `theme jsonb` + `branding jsonb` columns; no migration
+     created yet
+  6. **CSS custom property naming** — `--cms-color-primary`,
+     `--cms-font-heading`, `--cms-grid-gap`, etc.; all properties namespaced
+     under `--cms-` to avoid conflicts
+  7. **Future file structure** — `src/lib/theme/schema.ts`,
+     `src/lib/theme/default-theme.ts`, `src/lib/theme/css-vars.ts`,
+     `src/lib/cms/site-theme.ts`,
+     `src/components/theme/ThemeVariables.tsx`
+  8. **`buildCssVars(theme: SiteTheme): React.CSSProperties`** — pure mapping
+     function for CSS variable injection via a Server Component
+  9. **Hebrew-compatible Google Fonts** — Assistant, Heebo, Rubik, Varela
+     Round, Secular One, Alef, Noto Sans Hebrew; `next/font/google` CSS
+     variable mode
+  10. **7 named theme presets** — `clean`, `pleasant`, `formal`, `playful`,
+      `subversive`, `newspaper`, `high_tech`
+  11. **Widget integration notes** — how widgets consume `--cms-color-primary`
+      etc. without hard-coding values
+  12. **5-phase implementation plan** — pure TS → Supabase migration → renderer
+      → admin UI → deep widget integration
+  13. **Safety boundaries table** — which files may/must not create CSS vars or
+      import theme helpers
+  14. **Validation checklist + next concrete coding task** — Phase 1 only:
+      `schema.ts` + `default-theme.ts` + `css-vars.ts`, pure TypeScript, no DB
+
+### Key Decisions Recorded
+
+- **Storage model**: `site_settings` table (Option A) — one row per site, JSONB
+  columns `theme` and `branding`; recommended for MVP.
+- **CSS injection**: a `ThemeVariables` Server Component applies
+  `<div style={buildCssVars(theme)}>` in the layout, so tokens are available
+  as CSS custom properties everywhere without client JS.
+- **Font strategy**: `next/font/google` with CSS variable mode; Hebrew fonts
+  (Heebo, Assistant, Rubik, etc.) are first-class considerations.
+- **Phase 1 boundary**: `schema.ts` + `default-theme.ts` + `css-vars.ts` are
+  pure TypeScript, no Supabase, no migrations, no runtime changes.
+
+### Validation — Session 34
+
+```
+npx next typegen  → ✓ Types generated successfully
+npx tsc --noEmit  → 0 errors
+npm run build     → ✓ success, 19 routes, all clean
+Hebrew scan       → no matches outside src/lib/i18n/he.ts
+RGL boundary scan → no matches (renderer/schema/preview clean)
+RGL full scan     → matches only in GridVisualSectionEditor.tsx (expected)
+```
+
+## Theme Phase 1 Pure TypeScript Layer - Session 35
+
+### Status
+
+Phase 1 of the theme / branding architecture is implemented as a pure
+TypeScript layer. This session created only framework-agnostic theme types,
+default token values, and a CSS custom property mapping helper.
+
+No database migrations were created. No Supabase schema changes were made. No
+routes, public renderer behavior, widget renderers, admin UI, packages, React
+components, RGL imports, or Supabase imports were added.
+
+### Files Created
+
+- `src/lib/theme/schema.ts` - exports `ThemeVersion`, `ColorPalette`,
+  `TypographyTokens`, `RadiusTokens`, `SpacingTokens`, `ShadowTokens`,
+  `ButtonStyle`, `ButtonTokens`, and `SiteTheme`.
+- `src/lib/theme/default-theme.ts` - exports `DEFAULT_THEME: SiteTheme` with a
+  conservative neutral blue-gray palette, Heebo headings, Assistant body text,
+  valid CSS lengths/shadows, and filled button style.
+- `src/lib/theme/css-vars.ts` - exports pure
+  `buildCssVars(theme: SiteTheme): Record<string, string>`, mapping every
+  `SiteTheme` token to the required `--cms-*` custom property.
+- `src/lib/theme/index.ts` - pure barrel export for theme types,
+  `DEFAULT_THEME`, and `buildCssVars`.
+
+### Validation - Session 35
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, 19 app routes)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/theme src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Next Recommended Step
+
+Create the Supabase `site_settings` migration and seed default theme for
+`local-site`, then add a server-only `getSiteTheme(siteSlug)` loader that
+normalizes theme JSON against `DEFAULT_THEME`.
+
+## Theme Phase 2 Storage + Loader - Session 36
+
+### Status
+
+Theme Phase 2 is implemented as local Supabase storage plus a server-only read
+layer. The theme can now be stored in `public.site_settings.theme`, seeded for
+`local-site`, read through a CMS helper, and normalized against
+`DEFAULT_THEME` before use.
+
+No public renderer integration was added. `/preview/[slug]` is not wrapped with
+theme variables yet. No admin UI, routes, page save routes, packages, client
+Supabase imports, RGL imports, or widget renderer changes were added.
+
+### Migration
+
+- `supabase/migrations/20260523144644_site_settings_theme.sql`
+  - Creates `public.site_settings` if it does not exist.
+  - Adds the Phase 2 `theme jsonb not null default '{}'::jsonb` column for
+    existing local databases where the initial migration already created
+    `site_settings`.
+  - Keeps `branding jsonb`, `updated_at`, a unique site index, RLS enabled, and
+    the existing `public.set_updated_at()` trigger helper when present.
+  - Seeds the JSON equivalent of `DEFAULT_THEME` for `local-site`.
+  - Uses `on conflict (site_id) do nothing` for insert safety and fills
+    `theme` only when an existing local row still has `{}`.
+
+### Files Created / Updated
+
+- `src/lib/theme/normalize-theme.ts` - pure
+  `normalizeSiteTheme(raw: unknown): SiteTheme` helper. It deep-merges valid
+  partial JSON over `DEFAULT_THEME`, validates primitive field types, validates
+  `buttons.style`, and always returns a complete `SiteTheme`.
+- `src/lib/theme/index.ts` - exports `normalizeSiteTheme`.
+- `src/lib/cms/site-theme.ts` - server-only `getSiteTheme(siteSlug)` helper
+  using the secret-key CMS Supabase client. Missing sites/settings and
+  Supabase read errors gracefully fall back to the normalized default theme.
+
+### Validation - Session 36
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, 19 app routes)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/theme src/lib/cms src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Next Recommended Step
+
+Theme Phase 3 - create `ThemeVariables` Server Component and wrap
+`/preview/[slug]` with `getSiteTheme("local-site")`, then migrate only a small
+safe visual token first, such as `--cms-grid-gap`, without deep widget restyling
+yet.
+
+## Theme Phase 3 Minimal Preview Integration - Session 37
+
+### Status
+
+Theme Phase 3 minimal renderer integration is complete. Public preview now
+loads the active normalized theme for `local-site`, injects the theme as CSS
+custom properties through a server-compatible wrapper, and consumes only the
+first safe visual token: `--cms-grid-gap`.
+
+No database schema changes, migrations, save route changes, admin UI, packages,
+deep widget restyling, color/font/background restyling, RGL imports, or client
+Supabase usage were added.
+
+### Files Created / Updated
+
+- `src/components/theme/ThemeVariables.tsx` - server-compatible component that
+  accepts `theme: SiteTheme` and `children`, calls `buildCssVars(theme)`, and
+  renders a plain `<div>` with those CSS custom properties.
+- `src/app/preview/[slug]/page.tsx` - keeps existing published page lookup and
+  not-found behavior, then reads `getSiteTheme("local-site")` server-side and
+  wraps the successful preview render in `ThemeVariables`.
+- `src/lib/grid-cms/renderer/SectionRenderer.tsx` - removes the static
+  placement-grid `gap-6` class and uses inline `gap:
+  var(--cms-grid-gap, 1rem)` on the existing LTR placement grid. Widget
+  wrappers still restore RTL content direction.
+
+### Validation - Session 37
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, 19 app routes)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Next Recommended Step
+
+Theme Phase 4A - add an admin design/branding read-only view that displays the
+active theme tokens for `local-site`, without editing yet.
+
+## Theme Phase 4A Read-Only Admin Design View - Session 38
+
+### Status
+
+Theme Phase 4A is implemented as a read-only admin design / branding view at
+`/admin/design`. The route remains a Server Component and loads the active
+normalized theme for `local-site` through the server-only `getSiteTheme`
+helper.
+
+The page displays the active theme version plus all current token groups:
+colors, typography, radii, spacing, shadows, and buttons. Color tokens include
+small swatches. Typography, radii, spacing, shadows, and button tokens are
+shown in simple read-only token/value tables.
+
+### Files Updated
+
+- `src/app/admin/design/page.tsx` - replaces the placeholder with a dynamic
+  server-rendered read-only theme token dashboard. It uses `connection()` so
+  theme loading happens at request time, not during static build.
+- `src/lib/i18n/he.ts` - adds the fixed Hebrew labels for the admin design
+  read-only view under `he.admin.design`.
+
+### Preview Card
+
+The admin page includes a small local preview card wrapped with
+`ThemeVariables`. The preview card uses active CSS variables directly for text,
+surface, border, heading/body fonts, button color, and button radius. This is
+admin-only and does not restyle public widgets.
+
+### Boundaries
+
+No editing was added. No database schema changes, migrations, save route
+changes, API routes, packages, RGL imports, client Supabase usage, or service
+key exposure were added.
+
+### Validation - Session 38
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, /admin/design dynamic)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/app/admin/design src/components/admin/design src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Next Recommended Step
+
+Theme Phase 4B - add a minimal admin theme editor for only one safe token
+first: `spacing.gridGap`, saving into `site_settings.theme`, with server-side
+normalization before update.
+
+## Theme Phase 4B Minimal Grid-Gap Editor - Session 39
+
+### Status
+
+Theme Phase 4B is implemented as the first minimal admin theme edit path. The
+only editable token is `spacing.gridGap`. The admin design page remains a
+Server Component and now renders a small client editor island for this single
+token while keeping the existing read-only token tables and local
+`ThemeVariables` preview card.
+
+No database schema changes, migrations, package changes, page layout save route
+changes, public renderer changes beyond the existing `--cms-grid-gap`
+consumption, full theme editor, RGL imports, client Supabase usage, or service
+key exposure were added.
+
+### Files Created / Updated
+
+- `src/lib/cms/site-theme-actions.ts` - server-only
+  `updateSiteGridGap({ siteSlug, gridGap })` helper. It validates the site slug,
+  accepts only conservative CSS length values (`0`, `px`, `rem`, `em`), rejects
+  empty/unsafe CSS such as semicolons, `url`, and `var(`, loads the existing
+  `site_settings.theme`, normalizes it, updates only `spacing.gridGap`,
+  normalizes again, and writes the next theme back without touching `branding`.
+- `src/app/admin/design/theme/grid-gap/route.ts` - protected nested admin POST
+  route. It accepts `{ gridGap }`, always targets `local-site`, calls the
+  server-only helper, and returns the existing `{ ok, error }` JSON pattern.
+- `src/components/admin/design/GridGapEditor.tsx` - focused Client Component
+  for editing only the grid gap token. It posts to the protected admin route,
+  shows saving/success/error states, and calls `router.refresh()` after a
+  successful save.
+- `src/app/admin/design/page.tsx` - renders `GridGapEditor` above the spacing
+  token table with `initialGridGap={theme.spacing.gridGap}`.
+- `src/lib/i18n/he.ts` - adds fixed Hebrew labels and messages for the grid-gap
+  editor under `he.admin.design`.
+
+### Validation - Session 39
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, /admin/design/theme/grid-gap dynamic)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/app/admin/design src/components/admin/design src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual
+flow:
+
+1. Open `/admin/design`.
+2. Confirm the current grid gap value appears in the editor and spacing token
+   table.
+3. Change the value to `0.5rem`.
+4. Save.
+5. Confirm the success state appears.
+6. Confirm the page refreshes and the read-only spacing token display shows
+   `0.5rem`.
+7. Open `/preview/[slug]`.
+8. Confirm grid spacing changes.
+9. Try invalid values: empty string, `url(test)`, and `1rem; color:red`.
+10. Confirm invalid values are rejected gracefully.
+11. Confirm no other theme tokens changed.
+
+### Next Recommended Step
+
+Theme Phase 4C - expand the design editor to a small controlled color editor
+for `colors.primary` only, reusing the same server-side normalization/update
+pattern.
+
+## Theme Phase 4C Minimal Primary-Color Editor - Session 40
+
+### Status
+
+Theme Phase 4C is implemented as the second minimal admin theme edit path. The
+only color token editable in this session is `colors.primary`. The admin design
+page remains a Server Component and renders a focused client editor island for
+the primary brand color while keeping the existing grid-gap editor, read-only
+token tables, color swatches, and local `ThemeVariables` preview card.
+
+No database schema changes, migrations, package changes, page layout save route
+changes, full theme editor, broad color editor, public widget restyling, RGL
+imports, client Supabase usage, or service key exposure were added.
+
+### Files Created / Updated
+
+- `src/lib/cms/site-theme-actions.ts` - adds server-only
+  `updateSitePrimaryColor({ siteSlug, primaryColor })`. It validates the site
+  slug, accepts only conservative hex colors (`#RGB` and `#RRGGBB`), rejects
+  named colors, `rgb()`/`hsl()`-style values, `var()`, `url()`, semicolons, and
+  malformed hex values, normalizes accepted colors to lowercase, updates only
+  `colors.primary`, normalizes again, and saves only `site_settings.theme`
+  without touching `branding`.
+- `src/app/admin/design/theme/primary-color/route.ts` - protected nested admin
+  POST route. It accepts `{ primaryColor }`, always targets `local-site`, calls
+  the server-only helper, and returns the existing `{ ok, error }` JSON pattern.
+- `src/components/admin/design/PrimaryColorEditor.tsx` - focused Client
+  Component for editing only the primary color token. It renders a color picker
+  and synced hex text input, posts to the protected admin route, shows
+  saving/success/error states, and calls `router.refresh()` after a successful
+  save.
+- `src/app/admin/design/page.tsx` - renders `PrimaryColorEditor` above the
+  color swatches with `initialPrimaryColor={theme.colors.primary}` and keeps
+  the preview card button using `--cms-color-primary`.
+- `src/lib/i18n/he.ts` - adds fixed Hebrew labels and messages for the primary
+  color editor under `he.admin.design`.
+
+### Validation - Session 40
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, /admin/design/theme/primary-color dynamic)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/app/admin/design src/components/admin/design src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual
+flow:
+
+1. Open `/admin/design`.
+2. Confirm the current primary color appears in the editor and colors token
+   table.
+3. Change the color using the color picker.
+4. Confirm the hex field updates.
+5. Save.
+6. Confirm the success state appears.
+7. Confirm the page refreshes and the read-only color token display shows the
+   new lowercase hex value.
+8. Confirm the admin preview card button/accent updates.
+9. Try invalid values: empty string, `red`, `rgb(255,0,0)`, `var(--x)`, `#12`,
+   `#zzzzzz`, and `#123456; color:red`.
+10. Confirm invalid values are rejected gracefully.
+11. Confirm no other theme tokens changed.
+
+### Next Recommended Step
+
+Theme Phase 4D - refactor the duplicated single-token design editor pattern
+into a reusable typed token update helper/server action pattern before adding
+more tokens.
+
+## Theme Phase 4D Single-Token Update Refactor - Session 41
+
+### Status
+
+Theme Phase 4D is complete as a refactor-only pass. No new editable tokens were
+added, and the existing `spacing.gridGap` and `colors.primary` admin edit flows
+keep the same route shape, response shape, validation behavior, and UI.
+
+No database schema changes, migrations, package changes, page layout save route
+changes, public renderer behavior changes, public widget restyling, RGL
+imports, client Supabase usage, service key exposure, or Hebrew UI text changes
+were added.
+
+### Server Refactor
+
+- `src/lib/cms/site-theme-actions.ts` now has one internal
+  `updateSiteThemeToken({ siteSlug, update })` helper for the duplicated
+  server-side persistence flow:
+  - validates `siteSlug` is non-empty
+  - finds the active site by slug
+  - loads the existing `site_settings.theme`
+  - normalizes the existing theme
+  - applies one typed token update callback
+  - normalizes the next theme
+  - saves only `site_settings.theme`
+  - does not touch `branding`
+  - returns the existing stable `{ ok, error }` pattern
+- `updateSiteGridGap(...)` remains exported and now validates the grid gap with
+  an internal `normalizeGridGapInput(value: unknown)` helper before calling the
+  shared persistence helper.
+- `updateSitePrimaryColor(...)` remains exported and now validates the primary
+  color with an internal `normalizePrimaryColorInput(value: unknown)` helper
+  before calling the shared persistence helper.
+- Validation behavior is preserved:
+  - `spacing.gridGap` accepts only `0`, `px`, `rem`, and `em` values.
+  - `spacing.gridGap` rejects empty values, semicolons, `url`, `var(`, and
+    arbitrary unsafe CSS.
+  - `colors.primary` accepts only `#RGB` and `#RRGGBB`.
+  - `colors.primary` normalizes accepted values to lowercase.
+  - `colors.primary` rejects named colors, `rgb()`/`hsl()`-style values,
+    `var()`, `url()`, semicolons, and malformed hex values.
+
+### Routes And UI
+
+The existing protected admin routes remain stable:
+
+- `src/app/admin/design/theme/grid-gap/route.ts`
+- `src/app/admin/design/theme/primary-color/route.ts`
+
+They still call the exported server-only action helpers, still target
+`local-site`, and still do not accept arbitrary `siteSlug` from the client.
+
+The existing client editor components were left unchanged because the priority
+was server-side duplication removal and a client abstraction would not reduce
+enough complexity yet:
+
+- `src/components/admin/design/GridGapEditor.tsx`
+- `src/components/admin/design/PrimaryColorEditor.tsx`
+
+### Validation - Session 41
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, existing design token routes dynamic)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/app/admin/design src/components/admin/design src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual
+flow:
+
+1. Open `/admin/design`.
+2. Save `spacing.gridGap` to `0.5rem`.
+3. Confirm it still saves and updates the spacing token table.
+4. Save `colors.primary` to a valid hex color.
+5. Confirm it still saves and updates the color swatch and preview card.
+6. Try invalid grid gap values and confirm rejection still works.
+7. Try invalid primary color values and confirm rejection still works.
+8. Confirm `branding` is not touched.
+9. Confirm no other theme tokens changed.
+
+### Next Recommended Step
+
+Theme Phase 4E - add a minimal controlled editor for `colors.secondary` using
+the refactored helper pattern, then consider grouping color token editors into
+a small reusable component.
+
+## Theme Phase 4E Minimal Secondary-Color Editor - Session 42
+
+### Status
+
+Theme Phase 4E is implemented as the third minimal admin theme edit path. The
+only new editable token is `colors.secondary`. The admin design page remains a
+Server Component and now renders a focused client editor island for the
+secondary brand color alongside the existing primary-color and grid-gap
+editors.
+
+No database schema changes, migrations, package changes, page layout save route
+changes, public renderer behavior changes, full theme editor, broad color
+editor refactor, RGL imports, client Supabase usage, or service key exposure
+were added.
+
+### Files Created / Updated
+
+- `src/lib/cms/site-theme-actions.ts` - adds server-only
+  `updateSiteSecondaryColor({ siteSlug, secondaryColor })`. It reuses the
+  existing shared internal `updateSiteThemeToken` persistence flow and the same
+  conservative hex color validation pattern as the primary-color editor. It
+  updates only `theme.colors.secondary`, normalizes before saving, saves only
+  `site_settings.theme`, and does not touch `branding`.
+- `src/app/admin/design/theme/secondary-color/route.ts` - protected nested
+  admin POST route. It accepts `{ secondaryColor }`, always targets
+  `local-site`, calls the server-only helper, and returns the existing
+  `{ ok, error }` JSON pattern.
+- `src/components/admin/design/SecondaryColorEditor.tsx` - focused Client
+  Component for editing only the secondary color token. It renders a color
+  picker and synced hex text input, posts to the protected admin route, shows
+  saving/success/error states, and calls `router.refresh()` after a successful
+  save.
+- `src/app/admin/design/page.tsx` - renders
+  `SecondaryColorEditor initialSecondaryColor={theme.colors.secondary}` near
+  the primary-color editor and adds a small admin-only preview badge using
+  `--cms-color-secondary`.
+- `src/lib/i18n/he.ts` - adds fixed Hebrew labels and messages for the
+  secondary color editor under `he.admin.design`.
+
+### Validation - Session 42
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, /admin/design/theme/secondary-color dynamic)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/app/admin/design src/components/admin/design src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual
+flow:
+
+1. Open `/admin/design`.
+2. Confirm the current secondary color appears in the editor and colors token
+   table.
+3. Change the color using the color picker.
+4. Confirm the hex field updates.
+5. Save.
+6. Confirm the success state appears.
+7. Confirm the page refreshes and the read-only color token display shows the
+   new lowercase hex value.
+8. Confirm the admin preview card secondary accent updates.
+9. Try invalid values: empty string, `red`, `rgb(255,0,0)`, `var(--x)`, `#12`,
+   `#zzzzzz`, and `#123456; color:red`.
+10. Confirm invalid values are rejected gracefully.
+11. Confirm primary color and all other theme tokens did not change.
+
+### Next Recommended Step
+
+Theme Phase 4F - create a small reusable color-token editor component used by
+PrimaryColorEditor and SecondaryColorEditor, then use that pattern before
+adding more color tokens.
+
+## Theme Phase 4F Reusable Color Token Editor - Session 43
+
+### Status
+
+Theme Phase 4F is complete as a UI refactor-only pass. No new editable theme
+tokens were added. The existing `colors.primary` and `colors.secondary` admin
+edit flows keep the same routes, request keys, server validation, save
+behavior, success/error states, and `router.refresh()` behavior.
+
+No database schema changes, migrations, package changes, page layout save route
+changes, public renderer behavior changes, full theme editor, RGL imports,
+client Supabase usage, service key exposure, or Hebrew UI text changes were
+added.
+
+### Files Created / Updated
+
+- `src/components/admin/design/ColorTokenEditor.tsx` - new reusable Client
+  Component for focused hex color token editing. It owns the shared color picker
+  and synced hex text input, posts `{ [requestKey]: color }` to the configured
+  protected admin route, shows saving/success/error states, keeps server
+  validation authoritative, and calls `router.refresh()` after successful
+  saves.
+- `src/components/admin/design/PrimaryColorEditor.tsx` - now preserves the
+  existing `initialPrimaryColor` prop and exported component name, but delegates
+  UI behavior to `ColorTokenEditor` with the primary-color route, request key,
+  fallback color, placeholder, and existing Hebrew labels.
+- `src/components/admin/design/SecondaryColorEditor.tsx` - now preserves the
+  existing `initialSecondaryColor` prop and exported component name, but
+  delegates UI behavior to `ColorTokenEditor` with the secondary-color route,
+  request key, fallback color, placeholder, and existing Hebrew labels.
+
+### Validation - Session 43
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, existing design token routes dynamic)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/app/admin/design src/components/admin/design src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual
+flow:
+
+1. Open `/admin/design`.
+2. Confirm the primary color editor still renders.
+3. Confirm the secondary color editor still renders.
+4. Change the primary color using the color picker.
+5. Confirm the hex field updates and save still works.
+6. Change the secondary color using the text input.
+7. Confirm the color picker updates and save still works.
+8. Try invalid values for both editors and confirm server rejection still
+   works.
+9. Confirm the read-only token table and preview card update after refresh.
+10. Confirm no other theme tokens changed.
+
+### Next Recommended Step
+
+Theme Phase 4G - add a minimal controlled editor for `colors.accent` using the
+reusable ColorTokenEditor pattern, then consider applying
+primary/secondary/accent tokens to selected public widget styles.
+
+## Theme Phase 4G Minimal Accent-Color Editor - Session 44
+
+### Status
+
+Theme Phase 4G is implemented as the fourth minimal admin theme edit path. The
+only new editable token is `colors.accent`, and it uses the reusable
+`ColorTokenEditor` pattern introduced in Phase 4F.
+
+No database schema changes, migrations, package changes, page layout save route
+changes, public renderer behavior changes, full theme editor, public widget
+restyling, RGL imports, client Supabase usage, or service key exposure were
+added.
+
+### Files Created / Updated
+
+- `src/lib/cms/site-theme-actions.ts` - adds server-only
+  `updateSiteAccentColor({ siteSlug, accentColor })`. It reuses the shared
+  internal `updateSiteThemeToken` persistence flow and the existing conservative
+  hex color validation pattern. It updates only `theme.colors.accent`,
+  normalizes before saving, saves only `site_settings.theme`, and does not
+  touch `branding`, `colors.primary`, `colors.secondary`, or any other theme
+  token.
+- `src/app/admin/design/theme/accent-color/route.ts` - protected nested admin
+  POST route. It accepts `{ accentColor }`, always targets `local-site`, calls
+  the server-only helper, and returns the existing `{ ok, error }` JSON pattern.
+- `src/components/admin/design/AccentColorEditor.tsx` - focused wrapper around
+  `ColorTokenEditor` for editing only the accent color token. It uses the
+  accent-color route, `accentColor` request key, fallback color, placeholder,
+  and fixed Hebrew labels from `he.admin.design`.
+- `src/app/admin/design/page.tsx` - renders
+  `AccentColorEditor initialAccentColor={theme.colors.accent}` near the primary
+  and secondary color editors and adds a small admin-only accent rule using
+  `--cms-color-accent` in the local preview card.
+- `src/lib/i18n/he.ts` - adds fixed Hebrew labels and messages for the accent
+  color editor under `he.admin.design`.
+
+### Validation - Session 44
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, /admin/design/theme/accent-color dynamic)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/app/admin/design src/components/admin/design src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual
+flow:
+
+1. Open `/admin/design`.
+2. Confirm the current accent color appears in the editor and colors token
+   table.
+3. Change the color using the color picker.
+4. Confirm the hex field updates.
+5. Save.
+6. Confirm the success state appears.
+7. Confirm the page refreshes and the read-only color token display shows the
+   new lowercase hex value.
+8. Confirm the admin preview card accent updates.
+9. Try invalid values: empty string, `red`, `rgb(255,0,0)`, `var(--x)`, `#12`,
+   `#zzzzzz`, and `#123456; color:red`.
+10. Confirm invalid values are rejected gracefully.
+11. Confirm primary color, secondary color, and all other theme tokens did not
+    change.
+
+### Next Recommended Step
+
+Theme Phase 5A - apply primary/secondary/accent theme tokens to selected public
+widget styles conservatively, starting with CTA and Hero buttons only, without
+changing layout or widget schema.
+
+## Theme Settings Read/Save Bugfix and Colors UX Cleanup - Session 45
+
+### Status
+
+Session 45 fixes the theme settings read/save path before continuing to public
+widget styling. No new editable theme tokens, database migrations, package
+changes, public renderer behavior changes, page layout save route changes, RGL
+imports, client Supabase usage, or service key exposure were added.
+
+### Diagnosis
+
+- `getSiteTheme("local-site")` already used `.maybeSingle()` for
+  `site_settings`, so a genuinely missing settings row should not be treated as
+  an error. The observed `[getSiteTheme:settings]` console error is therefore
+  consistent with an unexpected Supabase read failure, most likely a local
+  database that has not applied `20260523144644_site_settings_theme.sql` yet or
+  local schema drift around `public.site_settings`.
+- The migration file itself defines `public.site_settings`, adds `theme`,
+  `branding`, and `updated_at` for older local tables, creates a unique
+  `site_id` index, enables RLS, seeds `local-site`, and fills `{}` themes for
+  the local site with the default theme JSON.
+- The color save path previously depended on a separate insert/update branch.
+  It now tolerates a missing seed row by normalizing from the default theme and
+  using an upsert keyed by `site_id`.
+
+### Files Updated
+
+- `src/lib/cms/site-theme.ts` - keeps the server-only theme loader graceful for
+  missing sites and missing settings rows. Expected no-row cases fall back to
+  `normalizeSiteTheme(null)` without noisy logging; unexpected Supabase errors
+  still log code, message, site slug, and site id context.
+- `src/lib/cms/site-theme-actions.ts` - keeps the shared
+  `updateSiteThemeToken` flow server-only, reads `theme`, starts from
+  `normalizeSiteTheme(null)` when settings are absent, and upserts only the
+  normalized theme by `site_id`. Existing `branding` is preserved by leaving it
+  out of the update, and new rows use the table default `{}` branding value.
+- `src/app/admin/design/page.tsx` - removes the confusing duplicated color UI.
+  Primary, secondary, and accent are now shown only through their editable
+  cards in the colors section. The read-only swatch grid now shows only
+  `background`, `surface`, `text`, `mutedText`, `border`, `danger`, and
+  `success`.
+- `src/lib/i18n/he.ts` - adds fixed Hebrew labels for editable and read-only
+  color groups.
+
+### Validation - Session 45
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, 15 static pages)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/app/admin/design src/components/admin/design src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/renderer src/app/preview src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment. Recommended manual
+flow:
+
+1. Open `/admin/design`.
+2. Confirm there is no confusing duplication: editable primary, secondary, and
+   accent appear once in the colors section, and read-only colors still show
+   background, surface, text, mutedText, border, danger, and success.
+3. Confirm the console no longer shows noisy `[getSiteTheme:settings]` output
+   for expected missing-row cases.
+4. Change primary color to a valid hex and save.
+5. Confirm success and refreshed value.
+6. Change secondary color to a valid hex and save.
+7. Confirm success and refreshed value.
+8. Change accent color to a valid hex and save.
+9. Confirm success and refreshed value.
+10. Try invalid values and confirm graceful rejection.
+11. Confirm `branding` is not touched.
+12. Confirm no other theme tokens changed.
+13. Confirm the preview card updates.
+14. Confirm `/preview/[slug]` still renders.
+15. If the local DB has not applied the theme settings migration, run the
+    local-only command `supabase migration up` and retest. Do not run
+    `supabase db push` for this task.
+
+### Next Recommended Step
+
+After confirming the color save flow manually, continue to Theme Phase 5A -
+apply primary/secondary/accent theme tokens to selected public widget styles
+conservatively, starting with CTA and Hero buttons only, without changing layout
+or widget schema.
+
+## Local Site Settings Schema Mismatch - Session 46
+
+### Status
+
+Session 46 diagnosed the runtime Supabase error:
+
+```
+code: "42703"
+message: "column site_settings.theme does not exist"
+```
+
+No feature work was continued. No database schema file changes, new migrations,
+runtime code changes, package changes, remote Supabase commands, or
+`supabase db push` were performed.
+
+### Diagnosis
+
+The initial CMS migration `20260521181553_initial_cms_schema.sql` already
+creates `public.site_settings`, but with the original legacy settings shape:
+
+- `id uuid`
+- `site_id uuid`
+- `branding jsonb`
+- `typography jsonb`
+- `colors jsonb`
+- `seo jsonb`
+- `integrations jsonb`
+- `created_at timestamptz`
+- `updated_at timestamptz`
+- unique constraint on `site_id`
+
+The initial migration does not include a `theme` column.
+
+The theme migration `20260523144644_site_settings_theme.sql` is already
+idempotent for both relevant cases:
+
+- If `public.site_settings` does not exist, it creates the table with `theme`,
+  `branding`, and `updated_at`.
+- If `public.site_settings` already exists, it runs
+  `alter table public.site_settings add column if not exists theme jsonb not null default '{}'::jsonb;`
+- It also ensures `branding jsonb not null default '{}'::jsonb`,
+  `updated_at timestamptz not null default now()`, a unique index on
+  `site_id`, RLS, the `local-site` seed, and a default-theme backfill for rows
+  where `theme = '{}'::jsonb`.
+
+Therefore the runtime error means the local database has the initial
+`site_settings` table but has not applied the theme settings migration, or the
+local migration state is otherwise out of sync.
+
+### Recovery
+
+Run the local-only migration command:
+
+```powershell
+supabase migration up
+```
+
+Then restart Next and manually retest `/admin/design` color saving.
+
+If the local database is disposable and remains inconsistent, reset it:
+
+```powershell
+supabase db reset
+```
+
+Warning: `supabase db reset` deletes local data and recreates the local database
+from migrations and seed data. Do not use it if local data must be preserved.
+
+Do not run `supabase db push` for this task.
+
+### Validation - Session 46
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, 15 static pages)
+```
+
+### Next Step
+
+Run `supabase migration up` locally, restart Next, then manually test
+`/admin/design` color saving again. Do not proceed to Theme Phase 5A until this
+manual save flow is confirmed.
+
+## Theme Phase 5A Conservative Public Widget Token Usage - Session 47
+
+### Status
+
+Theme Phase 5A is implemented after manual confirmation that `/admin/design`
+color saving works. This is a conservative public renderer styling pass:
+only the CTA widget button and Hero widget CTA button now consume theme CSS
+variables.
+
+No database schema changes, migrations, package changes, save route changes,
+admin design editor behavior changes, widget schema changes, layout behavior
+changes, broad widget restyling, RGL imports, client Supabase usage, or service
+key exposure were added.
+
+### Files Updated
+
+- `src/lib/grid-cms/renderer/widgets/CtaWidget.tsx` - the CTA button/link now
+  uses `var(--cms-color-primary, #2563eb)` for background color,
+  `var(--cms-btn-radius, 0.75rem)` for border radius, and white text. Existing
+  props, alignment behavior, content rendering, and layout classes remain
+  unchanged.
+- `src/lib/grid-cms/renderer/widgets/HeroWidget.tsx` - the Hero CTA button/link
+  now uses `var(--cms-color-primary, #2563eb)` for background color,
+  `var(--cms-btn-radius, 0.75rem)` for border radius, and white text. Existing
+  hero layout, background image behavior, overlay behavior, and content
+  rendering remain unchanged.
+
+### CSS Variables Consumed
+
+- `--cms-color-primary`
+- `--cms-btn-radius`
+
+Both usages include fallback values so widgets still render safely if
+`ThemeVariables` is absent or CSS variables are missing.
+
+### Intentionally Not Changed
+
+- No widget props or schema changes.
+- No page layout save route changes.
+- No admin theme editor changes.
+- No section restyling beyond the existing `--cms-grid-gap` usage.
+- No public widget typography integration yet.
+- No secondary/accent public widget styling was forced where the widgets did
+  not already have a small matching visual target.
+
+### Validation - Session 47
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, 15 static pages)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment after the code change.
+Recommended manual flow:
+
+1. Open `/admin/design`.
+2. Set primary color to a clearly visible color.
+3. Save and confirm it persists.
+4. Publish/open `/preview/[slug]`.
+5. Confirm CTA widget button uses the primary color.
+6. Confirm Hero CTA button uses the primary color.
+7. Change primary color again.
+8. Confirm preview reflects the new color after refresh.
+9. Confirm layout positions did not change.
+10. Confirm widget content did not change.
+11. Confirm no raw RGL is used in the public renderer.
+12. Confirm preview still renders if `ThemeVariables` fallback is absent or CSS
+    variables are missing.
+
+### Next Recommended Step
+
+Theme Phase 5B - apply typography tokens conservatively to public preview
+wrapper or widget headings/body text, starting with font-family only, without
+changing widget schema.
+
+## Theme Phase 5B Conservative Typography Token Usage - Session 48
+
+### Status
+
+Theme Phase 5B is implemented as a font-family-only public renderer pass.
+Typography token usage is intentionally limited to the public preview/theme
+wrapper and the Hero/CTA widget headings.
+
+No database schema changes, migrations, package changes, save route changes,
+admin design editor behavior changes, widget schema changes, layout behavior
+changes, font editing UI, font imports, text size changes, heading scale usage,
+RGL imports, client Supabase usage, or service key exposure were added.
+
+### Files Updated
+
+- `src/components/theme/ThemeVariables.tsx` - keeps the component
+  server-compatible and still injects all theme CSS custom properties. It now
+  also applies safe base typography styles to the wrapper:
+  `fontFamily: var(--cms-font-body, 'Assistant', sans-serif)` and
+  `color: var(--cms-color-text, #0f172a)`.
+- `src/lib/grid-cms/renderer/widgets/HeroWidget.tsx` - the Hero heading now
+  uses `fontFamily: var(--cms-font-heading, 'Heebo', sans-serif)`. Existing
+  layout, background image behavior, overlay behavior, CTA styling, content,
+  text sizes, and schema remain unchanged.
+- `src/lib/grid-cms/renderer/widgets/CtaWidget.tsx` - the CTA heading now uses
+  `fontFamily: var(--cms-font-heading, 'Heebo', sans-serif)`. Existing
+  alignment, button styling, content, text sizes, and schema remain unchanged.
+
+### CSS Variables Consumed
+
+- `--cms-font-body`
+- `--cms-font-heading`
+- `--cms-color-text`
+
+All usages include fallback values so preview rendering remains safe if CSS
+variables are missing.
+
+### Intentionally Not Changed
+
+- No `baseFontSizeRem` usage yet.
+- No `headingScale` usage yet.
+- No parsing or rewriting of raw RichText HTML.
+- No admin typography editor.
+- No font loading changes or `next/font` integration.
+- No public layout or widget schema changes.
+
+### Validation - Session 48
+
+```
+npx next typegen  -> success (Types generated successfully)
+npx tsc --noEmit  -> 0 errors
+npm run build     -> success (Next.js 16.2.6, 15 static pages)
+```
+
+Hebrew scan:
+
+```powershell
+Get-ChildItem -Recurse src -Include *.ts,*.tsx |
+  Where-Object { $_.FullName -notlike '*src\lib\i18n\he.ts' } |
+  Select-String -Pattern '[א-ת]'
+```
+
+Result: no matches.
+
+RGL boundary scan:
+
+```powershell
+rg "react-grid-layout|ReactGridLayout|WidthProvider" src/lib/grid-cms/renderer src/app/preview src/components/theme src/lib/theme src/lib/cms src/lib/grid-cms/schema.ts src/lib/grid-cms/defaults.ts src/lib/grid-cms/validate.ts
+```
+
+Result: no matches.
+
+Package diff:
+
+```powershell
+git diff -- package.json package-lock.json
+```
+
+Result: no package changes.
+
+### Manual Test Notes
+
+Manual browser testing was not run in this environment after the code change.
+Recommended manual flow:
+
+1. Open `/preview/[slug]`.
+2. Confirm public preview uses the body font variable.
+3. Confirm Hero heading uses the heading font variable.
+4. Confirm CTA heading uses the heading font variable.
+5. Confirm CTA/Hero buttons still use primary color and button radius.
+6. Confirm layout positions did not change.
+7. Confirm widget content did not change.
+8. Confirm preview still renders if CSS variables are missing due to
+   fallbacks.
+9. Confirm public renderer remains RGL-free.
+
+### Next Recommended Step
+
+Theme Phase 5C - add minimal admin editing for typography font-family tokens
+using controlled font choices only, starting with `typography.headingFontFamily`
+and `typography.bodyFontFamily`, without arbitrary font URLs.
+
+## Session 32 Validation
+
+```
+npx next typegen  → success (✓ Types generated successfully)
+npx tsc --noEmit  → 0 errors
+npm run build     → success, 19 routes, all clean
+Hebrew scan       → no matches outside src/lib/i18n/he.ts
+RGL boundary scan → no matches (renderer/schema/preview clean)
+RGL full scan     → matches only in GridVisualSectionEditor.tsx (expected)
+```
+
+## Session 33 Validation
+
+```
+npx next typegen  → success (✓ Types generated successfully)
+npx tsc --noEmit  → 0 errors
+npm run build     → success, 19 routes, all clean
+Hebrew scan       → no matches outside src/lib/i18n/he.ts
+RGL boundary scan → no matches (renderer/schema/preview clean)
+RGL full scan     → matches only in GridVisualSectionEditor.tsx (expected)
+```
+
 ## Next Recommended Step
 
-**Add a visual editor mode toggle / clearer UX so the user can choose between Structured Editor and Visual Editor, while both operate on the same canonical layout model**
-
-Keep persistence routed through `POST /admin/pages/[pageId]/layout` and do not
-persist raw RGL layout objects.
+**Theme Phase 5A - apply primary/secondary/accent theme tokens to selected
+public widget styles conservatively, starting with CTA and Hero buttons only,
+without changing layout or widget schema.**
 
 ## Safety Rules
 

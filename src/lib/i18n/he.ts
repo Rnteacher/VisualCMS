@@ -67,6 +67,89 @@ export const he = {
       cmsSchemaExists: "CMS schema exists",
       visualEditorNotImplemented: "Visual editor not implemented yet",
     },
+    design: {
+      eyebrow: "עיצוב",
+      title: "עיצוב ומיתוג",
+      description:
+        "תצוגה לקריאה בלבד של ערכת העיצוב הפעילה לאתר המקומי.",
+      readOnlyNote:
+        "עריכת ערכת העיצוב עדיין לא זמינה. בשלב זה ניתן להציג את הטוקנים המנורמלים בלבד.",
+      activeTheme: "ערכת עיצוב פעילה",
+      colors: "צבעים",
+      editableColors: "צבעים ניתנים לעריכה",
+      readOnlyColors: "צבעים לקריאה בלבד",
+      typography: "טיפוגרפיה",
+      radii: "רדיוסים",
+      spacing: "ריווחים",
+      shadows: "צללים",
+      buttons: "כפתורים",
+      preview: "תצוגה מקדימה",
+      token: "טוקן",
+      value: "ערך",
+      color: "צבע",
+      font: "פונט",
+      version: "גרסה",
+      noEditingYet: "עריכה תתווסף בשלב הבא.",
+      editPrimaryColorTitle: "עריכת צבע ראשי",
+      editPrimaryColorDescription:
+        "בשלב זה ניתן לערוך רק את צבע המותג הראשי, בלי לשנות צבעים נוספים בערכת העיצוב.",
+      primaryColorLabel: "צבע ראשי",
+      primaryColorHexLabel: "ערך Hex",
+      savePrimaryColor: "שמור צבע ראשי",
+      savingPrimaryColor: "שומר...",
+      primaryColorSaved: "הצבע הראשי נשמר.",
+      primaryColorSaveFailed: "שמירת הצבע הראשי נכשלה.",
+      invalidPrimaryColor: "יש להזין צבע Hex תקין כמו #2563eb או #0f7.",
+      primaryColorAffectsPreview:
+        "השינוי משפיע רק על טוקן הצבע הראשי ועל תצוגת הכרטיס המקומית שמשתמשת בו.",
+      editSecondaryColorTitle: "עריכת צבע משני",
+      editSecondaryColorDescription:
+        "בשלב זה ניתן לערוך רק את צבע המותג המשני, בלי לשנות צבעים נוספים בערכת העיצוב.",
+      secondaryColorLabel: "צבע משני",
+      secondaryColorHexLabel: "ערך Hex",
+      saveSecondaryColor: "שמור צבע משני",
+      savingSecondaryColor: "שומר...",
+      secondaryColorSaved: "הצבע המשני נשמר.",
+      secondaryColorSaveFailed: "שמירת הצבע המשני נכשלה.",
+      invalidSecondaryColor: "יש להזין צבע Hex תקין כמו #0f766e או #0f7.",
+      secondaryColorAffectsPreview:
+        "השינוי משפיע רק על טוקן הצבע המשני ועל תגית ההדגשה בתצוגת הכרטיס המקומית.",
+      editAccentColorTitle: "עריכת צבע הדגשה",
+      editAccentColorDescription:
+        "בשלב זה ניתן לערוך רק את צבע ההדגשה, בלי לשנות צבעים נוספים בערכת העיצוב.",
+      accentColorLabel: "צבע הדגשה",
+      accentColorHexLabel: "ערך Hex",
+      saveAccentColor: "שמור צבע הדגשה",
+      savingAccentColor: "שומר...",
+      accentColorSaved: "צבע ההדגשה נשמר.",
+      accentColorSaveFailed: "שמירת צבע ההדגשה נכשלה.",
+      invalidAccentColor: "יש להזין צבע Hex תקין כמו #f97316 או #f70.",
+      accentColorAffectsPreview:
+        "השינוי משפיע רק על טוקן צבע ההדגשה ועל פס ההדגשה בתצוגת הכרטיס המקומית.",
+      editGridGapTitle: "עריכת ריווח גריד",
+      editGridGapDescription:
+        "בשלב זה ניתן לערוך רק את טוקן ריווח הגריד כדי לבדוק שמירת ערכת עיצוב בצורה מבוקרת.",
+      gridGapLabel: "ריווח גריד",
+      gridGapPlaceholder: "לדוגמה: 1rem",
+      saveGridGap: "שמור ריווח",
+      savingGridGap: "שומר...",
+      gridGapSaved: "ריווח הגריד נשמר.",
+      gridGapSaveFailed: "שמירת ריווח הגריד נכשלה.",
+      invalidGridGap: "יש להזין ערך CSS תקין כמו 0, 8px או 0.5rem.",
+      gridGapAffectsPreview:
+        "זהו טוקן העיצוב הראשון שניתן לעריכה, והוא משפיע על ריווח הגריד בתצוגה המקדימה וברינדור הציבורי.",
+      previewHeading: "כותרת לדוגמה",
+      previewBody:
+        "כרטיס זה משתמש במשתני CSS מערכת העיצוב הפעילה.",
+      previewButton: "כפתור לדוגמה",
+      previewSecondaryBadge: "הדגשה משנית",
+      labels: {
+        headingFontFamily: "פונט כותרות",
+        bodyFontFamily: "פונט טקסט",
+        baseFontSizeRem: "גודל טקסט בסיסי",
+        headingScale: "סקאלת כותרות",
+      },
+    },
     pages: {
       eyebrow: "ניהול תוכן",
       title: "עמודים",
@@ -125,6 +208,10 @@ export const he = {
           "תצוגה לקריאה בלבד. עריכת עמודים והעורך הוויזואלי עדיין לא יושמו.",
         editDisabled: "עריכה לא זמינה",
         previewLink: "צפייה בתצוגה ציבורית",
+        openVisualEditor: "פתח עורך ויזואלי",
+        pageSettingsTitle: "הגדרות עמוד",
+        pageSettingsNote:
+          "מסך זה מיועד לפרטי העמוד, סטטוס ופעולות ניהול. עריכת המבנה מתבצעת במסך העורך הוויזואלי המלא.",
         visualPreviewNote:
           "תצוגה ויזואלית לקריאה בלבד מתוך Layout JSON. עריכה ושמירה עדיין לא יושמו.",
         technicalSaveNote:
@@ -195,6 +282,19 @@ export const he = {
             page_not_found: "העמוד לא נמצא.",
             metadata_update_failed: "שמירת הפרטים נכשלה.",
           },
+        },
+        editorTabs: {
+          title: "בחירת מצב עריכת מבנה",
+          structuredTab: "עורך מבנה",
+          visualTab: "עורך ויזואלי",
+          note:
+            "בחרו מצב עריכה אחד בכל פעם. שני המצבים שומרים את אותו מבנה עמוד פנימי דרך מסלול שמירת המבנה הקיים.",
+          structuredDescription:
+            "מתאים לעריכת תוכן, הגדרות סעיפים ופרטי ווידג'טים.",
+          visualDescription:
+            "מתאים לסידור מיקום וגודל של ווידג'טים על קנבס מחשב.",
+          unsavedChangesNote:
+            "שמרו שינויים לפני מעבר בין מצבי העריכה; שינויים שלא נשמרו אינם מסתנכרנים אוטומטית.",
         },
         structuredEditor: {
           title: "עורך מבנה",
@@ -314,10 +414,88 @@ export const he = {
           totalSections: "סך סעיפים",
           totalWidgets: "סך ווידג'טים",
           widgetCount: "מספר ווידג'טים",
+          gridParityNote:
+            "מיקום ברשת משתמש בקואורדינטות משמאל לימין, והקנבס מכבד את רוחב הסעיף. תוכן הווידג'טים נשאר מימין לשמאל.",
           saveDraft: "שמירת הקנבס כטיוטה",
           saving: "שומר...",
           saved: "הקנבס נשמר כטיוטה.",
           saveFailed: "שמירת הקנבס נכשלה.",
+          breakpointFallbackNote:
+            "פריסה זו מבוססת על פריסת מחשב — גרור ווידג'ט כדי לקבוע פריסה ייעודית.",
+        },
+        fullScreenEditor: {
+          title: "עורך ויזואלי מלא",
+          backToSettings: "חזרה להגדרות העמוד",
+          widgetLibrary: "ספריית ווידג'טים",
+          widgetLibraryNote:
+            "לחיצה על ווידג'ט מוסיפה אותו לקנבס. גרירה מהספרייה תגיע בהמשך.",
+          addSection: "הוסף סעיף",
+          addWidget: "הוסף ווידג'ט",
+          insertIntoSelectedSection:
+            "ווידג'טים חדשים יתווספו לסעיף הנבחר, או לסעיף הראשון אם לא נבחר סעיף.",
+          selectedSection: "סעיף נבחר",
+          noSectionSelected: "לא נבחר סעיף. ההוספה תתבצע לסעיף הראשון.",
+          sectionSettings: "הגדרות סעיף",
+          removeSection: "הסר סעיף",
+          removeSectionConfirmation:
+            "להסיר את הסעיף הנבחר? הפעולה תסיר גם את הווידג'טים שבתוכו מהטיוטה המקומית.",
+          cannotRemoveLastSection: "אי אפשר להסיר את הסעיף האחרון בעמוד.",
+          widgetAdded: "הווידג'ט נוסף.",
+          inspector: "הגדרות",
+          chooseWidgetPlaceholder: "בחרו ווידג'ט כדי לערוך הגדרות.",
+          selectedWidget: "ווידג'ט נבחר",
+          widgetActions: "פעולות ווידג'ט",
+          duplicateWidget: "שכפל ווידג'ט",
+          deleteWidget: "מחק ווידג'ט",
+          deleteWidgetConfirmation:
+            "למחוק את הווידג'ט הנבחר מהטיוטה המקומית?",
+          widgetDuplicated: "הווידג'ט שוכפל.",
+          widgetDeleted: "הווידג'ט נמחק.",
+          duplicateWidgetFailed: "שכפול הווידג'ט נכשל.",
+          deleteWidgetFailed: "מחיקת הווידג'ט נכשלה.",
+          noWidgetSelected: "לא נבחר ווידג'ט",
+          clickWidgetToEdit: "לחצו על ווידג'ט בקנבס כדי לערוך את ההגדרות שלו.",
+          widgetSettingsTitle: "הגדרות ווידג'ט",
+          saveDraft: "שמירת טיוטה",
+          saving: "שומר...",
+          saved: "הטיוטה נשמרה.",
+          unsavedChanges: "יש שינויים שלא נשמרו",
+          allChangesSaved: "כל השינויים נשמרו",
+          leaveWithoutSavingConfirmation:
+            "יש שינויים שלא נשמרו. לצאת בלי לשמור?",
+          saveBeforeLeavingNote: "שמרו טיוטה לפני יציאה כדי לא לאבד שינויים.",
+          saveFailedWhileDirty:
+            "שמירת הטיוטה נכשלה. השינויים עדיין לא נשמרו.",
+          saveFailed: "שמירת הטיוטה נכשלה.",
+          breakpointSwitcher: {
+            label: "מצב תצוגה",
+            desktop: "מחשב",
+            tablet: "טאבלט",
+            mobile: "מובייל",
+            note: "כל מצב תצוגה שומר מיקום נפרד.",
+            fallbackFromDesktop:
+              "פריסה זו מבוססת על פריסת מחשב — גרור ווידג'ט כדי לקבוע פריסה ייעודית.",
+          },
+          responsiveTools: {
+            title: "כלי פריסה רספונסיבית",
+            overwriteNote:
+              "העתקה מחליפה את כל פריסות הסעיפים בפריסת היעד. לא ניתן לבטל.",
+            copyDesktopToTablet: "העתק מחשב ← טאבלט",
+            copyDesktopToMobile: "העתק מחשב ← מובייל",
+            copyTabletToMobile: "העתק טאבלט ← מובייל",
+            copyConfirm:
+              "פעולה זו תדרוס את כל פריסות הסעיפים בפריסת היעד. להמשיך?",
+          },
+          canvasPreview: {
+            zoom: "זום",
+            zoom100: "100%",
+            zoom75: "75%",
+            zoom50: "50%",
+            columnsLabel: "עמודות",
+            widthLabel: "רוחב",
+            editingBestAt100:
+              "גרירה ושינוי גודל מומלצים בזום 100%.",
+          },
         },
         sections: {
           metadata: "פרטים",

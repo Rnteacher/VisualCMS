@@ -1,4 +1,4 @@
-import type { GridSection, WidgetPlacement } from "../schema";
+import type { BreakpointName, GridSection, WidgetPlacement } from "../schema";
 import type {
   RglAdapterContract,
   RglLayout,
@@ -71,20 +71,27 @@ export function fromRglLayout(layout: RglLayout): WidgetPlacement[] {
 }
 
 /**
- * Apply one RGL layout update to one section's desktop placement array.
+ * Apply one RGL layout update to one section's placement array for the given
+ * breakpoint.
  *
  * This keeps RGL's x/y/w/h shape transient: callers get back a normal
- * GridSection with canonical WidgetPlacement entries under layouts.desktop.
+ * GridSection with canonical WidgetPlacement entries under
+ * layouts[breakpoint].
  */
-export function applyRglLayoutToSection(
-  section: GridSection,
-  rglLayout: RglLayout,
-): GridSection {
+export function applyRglLayoutToSection({
+  section,
+  breakpoint,
+  rglLayout,
+}: {
+  section: GridSection;
+  breakpoint: BreakpointName;
+  rglLayout: RglLayout;
+}): GridSection {
   return {
     ...section,
     layouts: {
       ...section.layouts,
-      desktop: fromRglLayout(rglLayout),
+      [breakpoint]: fromRglLayout(rglLayout),
     },
   };
 }

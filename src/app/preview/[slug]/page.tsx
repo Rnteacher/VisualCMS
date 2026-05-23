@@ -1,5 +1,7 @@
 import { connection } from "next/server";
+import { ThemeVariables } from "@/components/theme/ThemeVariables";
 import { getPublishedPageBySlug } from "@/lib/cms/pages";
+import { getSiteTheme } from "@/lib/cms/site-theme";
 import { GridPageRenderer } from "@/lib/grid-cms/renderer/GridPageRenderer";
 import { he } from "@/lib/i18n/he";
 
@@ -26,12 +28,16 @@ export default async function PreviewPage({
     );
   }
 
+  const theme = await getSiteTheme("local-site");
+
   return (
-    <main dir="rtl" className="min-h-screen bg-white text-neutral-950">
-      <header className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-        <h1 className="text-4xl font-bold tracking-normal">{page.title}</h1>
-      </header>
-      <GridPageRenderer layout={page.layout} />
-    </main>
+    <ThemeVariables theme={theme}>
+      <main dir="rtl" className="min-h-screen bg-white text-neutral-950">
+        <header className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+          <h1 className="text-4xl font-bold tracking-normal">{page.title}</h1>
+        </header>
+        <GridPageRenderer layout={page.layout} />
+      </main>
+    </ThemeVariables>
   );
 }

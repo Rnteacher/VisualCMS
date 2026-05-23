@@ -19,6 +19,7 @@ import type {
   HeroWidgetProps,
   ImageWidgetProps,
   RichTextWidgetProps,
+  WidgetInstance,
   WidgetPlacement,
   WidgetType,
 } from "./schema";
@@ -37,6 +38,20 @@ export type WidgetPartialProps =
   | Partial<RichTextWidgetProps>
   | Partial<ImageWidgetProps>
   | Partial<CtaWidgetProps>;
+
+export function findWidgetById(
+  layout: GridPageLayout,
+  widgetId: string,
+): { sectionId: string; widget: WidgetInstance } | null {
+  for (const section of layout.sections) {
+    const widget = section.widgets.find((item) => item.id === widgetId);
+    if (widget) {
+      return { sectionId: section.id, widget };
+    }
+  }
+
+  return null;
+}
 
 // ---------------------------------------------------------------------------
 // ensureAtLeastOneSection
@@ -178,6 +193,67 @@ export function addWidgetToSection(
   };
 }
 
+export function addWidgetToTargetSection(
+  layout: GridPageLayout,
+  sectionIdOrNull: string | null,
+  widgetType: WidgetType,
+): { layout: GridPageLayout; widgetId: string; sectionId: string } {
+  const withSection = ensureAtLeastOneSection(layout);
+  const targetSection =
+    withSection.sections.find((section) => section.id === sectionIdOrNull) ??
+    withSection.sections[0];
+
+  if (!targetSection) {
+    const fallbackSection = createDefaultGridSection();
+    const fallbackLayout = { ...withSection, sections: [fallbackSection] };
+    const result = addWidgetToTargetSection(
+      fallbackLayout,
+      fallbackSection.id,
+      widgetType,
+    );
+    return result;
+  }
+
+  const newWidget = createDefaultWidget(widgetType);
+  const registryPlacement = widgetRegistry[widgetType].defaultPlacement;
+  const existingDesktopPlacements = targetSection.layouts.desktop ?? [];
+  const nextRow =
+    existingDesktopPlacements.length === 0
+      ? 1
+      : existingDesktopPlacements.reduce(
+          (max, p) => Math.max(max, p.row + p.rowSpan),
+          1,
+        );
+
+  const placement: WidgetPlacement = {
+    widgetId: newWidget.id,
+    col: registryPlacement.col,
+    row: nextRow,
+    colSpan: registryPlacement.colSpan,
+    rowSpan: registryPlacement.rowSpan,
+  };
+
+  const updatedSection = {
+    ...targetSection,
+    widgets: [...targetSection.widgets, newWidget],
+    layouts: {
+      ...targetSection.layouts,
+      desktop: [...existingDesktopPlacements, placement],
+    },
+  };
+
+  return {
+    layout: {
+      ...withSection,
+      sections: withSection.sections.map((section) =>
+        section.id === targetSection.id ? updatedSection : section,
+      ),
+    },
+    widgetId: newWidget.id,
+    sectionId: targetSection.id,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // addWidgetToFirstSection
 // ---------------------------------------------------------------------------
@@ -231,6 +307,71 @@ export function removeWidgetFromLayout(
   };
 }
 
+export function duplicateWidgetInLayout(
+  layout: GridPageLayout,
+  widgetId: string,
+): { layout: GridPageLayout; widgetId: string; sectionId: string } | null {
+  const sourceSection = layout.sections.find((section) =>
+    section.widgets.some((widget) => widget.id === widgetId),
+  );
+  if (!sourceSection) return null;
+
+  const sourceWidget = sourceSection.widgets.find(
+    (widget) => widget.id === widgetId,
+  );
+  if (!sourceWidget) return null;
+
+  const newWidget = {
+    ...createDefaultWidget(sourceWidget.type),
+    props: { ...sourceWidget.props },
+  } as WidgetInstance;
+
+  const existingDesktopPlacements = sourceSection.layouts.desktop ?? [];
+  const sourcePlacement = existingDesktopPlacements.find(
+    (placement) => placement.widgetId === widgetId,
+  );
+  const registryPlacement = widgetRegistry[sourceWidget.type].defaultPlacement;
+  const basePlacement = sourcePlacement ?? {
+    widgetId,
+    ...registryPlacement,
+  };
+  const nextRow =
+    existingDesktopPlacements.length === 0
+      ? Math.max(1, basePlacement.row + basePlacement.rowSpan)
+      : existingDesktopPlacements.reduce(
+          (max, placement) =>
+            Math.max(max, placement.row + placement.rowSpan),
+          1,
+        );
+  const placement: WidgetPlacement = {
+    widgetId: newWidget.id,
+    col: basePlacement.col,
+    row: nextRow,
+    colSpan: basePlacement.colSpan,
+    rowSpan: basePlacement.rowSpan,
+  };
+
+  const updatedSection = {
+    ...sourceSection,
+    widgets: [...sourceSection.widgets, newWidget],
+    layouts: {
+      ...sourceSection.layouts,
+      desktop: [...existingDesktopPlacements, placement],
+    },
+  };
+
+  return {
+    layout: {
+      ...layout,
+      sections: layout.sections.map((section) =>
+        section.id === sourceSection.id ? updatedSection : section,
+      ),
+    },
+    widgetId: newWidget.id,
+    sectionId: sourceSection.id,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // updateWidgetProps
 // ---------------------------------------------------------------------------
@@ -263,6 +404,76 @@ export function updateWidgetProps(
         };
       }),
     })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// getBreakpointColumnCount
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns the canonical column count for a given breakpoint.
+ *
+ *   desktop → 12
+ *   tablet  →  8
+ *   mobile  →  4
+ */
+export function getBreakpointColumnCount(breakpoint: BreakpointName): 12 | 8 | 4 {
+  if (breakpoint === "desktop") return 12;
+  if (breakpoint === "tablet") return 8;
+  return 4;
+}
+
+// ---------------------------------------------------------------------------
+// copyBreakpointLayout
+// ---------------------------------------------------------------------------
+
+/**
+ * Copies all section placements from the `from` breakpoint to the `to`
+ * breakpoint across every section in the layout.
+ *
+ * Clamping rules applied to each placement:
+ *   - colSpan is reduced to fit within the target column count.
+ *   - col is shifted left when col + colSpan - 1 would exceed the column count.
+ *   - col is always >= 1.
+ *   - row and rowSpan are preserved unchanged.
+ *   - widgetId is preserved unchanged.
+ *
+ * If the source breakpoint has no placements for a section, the target
+ * breakpoint is set to an empty array (not a fallback — explicit reset).
+ *
+ * Does not mutate input. Preserves widgets, section settings, and all other
+ * breakpoints. Does not use RGL x/y/w/h.
+ */
+export function copyBreakpointLayout(input: {
+  layout: GridPageLayout;
+  from: BreakpointName;
+  to: BreakpointName;
+}): GridPageLayout {
+  const { layout, from, to } = input;
+  const targetCols = getBreakpointColumnCount(to);
+
+  return {
+    ...layout,
+    sections: layout.sections.map((section) => {
+      const sourcePlacements = section.layouts[from] ?? [];
+
+      const clampedPlacements: WidgetPlacement[] = sourcePlacements.map((p) => {
+        // 1. Reduce colSpan so it fits within target columns.
+        const colSpan = Math.max(1, Math.min(p.colSpan, targetCols));
+        // 2. Shift col left if it now overflows.
+        const col = Math.max(1, Math.min(p.col, targetCols - colSpan + 1));
+        return { ...p, col, colSpan };
+      });
+
+      return {
+        ...section,
+        layouts: {
+          ...section.layouts,
+          [to]: clampedPlacements,
+        },
+      };
+    }),
   };
 }
 

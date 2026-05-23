@@ -4,13 +4,9 @@ import { ArchivePageButton } from "@/components/admin/pages/ArchivePageButton";
 import { DuplicatePageButton } from "@/components/admin/pages/DuplicatePageButton";
 import { PageMetadataEditor } from "@/components/admin/pages/PageMetadataEditor";
 import { PublishPageButton } from "@/components/admin/pages/PublishPageButton";
-import { StructuredLayoutEditor } from "@/components/admin/pages/StructuredLayoutEditor";
-import { GridVisualEditor } from "@/components/admin/pages/visual-editor/GridVisualEditor";
 import { getAdminPageById } from "@/lib/cms/admin-pages";
 import { formatHebrewDateTime } from "@/lib/format/date";
-import { GridPageRenderer } from "@/lib/grid-cms/renderer/GridPageRenderer";
 import { he } from "@/lib/i18n/he";
-import { normalizeGridPageLayout } from "@/lib/grid-cms/validate";
 
 const statusClasses = {
   published: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -32,26 +28,6 @@ function DetailField({
         {value || he.common.emptyValue}
       </dd>
     </div>
-  );
-}
-
-function JsonBlock({
-  label,
-  value,
-}: {
-  label: string;
-  value: Record<string, unknown>;
-}) {
-  return (
-    <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-semibold text-zinc-950">{label}</h2>
-      <pre
-        dir="ltr"
-        className="mt-4 overflow-x-auto rounded-md bg-zinc-950 p-4 text-left text-xs leading-6 text-zinc-50"
-      >
-        {JSON.stringify(value, null, 2)}
-      </pre>
-    </section>
   );
 }
 
@@ -87,8 +63,6 @@ export default async function AdminPageDetailPage({
     );
   }
 
-  const normalizedLayout = normalizeGridPageLayout(page.layout);
-
   return (
     <div dir="rtl" className="space-y-6">
       <header className="space-y-4">
@@ -102,7 +76,7 @@ export default async function AdminPageDetailPage({
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
             <p className="text-sm font-semibold text-zinc-500">
-              {he.admin.pages.detail.eyebrow}
+              {he.admin.pages.detail.pageSettingsTitle}
             </p>
             <h1 className="mt-2 text-3xl font-bold text-zinc-950">
               {page.title}
@@ -111,18 +85,26 @@ export default async function AdminPageDetailPage({
               /{page.slug}
             </p>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-zinc-600">
-              {he.admin.pages.detail.editorEarlyNote}
+              {he.admin.pages.detail.pageSettingsNote}
             </p>
           </div>
 
-          {page.status === "published" ? (
+          <div className="flex flex-wrap gap-2">
             <Link
-              href={`/preview/${page.slug}`}
-              className="rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              href={`/admin/pages/${page.id}/editor`}
+              className="rounded-md border border-zinc-900 bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
             >
-              {he.admin.pages.detail.previewLink}
+              {he.admin.pages.detail.openVisualEditor}
             </Link>
-          ) : null}
+            {page.status === "published" ? (
+              <Link
+                href={`/preview/${page.slug}`}
+                className="rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                {he.admin.pages.detail.previewLink}
+              </Link>
+            ) : null}
+          </div>
         </div>
       </header>
 
@@ -189,61 +171,6 @@ export default async function AdminPageDetailPage({
         <DuplicatePageButton pageId={page.id} />
         <ArchivePageButton pageId={page.id} currentStatus={page.status} />
       </div>
-
-      <StructuredLayoutEditor pageId={page.id} initialLayout={normalizedLayout} />
-
-      <GridVisualEditor pageId={page.id} initialLayout={normalizedLayout} />
-
-      <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-zinc-950">
-          {he.admin.pages.detail.sections.seo}
-        </h2>
-        <dl className="mt-4 grid gap-4 md:grid-cols-2">
-          <DetailField
-            label={he.admin.pages.detail.fields.seoTitle}
-            value={page.seo_title}
-          />
-          <DetailField
-            label={he.admin.pages.detail.fields.seoDescription}
-            value={page.seo_description}
-          />
-        </dl>
-      </section>
-
-      <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-zinc-950">
-          {he.admin.pages.detail.sections.content}
-        </h2>
-        <dl className="mt-4">
-          <DetailField
-            label={he.admin.pages.detail.fields.description}
-            value={page.description}
-          />
-        </dl>
-      </section>
-
-      <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-        <div>
-          <h2 className="text-lg font-semibold text-zinc-950">
-            {he.admin.pages.detail.sections.visualPreview}
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-zinc-600">
-            {he.admin.pages.detail.visualPreviewNote}
-          </p>
-        </div>
-        <div className="mt-4 overflow-hidden rounded-lg border border-zinc-200 bg-white">
-          <GridPageRenderer layout={normalizedLayout} />
-        </div>
-      </section>
-
-      <JsonBlock
-        label={he.admin.pages.detail.sections.layoutJson}
-        value={normalizedLayout}
-      />
-      <JsonBlock
-        label={he.admin.pages.detail.sections.settingsJson}
-        value={page.settings}
-      />
     </div>
   );
 }

@@ -1,32 +1,17 @@
 import type { CSSProperties } from "react";
 import type {
+  BreakpointName,
   GridSection,
-  GridSectionSettings,
+  WidgetInstance,
   WidgetPlacement,
 } from "@/lib/grid-cms/schema";
+import {
+  getSectionBackgroundClass,
+  getSectionMaxWidthClass,
+  getSectionPaddingYClass,
+} from "@/lib/grid-cms/section-style";
+import { getPlacementForWidget } from "./responsive-placement";
 import { WidgetRenderer } from "./WidgetRenderer";
-
-const maxWidthClasses: Record<GridSectionSettings["maxWidth"], string> = {
-  narrow: "max-w-3xl",
-  normal: "max-w-5xl",
-  wide: "max-w-7xl",
-  full: "max-w-none",
-};
-
-const paddingYClasses: Record<GridSectionSettings["paddingY"], string> = {
-  none: "py-0",
-  sm: "py-6",
-  md: "py-10",
-  lg: "py-16",
-  xl: "py-24",
-};
-
-const backgroundClasses: Record<GridSectionSettings["background"], string> = {
-  default: "bg-transparent",
-  muted: "bg-neutral-50",
-  dark: "bg-neutral-950 text-white",
-  brand: "bg-emerald-950 text-white",
-};
 
 function getPlacementStyle(placement: WidgetPlacement): CSSProperties {
   return {
@@ -35,34 +20,67 @@ function getPlacementStyle(placement: WidgetPlacement): CSSProperties {
   };
 }
 
-export function SectionRenderer({ section }: { section: GridSection }) {
-  const desktopPlacements = section.layouts.desktop ?? [];
-  const placementsByWidgetId = new Map(
-    desktopPlacements.map((placement) => [placement.widgetId, placement]),
-  );
-  const hasDesktopPlacements = desktopPlacements.length > 0;
+function ResponsiveWidgetPlacement({
+  breakpoint,
+  className,
+  section,
+  widget,
+}: {
+  breakpoint: BreakpointName;
+  className: string;
+  section: GridSection;
+  widget: WidgetInstance;
+}) {
+  const placement = getPlacementForWidget(section, widget.id, breakpoint);
 
   return (
+    <div
+      dir="rtl"
+      className={className}
+      style={placement ? getPlacementStyle(placement) : undefined}
+    >
+      <WidgetRenderer widget={widget} />
+    </div>
+  );
+}
+
+export function SectionRenderer({ section }: { section: GridSection }) {
+  return (
     <section
-      className={`${backgroundClasses[section.settings.background]} ${paddingYClasses[section.settings.paddingY]}`}
+      className={`${getSectionBackgroundClass(section.settings.background)} ${getSectionPaddingYClass(section.settings.paddingY)}`}
     >
       <div
-        className={`mx-auto w-full px-4 sm:px-6 lg:px-8 ${maxWidthClasses[section.settings.maxWidth]}`}
+        className={`mx-auto w-full px-4 sm:px-6 lg:px-8 ${getSectionMaxWidthClass(section.settings.maxWidth)}`}
       >
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+        <div
+          dir="ltr"
+          className="grid grid-cols-4 md:grid-cols-8 lg:grid-cols-12"
+          style={{ gap: "var(--cms-grid-gap, 1rem)" }}
+        >
           {section.widgets.map((widget) => {
-            const placement = placementsByWidgetId.get(widget.id);
-
             return (
-              <div
-                key={widget.id}
-                style={
-                  hasDesktopPlacements && placement
-                    ? getPlacementStyle(placement)
-                    : undefined
-                }
-              >
-                <WidgetRenderer widget={widget} />
+              // Current widgets are server-compatible and stateless. Future
+              // interactive widgets may need a single-instance responsive
+              // placement strategy instead of breakpoint-specific wrappers.
+              <div className="contents" key={widget.id}>
+                <ResponsiveWidgetPlacement
+                  breakpoint="mobile"
+                  className="block md:hidden"
+                  section={section}
+                  widget={widget}
+                />
+                <ResponsiveWidgetPlacement
+                  breakpoint="tablet"
+                  className="hidden md:block lg:hidden"
+                  section={section}
+                  widget={widget}
+                />
+                <ResponsiveWidgetPlacement
+                  breakpoint="desktop"
+                  className="hidden lg:block"
+                  section={section}
+                  widget={widget}
+                />
               </div>
             );
           })}

@@ -1,0 +1,263 @@
+import "server-only";
+
+import { createServerClient } from "@/lib/supabase/server";
+import { normalizeSiteTheme } from "@/lib/theme";
+import type { SiteTheme } from "@/lib/theme";
+
+type UpdateSiteGridGapInput = {
+  siteSlug: string;
+  gridGap: string;
+};
+
+type UpdateSitePrimaryColorInput = {
+  siteSlug: string;
+  primaryColor: string;
+};
+
+type UpdateSiteSecondaryColorInput = {
+  siteSlug: string;
+  secondaryColor: string;
+};
+
+type UpdateSiteAccentColorInput = {
+  siteSlug: string;
+  accentColor: string;
+};
+
+export type UpdateSiteGridGapResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export type UpdateSitePrimaryColorResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export type UpdateSiteSecondaryColorResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export type UpdateSiteAccentColorResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+type UpdateSiteThemeTokenResult = { ok: true } | { ok: false; error: string };
+
+type UpdateSiteThemeTokenInput = {
+  siteSlug: string;
+  update: (theme: SiteTheme) => SiteTheme;
+};
+
+type SupabaseErrorLike = {
+  code?: string;
+  message: string;
+};
+
+const CSS_LENGTH_PATTERN = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em))$/;
+const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+function isNoRowsError(error: SupabaseErrorLike): boolean {
+  return error.code === "PGRST116";
+}
+
+function normalizeGridGapInput(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+
+  const trimmed = value.trim();
+  const lowerValue = trimmed.toLowerCase();
+
+  if (
+    trimmed.length === 0 ||
+    trimmed.includes(";") ||
+    lowerValue.includes("url") ||
+    lowerValue.includes("var(")
+  ) {
+    return null;
+  }
+
+  return CSS_LENGTH_PATTERN.test(lowerValue) ? lowerValue : null;
+}
+
+function normalizePrimaryColorInput(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+
+  const trimmed = value.trim();
+  const lowerValue = trimmed.toLowerCase();
+
+  if (
+    trimmed.length === 0 ||
+    trimmed.includes(";") ||
+    lowerValue.includes("url") ||
+    lowerValue.includes("var(")
+  ) {
+    return null;
+  }
+
+  return HEX_COLOR_PATTERN.test(trimmed) ? lowerValue : null;
+}
+
+function normalizeSecondaryColorInput(value: unknown): string | null {
+  return normalizePrimaryColorInput(value);
+}
+
+function normalizeAccentColorInput(value: unknown): string | null {
+  return normalizePrimaryColorInput(value);
+}
+
+async function updateSiteThemeToken({
+  siteSlug,
+  update,
+}: UpdateSiteThemeTokenInput): Promise<UpdateSiteThemeTokenResult> {
+  const normalizedSiteSlug = siteSlug.trim();
+  if (normalizedSiteSlug.length === 0) {
+    return { ok: false, error: "invalid_site_slug" };
+  }
+
+  const supabase = createServerClient();
+
+  const { data: site, error: siteError } = await supabase
+    .from("sites")
+    .select("id")
+    .eq("slug", normalizedSiteSlug)
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (siteError) {
+    console.error("[updateSiteThemeToken:site]", {
+      code: siteError.code,
+      message: siteError.message,
+      siteSlug: normalizedSiteSlug,
+    });
+    return { ok: false, error: "site_lookup_failed" };
+  }
+
+  if (!site) {
+    return { ok: false, error: "site_not_found" };
+  }
+
+  const { data: settings, error: settingsError } = await supabase
+    .from("site_settings")
+    .select("theme")
+    .eq("site_id", site.id)
+    .maybeSingle();
+
+  if (settingsError) {
+    if (!isNoRowsError(settingsError)) {
+      console.error("[updateSiteThemeToken:settings]", {
+        code: settingsError.code,
+        message: settingsError.message,
+        siteId: site.id,
+        siteSlug: normalizedSiteSlug,
+      });
+      return { ok: false, error: "settings_lookup_failed" };
+    }
+  }
+
+  const theme = normalizeSiteTheme(settings?.theme);
+  const nextTheme = normalizeSiteTheme(update(theme));
+
+  const { error: upsertError } = await supabase.from("site_settings").upsert(
+    {
+      site_id: site.id,
+      theme: nextTheme,
+    },
+    {
+      onConflict: "site_id",
+    },
+  );
+
+  if (upsertError) {
+    console.error("[updateSiteThemeToken:upsert]", {
+      code: upsertError.code,
+      message: upsertError.message,
+      siteId: site.id,
+      siteSlug: normalizedSiteSlug,
+    });
+    return { ok: false, error: "theme_update_failed" };
+  }
+
+  return { ok: true };
+}
+
+export async function updateSiteGridGap({
+  siteSlug,
+  gridGap,
+}: UpdateSiteGridGapInput): Promise<UpdateSiteGridGapResult> {
+  const normalizedGridGap = normalizeGridGapInput(gridGap);
+  if (!normalizedGridGap) {
+    return { ok: false, error: "invalid_grid_gap" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      spacing: {
+        ...theme.spacing,
+        gridGap: normalizedGridGap,
+      },
+    }),
+  });
+}
+
+export async function updateSitePrimaryColor({
+  siteSlug,
+  primaryColor,
+}: UpdateSitePrimaryColorInput): Promise<UpdateSitePrimaryColorResult> {
+  const normalizedPrimaryColor = normalizePrimaryColorInput(primaryColor);
+  if (!normalizedPrimaryColor) {
+    return { ok: false, error: "invalid_primary_color" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      colors: {
+        ...theme.colors,
+        primary: normalizedPrimaryColor,
+      },
+    }),
+  });
+}
+
+export async function updateSiteSecondaryColor({
+  siteSlug,
+  secondaryColor,
+}: UpdateSiteSecondaryColorInput): Promise<UpdateSiteSecondaryColorResult> {
+  const normalizedSecondaryColor = normalizeSecondaryColorInput(secondaryColor);
+  if (!normalizedSecondaryColor) {
+    return { ok: false, error: "invalid_secondary_color" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      colors: {
+        ...theme.colors,
+        secondary: normalizedSecondaryColor,
+      },
+    }),
+  });
+}
+
+export async function updateSiteAccentColor({
+  siteSlug,
+  accentColor,
+}: UpdateSiteAccentColorInput): Promise<UpdateSiteAccentColorResult> {
+  const normalizedAccentColor = normalizeAccentColorInput(accentColor);
+  if (!normalizedAccentColor) {
+    return { ok: false, error: "invalid_accent_color" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      colors: {
+        ...theme.colors,
+        accent: normalizedAccentColor,
+      },
+    }),
+  });
+}
