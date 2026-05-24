@@ -2080,3 +2080,320 @@ Real editor verification still required:
 ### Next Step
 
 Verify Session 62 fix in a live editor session, then continue href prefix convenience buttons if verification passes.
+
+---
+
+## Session 64 — Href Prefix Buttons; Session 62 Code Verification (2026-05-24)
+
+### Part A — Session 62 breakpoint insertion verification (code inspection)
+
+Inspected `src/lib/grid-cms/editor-utils.ts` and `editor-utils.assertions.ts`. Confirmed by reading the source that:
+
+- `addWidgetToSection` writes `desktopPlacement`, `tabletPlacement`, `mobilePlacement` to all three `layouts.*` keys.
+- `addWidgetToTargetSection` does the same (this is the primary path called by the widget library click handler).
+- `duplicateWidgetInLayout` writes the duplicate's placement to all three breakpoints, inheriting the source placement per breakpoint.
+- Tablet placements are clamped to ≤ 8 columns via `clampPlacementToColumnCount(..., 8)`.
+- Mobile placements are clamped to ≤ 4 columns via `clampPlacementToColumnCount(..., 4)`.
+- No raw RGL `x/y/w/h` is present in any insertion path.
+
+The assertion file in Session 63 covers all six cases with compile-time and runnable checks.
+
+**Browser test not performed** (no browser available). User should still verify in a live editor session: add a widget on each breakpoint, switch breakpoints, confirm visibility, save draft, refresh.
+
+### Part B — Href prefix convenience buttons
+
+Added quick-access prefix buttons below the href warning/field for Hero `ctaHref` and CTA `buttonHref`. Clicking a button applies the prefix to the current field value.
+
+#### Prefix application logic (`applyHrefPrefix`)
+
+| Field state | Click `https://` | Click `/` | Click `#` | Click `mailto:` |
+|---|---|---|---|---|
+| Empty | `https://` | `/` | `#` | `mailto:` |
+| Already valid prefix | unchanged | unchanged | unchanged | unchanged |
+| No prefix (e.g. `example.com`) | `https://example.com` | `/example.com` | `#example.com` | `mailto:example.com` |
+
+"Already has a valid prefix" means the trimmed value starts with any of `http://`, `https://`, `/`, `#`, or `mailto:`. In that case any button click is a no-op (value returned unchanged) to avoid double-prefixing.
+
+#### Files changed
+
+**`src/lib/i18n/he.ts`** — added `hrefPrefix` object under `widgetEditor`:
+```ts
+hrefPrefix: {
+  label: "קידומת:",
+  https: "https://",
+  slash: "/",
+  hash: "#",
+  mailto: "mailto:",
+},
+```
+
+**`src/components/admin/pages/WidgetPropsEditor.tsx`**:
+- Added `hasAllowedHrefPrefix(value)` — returns true if value already starts with a valid prefix
+- Added `applyHrefPrefix(value, prefix)` — pure helper, applies prefix or leaves unchanged
+- Added `HREF_PREFIX_BUTTONS` constant — array of `{ prefix, labelKey }` pairs
+- Added `HrefPrefixButtons` component — row of small mono-font buttons with a `"קידומת:"` label; calls `onApply(applyHrefPrefix(value, prefix))` on click; no internal state
+- Wired `HrefPrefixButtons` into `HeroForm` (after `ctaHref` field + warning) and `CtaForm` (after `buttonHref` field + warning)
+
+### Validation
+
+- `npx next typegen` — ✓ Types generated successfully
+- `npx tsc --noEmit` — ✓ 0 errors
+- `npm run build` — ✓ All routes green
+- Hebrew scan — ✓ No matches outside `he.ts`
+- RGL boundary scan — ✓ No matches in renderer/schema/preview paths
+- RGL full presence scan — ✓ Only `GridVisualSectionEditor.tsx`
+- Package diff — ✓ No changes
+
+### Manual test notes
+
+**Session 62 breakpoint insertion (requires browser):**
+- Add Hero on desktop → switch to tablet/mobile → confirm visible
+- Add Image on tablet → switch to desktop/mobile → confirm visible
+- Add CTA on mobile → switch to desktop/tablet → confirm visible
+- Duplicate any widget → confirm duplicate visible on all breakpoints
+- Save draft → refresh → confirm persisted
+
+**Href prefix buttons:**
+- Select Hero widget; ctaHref is `#` (default)
+- Field already has valid prefix → click `https://` → field stays `#` (no double-prefix)
+- Clear field → click `https://` → field becomes `https://`
+- Type `example.com` (no prefix) → amber warning appears → click `https://` → field becomes `https://example.com`, warning disappears
+- Type `contact` → click `/` → field becomes `/contact`
+- Type `top` → click `#` → field becomes `#top`
+- Type `name@example.com` → click `mailto:` → field becomes `mailto:name@example.com`
+- Repeat the same checks for CTA widget buttonHref
+- Save draft; confirm saving is not blocked
+
+### Next Step
+
+Run a full editor persistence and publishing QA pass: create a page, add all widget types, edit props, switch breakpoints, save draft, refresh editor, publish, verify public preview. Document any bugs before adding more features.
+
+---
+
+## Session 65 — Editor Persistence and Publishing QA Pass (2026-05-24)
+
+### Goal
+
+Run a medium editor authoring-loop QA pass and fix only small/medium bugs found during the pass.
+
+### Manual QA Verified
+
+- Created a unique draft page from `/admin/pages`; redirect landed at `/admin/pages/87a0c5b2-94c4-481d-98ca-e6c6fad696c5/editor`.
+- Added widgets while different breakpoints were active:
+  - Hero on desktop, verified on tablet/mobile.
+  - RichText on tablet, verified on desktop/mobile.
+  - Image on mobile, verified on desktop/tablet.
+  - CTA on desktop, verified on tablet/mobile.
+- Selected all widget types and verified inspector form switching.
+- Edited Hero heading, subheading, CTA label/href, href warning/prefix button, background image URL, and overlay opacity readout.
+- Used every RichText toolbar helper and verified snippets inserted into the textarea before replacing with final HTML.
+- Edited Image URL, invalid URL error state, alt, caption, aspect ratio, and object fit.
+- Edited CTA heading, body, button label/href, href warning/prefix button, start/center/end alignment, and confirmed the inspector preview link did not navigate.
+- Added a second section, selected both sections, edited section settings, removed the second section, and verified last-section removal protection.
+- Dragged/resized the first widget across desktop/tablet/mobile, saved draft, refreshed the editor, and verified content remained.
+- Duplicated a CTA, edited the duplicate independently, deleted it, and saved.
+- Verified dirty guard by triggering the guarded back action with unsaved changes.
+- Published from page settings and verified `/preview/qa-session-65-172206` rendered all widgets.
+- Checked public preview at mobile/tablet/desktop viewport widths and verified themed Hero/CTA button styles were applied.
+- Checked saved DB layout for the QA page: 4 widgets and 4 placements per desktop/tablet/mobile; no raw RGL `x/y/w/h` keys persisted.
+
+### Could Not Fully Verify
+
+- Browser QA used a local test auth cookie/session because Google OAuth cannot be completed in this environment.
+- Drag/resize was verified by live interaction and save/refresh, but exact pixel-to-grid deltas were not exhaustively measured for every widget.
+
+### Bugs Found
+
+1. Switching to mobile after a saved refresh could mark the editor dirty without an authoring change.
+2. An empty Image widget rendered as a blank editor grid item until a URL was set, making it appear missing or hard to select.
+
+### Bugs Fixed
+
+**Dirty-on-breakpoint-switch**
+
+Root cause: `GridVisualSectionEditor` passed `minW: constraints.minColSpan` to RGL even when the active breakpoint had fewer columns. Hero has `minColSpan: 6`, while mobile has 4 columns, creating an impossible `minW=6` / `maxW=4` pair. RGL normalized the layout and fired `onLayoutChange` just from viewing mobile. The equality check was also order-sensitive, so semantically identical placement arrays in a different order could mark the editor dirty.
+
+Fix: cap `minW` to the computed breakpoint `maxW`, and compare placements by canonical fields sorted by `widgetId`.
+
+**Blank empty Image widget in editor**
+
+Root cause: the editor reuses `WidgetRenderer`, and public `ImageWidget` intentionally returns `null` when `src` is empty. In the editor this left a selectable grid item with no visible content.
+
+Fix: render an editor-only placeholder using the centralized Image widget label when an Image widget has no `src`. Public renderer behavior remains unchanged.
+
+### Files Changed
+
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+Pre-existing Session 64 changes still present in the worktree:
+
+- `src/components/admin/pages/WidgetPropsEditor.tsx`
+- `src/lib/i18n/he.ts`
+
+### Validation Summary
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate paths
+- RGL full presence scan — passed; matches only in `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- Package diff check — passed; no `package.json` or `package-lock.json` changes
+
+### Next Step
+
+If QA remains stable, plan the next medium batch: visual editor usability improvements, theme/font loading integration, or a first content model/template planning pass.
+
+---
+
+## Session 66 — Visual Editor Usability and Stability Pass (2026-05-24)
+
+### Goal
+
+Run a focused editor usability/stability batch after the Session 65 QA pass, keeping changes editor-only and low-risk.
+
+### Implemented Improvements
+
+- Expanded editor-only empty-state placeholders from Image to Hero, RichText, Image, and CTA. Cleared or visually empty widgets now retain a visible, clickable frame using the existing centralized widget labels.
+- Prevented canvas links inside rendered widgets from navigating while editing. Anchor clicks now still bubble to widget selection, but their default navigation is blocked inside the editor canvas only.
+- Added a pointer cursor to editor widget frames to make selectable canvas items clearer.
+
+### Inspected and Skipped
+
+- Inspector empty state was already adequate: it tells authors to select a widget from the canvas.
+- Breakpoint placement clarity already existed through the breakpoint note and responsive tools warning.
+- Save/dirty states already distinguished saved, unsaved, saving, and failed states.
+- Duplicate/delete actions were already clear, and delete already used the centralized confirmation string.
+- `?debugCanvas=1` diagnostics remain gated behind the query parameter and do not show in normal editor use.
+
+### Manual QA Result
+
+- Used a local authenticated browser session to create draft Session 66 QA pages through `/admin/pages`.
+- Added Hero, RichText, Image, and CTA widgets with default/empty props.
+- Confirmed empty Hero, RichText, Image, and CTA placeholders were visible and selectable.
+- Confirmed clicking a Hero link in the canvas selected the widget and did not navigate away.
+- Switched desktop/tablet/mobile and confirmed widgets remained visible with the breakpoint-placement note present.
+- Exercised drag, duplicate, delete, and dirty-state behavior during the focused pass.
+- Saved a clean draft, refreshed the editor, and confirmed edited content persisted.
+- Published the clean QA page and verified `/preview/qa-session-66-1779634960035` rendered Hero, RichText, Image, and CTA at mobile/tablet/desktop widths.
+
+### Bugs Found
+
+1. Cleared Hero, RichText, and CTA widgets could become visually sparse or invisible in the editor, making selection unreliable.
+2. Clicking rendered Hero/CTA anchors inside the editor canvas could navigate away from the editor instead of acting as an editor selection gesture.
+
+### Bugs Fixed
+
+**Empty widget selection reliability**
+
+Root cause: the editor canvas reused the public widget renderer. Public widgets are allowed to render little or no visible output when content is empty, but the editor still needs a visible target for selection and authoring.
+
+Fix: added a local editor placeholder resolver in `GridVisualSectionEditor` that renders an editor-only placeholder when Hero, RichText, Image, or CTA has no visible authored content. Public rendering remains unchanged.
+
+**Canvas link navigation**
+
+Root cause: widget links rendered inside the editor canvas used normal anchor behavior. The widget frame selected on click, but the anchor default action could still navigate.
+
+Fix: added `onClickCapture` in the editor widget frame to `preventDefault()` for anchor targets while preserving event bubbling to the existing widget selection handler.
+
+### Files Changed
+
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+Pre-existing Session 64/65 changes still present in the worktree:
+
+- `src/components/admin/pages/WidgetPropsEditor.tsx`
+- `src/lib/i18n/he.ts`
+
+### Validation Summary
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate paths
+- RGL full presence scan — passed; matches only in `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- Package diff check — passed; no `package.json` or `package-lock.json` changes
+
+### Next Step
+
+If editor usability remains stable, choose one larger direction: theme/font loading integration, content model/template planning, or media/upload pipeline planning.
+
+---
+
+## Session 67 — Media Strategy Planning (Google Drive)
+
+Docs-only planning pass. Selected Google Drive as the canonical media backend for the CMS, matching the previous Imri project pattern and the school's existing Google Workspace footprint. No app code, schema, packages, or Supabase changes.
+
+### Files Created
+
+- `docs/media-drive-plan.md` — full plan covering purpose, non-goals, three-layer architecture (Drive / DB metadata / admin UI / public renderer), proposed `media_assets` data model (MVP vs. later columns), additive widget compatibility strategy (keep raw URL fields, add optional `mediaAssetId` / `backgroundMediaAssetId` later, renderer prefers asset over raw URL), Drive URL shape catalog, public access tradeoffs ("anyone with link" vs. authenticated proxy), thumbnail/preview strategy per media kind, five integration phases, server-only security model, open questions for the project owner, and the recommended next implementation step.
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` — timestamp bumped to session 67; new short "Media Strategy" section links to `docs/media-drive-plan.md`; "Next Recommended Step" updated to Phase 1 (pure `parseDriveFileId` helper + assertions).
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Key Decision
+
+Google Drive is the canonical store for binary media. The CMS persists metadata and Drive references only. Supabase Storage is explicitly **not** introduced unless Drive proves insufficient. Existing raw-URL widget props (`ImageWidgetProps.src`, `HeroWidgetProps.backgroundImageUrl`) remain in place; future `mediaAssetId` fields will be additive, not breaking.
+
+### Next Step
+
+Phase 1: create `src/lib/media/drive-url.ts` exporting a pure `parseDriveFileId(input: string): string | null`, plus a package-free `src/lib/media/drive-url.assertions.ts` covering every URL shape documented in §6 of the plan. No DB or widget changes in that pass.
+
+### Validation
+
+Docs-only; no build or scan required. App code is unchanged.
+
+---
+
+## Session 68 — Media Phase 1A Drive URL Parser (2026-05-24)
+
+### Goal
+
+Implement the first code slice of the Google Drive media plan: a pure Drive file ID parser plus package-free assertion coverage. No DB, schema, widget, renderer, Google API, Supabase Storage, or package changes.
+
+### Files Created
+
+- `src/lib/media/drive-url.ts`
+- `src/lib/media/drive-url.assertions.ts`
+
+### Implementation Notes
+
+- Added `parseDriveFileId(input: string): string | null`.
+- The helper trims input, returns `null` for empty/unrecognized values, and never throws for malformed input.
+- It has no fetch, SDK, React, browser API, or package imports.
+- It accepts pragmatic Drive IDs made of letters, digits, underscore, and hyphen, with a minimum length of 10.
+- Supported shapes:
+  - Bare Drive file ID
+  - `drive.google.com/file/d/<id>/...`
+  - `drive.google.com/open?id=<id>`
+  - `drive.google.com/uc?id=<id>`
+  - `drive.google.com/thumbnail?id=<id>`
+  - `docs.google.com/document/d/<id>/...`
+  - `docs.google.com/presentation/d/<id>/...`
+  - `docs.google.com/spreadsheets/d/<id>/...`
+- Unsupported hosts, missing IDs, empty IDs, too-short IDs, random text, and unsupported Drive query paths return `null`.
+
+### Assertion Coverage
+
+`drive-url.assertions.ts` follows the existing no-framework assertion convention. It covers valid bare IDs, Drive file view/preview, open/uc/thumbnail URLs, Docs/Slides/Sheets URLs, extra query params, trailing slash, URL-encoded query IDs, and invalid cases including empty strings, whitespace, non-Google URLs, missing IDs, too-short bare strings, and malformed Google URLs.
+
+### Validation Summary
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate paths
+- RGL full presence scan — passed; matches only in `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- Package diff check — passed; no `package.json` or `package-lock.json` changes
+
+### Next Step
+
+Phase 1B — use `parseDriveFileId` in Image/Hero inspector hints to detect Drive URLs and show a small "Drive file detected" indicator and derived thumbnail preview, without schema changes.

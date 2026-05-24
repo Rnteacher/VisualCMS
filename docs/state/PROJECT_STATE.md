@@ -2,7 +2,7 @@
 
 > This document is intentionally concise. Historical session details live in [SESSION_ARCHIVE.md](SESSION_ARCHIVE.md). Recovery procedures and OAuth setup live in [RECOVERY_NOTES.md](RECOVERY_NOTES.md). Reusable validation commands live in [VALIDATION_COMMANDS.md](VALIDATION_COMMANDS.md).
 
-Updated: 2026-05-24 (session 63 / regression assertions for widget insertion added)
+Updated: 2026-05-24 (session 68 / media Phase 1A Drive URL parser added)
 
 ---
 
@@ -112,6 +112,7 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 - Click-to-add widget library sidebar: hero, richText, image, cta
 - Selected-section state; section management (add, remove with confirmation, settings in inspector)
 - Inspector: widget props (`WidgetPropsEditor`), section settings, duplicate/delete selected widget
+- Editor-only empty-state placeholders keep cleared Hero/RichText/Image/CTA widgets visible and selectable without changing public rendering
 - Dirty-state guard: guarded back button + `beforeunload` listener
 - 3-button breakpoint switcher; per-breakpoint `WidgetPlacement[]` in `layouts.desktop/tablet/mobile`
 - Responsive Tools panel: copy actions with column clamping and confirmation
@@ -206,7 +207,17 @@ Every code agent must read:
 
 ## Next Recommended Step
 
-Verify Session 62 fix in a live editor session (add widgets on desktop/tablet/mobile, confirm visibility across all breakpoints, save/refresh). Then continue link usability helpers (href prefix convenience buttons) if the verification passes.
+Phase 1B — use `parseDriveFileId` in Image/Hero inspector hints to detect Drive URLs and show a small "Drive file detected" indicator and derived thumbnail preview, without schema changes.
+
+---
+
+## Media Strategy
+
+Media architecture planning now exists: see [../media-drive-plan.md](../media-drive-plan.md).
+
+Key decision: **Google Drive is the canonical media store.** The CMS will hold metadata and Drive references only; Supabase Storage is not introduced unless Drive proves insufficient. Phase 1A added a pure `parseDriveFileId` helper and package-free assertions only. No DB/schema/widget/rendering changes have been made yet for media.
+
+This supersedes the Supabase Storage bullet in ROADMAP שלב 9 for media binaries.
 
 ---
 

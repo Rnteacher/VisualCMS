@@ -385,6 +385,13 @@ export const he = {
             collapseLabel: "סגור",
             hrefWarning:
               "הקישור לא נראה כתובת תקינה. השתמשו ב־https://, /, # או mailto:",
+            hrefPrefix: {
+              label: "קידומת:",
+              https: "https://",
+              slash: "/",
+              hash: "#",
+              mailto: "mailto:",
+            },
             hero: {
               heading: "כותרת ראשית",
               subheading: "כותרת משנית",

@@ -10,6 +10,7 @@ import { applyRglLayoutToSection, toRglLayout } from "@/lib/grid-cms/adapters";
 import type {
   BreakpointName,
   GridSection,
+  WidgetInstance,
   WidgetPlacement,
 } from "@/lib/grid-cms/schema";
 import { WidgetRenderer } from "@/lib/grid-cms/renderer/WidgetRenderer";
@@ -65,7 +66,20 @@ function arePlacementsEqual(
   first: WidgetPlacement[],
   second: WidgetPlacement[],
 ) {
-  return JSON.stringify(first) === JSON.stringify(second);
+  if (first.length !== second.length) return false;
+
+  const normalize = (placements: WidgetPlacement[]) =>
+    placements
+      .map((placement) => ({
+        widgetId: placement.widgetId,
+        col: placement.col,
+        row: placement.row,
+        colSpan: placement.colSpan,
+        rowSpan: placement.rowSpan,
+      }))
+      .sort((a, b) => a.widgetId.localeCompare(b.widgetId));
+
+  return JSON.stringify(normalize(first)) === JSON.stringify(normalize(second));
 }
 
 /**
@@ -82,6 +96,56 @@ function clampPlacementsToColumns(
     const col = Math.min(p.col, Math.max(1, cols - colSpan + 1));
     return { ...p, col, colSpan };
   });
+}
+
+function getEditorPlaceholderType(widget: WidgetInstance) {
+  const props = widget.props;
+
+  if (widget.type === "hero") {
+    if (
+      !("heading" in props) ||
+      !("subheading" in props) ||
+      !("ctaLabel" in props) ||
+      !("backgroundImageUrl" in props)
+    ) {
+      return null;
+    }
+
+    return props.heading.trim() ||
+      props.subheading.trim() ||
+      props.ctaLabel.trim() ||
+      props.backgroundImageUrl
+      ? null
+      : widget.type;
+  }
+
+  if (widget.type === "richText") {
+    if (!("html" in props)) return null;
+    return props.html.trim() ? null : widget.type;
+  }
+
+  if (widget.type === "image") {
+    if (!("src" in props)) return null;
+    return props.src.trim() ? null : widget.type;
+  }
+
+  if (widget.type === "cta") {
+    if (
+      !("heading" in props) ||
+      !("body" in props) ||
+      !("buttonLabel" in props)
+    ) {
+      return null;
+    }
+
+    return props.heading.trim() ||
+      props.body.trim() ||
+      props.buttonLabel.trim()
+      ? null
+      : widget.type;
+  }
+
+  return null;
 }
 
 /**
@@ -162,6 +226,7 @@ export function GridVisualSectionEditor({
 
   const t = he.admin.pages.detail.visualEditor;
   const fullT = he.admin.pages.detail.fullScreenEditor;
+  const widgetLabels = he.admin.pages.detail.structuredEditor.widgetLabels;
 
   const cols = BREAKPOINT_COLS[activeBreakpoint];
   const breakpointFramePx = BREAKPOINT_MAX_WIDTH_PX[activeBreakpoint];
@@ -203,9 +268,11 @@ export function GridVisualSectionEditor({
       if (!widget) return {};
 
       const constraints = widgetRegistry[widget.type].constraints;
+      const maxW = Math.min(constraints.maxColSpan, cols);
+
       return {
-        minW: constraints.minColSpan,
-        maxW: Math.min(constraints.maxColSpan, cols),
+        minW: Math.min(constraints.minColSpan, maxW),
+        maxW,
         minH: constraints.minRowSpan,
         maxH: constraints.maxRowSpan,
       };
@@ -375,24 +442,40 @@ export function GridVisualSectionEditor({
               {visibleItems.map((item) => {
                 const widget = widgetsById.get(item.i);
                 if (!widget) return null;
+                const editorPlaceholderType = getEditorPlaceholderType(widget);
 
                 return (
                   <div
                     key={item.i}
                     dir="rtl"
+                    onClickCapture={(event) => {
+                      const target = event.target;
+                      if (
+                        target instanceof HTMLElement &&
+                        target.closest("a")
+                      ) {
+                        event.preventDefault();
+                      }
+                    }}
                     onClick={(event) => {
                       event.stopPropagation();
                       onSelectSection?.(section.id);
                       onSelectWidget?.(item.i);
                     }}
-                    className={`overflow-hidden rounded-md border bg-white shadow-sm ${
+                    className={`cursor-pointer overflow-hidden rounded-md border bg-white shadow-sm ${
                       selectedWidgetId === item.i
                         ? "border-sky-500 ring-2 ring-sky-400"
                         : "border-zinc-200"
                     }`}
                   >
                     <div className="h-full overflow-auto">
-                      <WidgetRenderer widget={widget} />
+                      {editorPlaceholderType ? (
+                        <div className="flex h-full min-h-16 items-center justify-center rounded bg-zinc-50 px-3 text-center text-xs font-medium text-zinc-400">
+                          {widgetLabels[editorPlaceholderType]}
+                        </div>
+                      ) : (
+                        <WidgetRenderer widget={widget} />
+                      )}
                     </div>
                   </div>
                 );

@@ -92,6 +92,67 @@ function shouldShowHrefWarning(value: string): boolean {
   );
 }
 
+/**
+ * Returns true when `value` already starts with one of the allowed href
+ * prefixes.
+ */
+function hasAllowedHrefPrefix(value: string): boolean {
+  return ALLOWED_HREF_PREFIXES.some((prefix) => value.trim().startsWith(prefix));
+}
+
+/**
+ * Applies `prefix` to `value`:
+ *   - Empty value      → return `prefix` directly.
+ *   - Already prefixed → return the trimmed value unchanged (no double-prefix).
+ *   - No prefix yet    → return `prefix + trimmed` (prepend to bare value).
+ */
+function applyHrefPrefix(value: string, prefix: string): string {
+  const trimmed = value.trim();
+  if (trimmed === "") return prefix;
+  if (hasAllowedHrefPrefix(trimmed)) return trimmed;
+  return prefix + trimmed;
+}
+
+// ---------------------------------------------------------------------------
+// Href prefix button row
+// ---------------------------------------------------------------------------
+
+const HREF_PREFIX_BUTTONS = [
+  { prefix: "https://", labelKey: "https" as const },
+  { prefix: "/", labelKey: "slash" as const },
+  { prefix: "#", labelKey: "hash" as const },
+  { prefix: "mailto:", labelKey: "mailto" as const },
+];
+
+/**
+ * Row of small buttons that apply a URL prefix to an href field.
+ * Pure — no internal state. Receives the current value and an onApply callback.
+ */
+function HrefPrefixButtons({
+  value,
+  onApply,
+}: {
+  value: string;
+  onApply: (next: string) => void;
+}) {
+  const pfx = t.hrefPrefix;
+  return (
+    <div dir="ltr" className="flex flex-wrap items-center gap-1 pt-0.5">
+      <span className="text-xs text-zinc-400">{pfx.label}</span>
+      {HREF_PREFIX_BUTTONS.map(({ prefix, labelKey }) => (
+        <button
+          key={prefix}
+          type="button"
+          onClick={() => onApply(applyHrefPrefix(value, prefix))}
+          className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-xs text-zinc-500 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+        >
+          {pfx[labelKey]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Hero form
 // ---------------------------------------------------------------------------
@@ -157,6 +218,10 @@ function HeroForm({
         {shouldShowHrefWarning(props.ctaHref) ? (
           <p className="mt-0.5 text-xs text-amber-600">{t.hrefWarning}</p>
         ) : null}
+        <HrefPrefixButtons
+          value={props.ctaHref}
+          onApply={(next) => onChange({ ctaHref: next })}
+        />
       </div>
 
       <div className="md:col-span-2">
@@ -544,6 +609,10 @@ function CtaForm({
         {shouldShowHrefWarning(props.buttonHref) ? (
           <p className="mt-0.5 text-xs text-amber-600">{t.hrefWarning}</p>
         ) : null}
+        <HrefPrefixButtons
+          value={props.buttonHref}
+          onApply={(next) => onChange({ buttonHref: next })}
+        />
       </div>
 
       {/*
