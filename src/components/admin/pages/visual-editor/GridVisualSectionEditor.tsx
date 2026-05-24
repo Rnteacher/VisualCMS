@@ -3,7 +3,8 @@
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 
-import { GridLayout, noCompactor, useContainerWidth } from "react-grid-layout";
+import { useEffect, useRef, useState } from "react";
+import { GridLayout, noCompactor } from "react-grid-layout";
 import type { Layout } from "react-grid-layout";
 import { applyRglLayoutToSection, toRglLayout } from "@/lib/grid-cms/adapters";
 import type {
@@ -14,7 +15,7 @@ import type {
 import { WidgetRenderer } from "@/lib/grid-cms/renderer/WidgetRenderer";
 import {
   getSectionBackgroundClass,
-  getSectionMaxWidthClass,
+  getSectionMaxWidthPx,
   getSectionPaddingYClass,
 } from "@/lib/grid-cms/section-style";
 import { widgetRegistry } from "@/lib/grid-cms/widgets";
@@ -30,12 +31,31 @@ const BREAKPOINT_COLS: Record<BreakpointName, number> = {
   mobile: 4,
 };
 
-/** null means "no constraint — fill available width" */
+/** Device frame width per breakpoint; null = no device frame, fill available width. */
 const BREAKPOINT_MAX_WIDTH_PX: Record<BreakpointName, number | null> = {
   desktop: null,
   tablet: 768,
   mobile: 390,
 };
+
+/**
+ * Combine the breakpoint device frame cap and the section maxWidth setting
+ * into one effective max width for the editable surface. The smaller of the
+ * two wins. `null` means "no cap — fill the available width".
+ */
+function resolveEditableSurfaceMaxWidth(
+  breakpointFramePx: number | null,
+  sectionMaxWidthPx: number | null,
+): number | null {
+  if (breakpointFramePx === null && sectionMaxWidthPx === null) return null;
+  if (breakpointFramePx === null) return sectionMaxWidthPx;
+  if (sectionMaxWidthPx === null) return breakpointFramePx;
+  return Math.min(breakpointFramePx, sectionMaxWidthPx);
+}
+
+const INITIAL_FALLBACK_WIDTH = 960;
+const DESKTOP_MIN_WIDTH = 720;
+const MOBILE_MIN_WIDTH = 320;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -64,6 +84,51 @@ function clampPlacementsToColumns(
   });
 }
 
+/**
+ * Measure an "editable surface" DOM node and keep the width state in sync.
+ *
+ * Replaces RGL's `useContainerWidth`, which has two real footguns:
+ *
+ * 1. Its ResizeObserver is set up inside a `useEffect` whose only dependency
+ *    is a memoised callback (`measureWidth`) that never changes after the
+ *    first measurement. If the ref'd element is missing on mount — e.g.
+ *    because the editor renders an empty-state placeholder until the first
+ *    widget is added — the effect bails out early and the observer is never
+ *    attached. The width then stays at the initial value forever.
+ *
+ * 2. `GridLayout` itself does not apply its `width` prop to the DOM (only
+ *    `height` is set as inline style). The `.react-grid-layout` element
+ *    fills its parent visually while its internal column math uses the
+ *    `width` prop. A stuck initial width causes widgets to appear pinned in
+ *    the left portion of an otherwise wider visible canvas.
+ *
+ * This hook avoids both issues by observing the surface unconditionally and
+ * re-measuring on every render where the ref attaches for the first time.
+ */
+function useEditableSurfaceWidth(initialWidth: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(initialWidth);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+
+    const measure = () => {
+      const next = node.getBoundingClientRect().width;
+      if (next > 0) setWidth(next);
+    };
+
+    measure();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return { ref, width };
+}
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -89,12 +154,35 @@ export function GridVisualSectionEditor({
   onSelectSection,
   onSectionChange,
 }: Props) {
-  const { containerRef, width } = useContainerWidth({ initialWidth: 960 });
+  const { ref: editableSurfaceRef, width: measuredWidth } =
+    useEditableSurfaceWidth(INITIAL_FALLBACK_WIDTH);
+  const rglInnerRef = useRef<HTMLDivElement>(null);
+  const [renderedRglWidth, setRenderedRglWidth] = useState<number | null>(null);
+  const [debugEnabled, setDebugEnabled] = useState(false);
+
   const t = he.admin.pages.detail.visualEditor;
   const fullT = he.admin.pages.detail.fullScreenEditor;
 
   const cols = BREAKPOINT_COLS[activeBreakpoint];
-  const maxWidthPx = BREAKPOINT_MAX_WIDTH_PX[activeBreakpoint];
+  const breakpointFramePx = BREAKPOINT_MAX_WIDTH_PX[activeBreakpoint];
+  const sectionMaxWidthPx = getSectionMaxWidthPx(section.settings.maxWidth);
+  const effectiveMaxWidthPx = resolveEditableSurfaceMaxWidth(
+    breakpointFramePx,
+    sectionMaxWidthPx,
+  );
+  // The device frame decoration represents a tablet/mobile viewport mock.
+  // It should only appear when the breakpoint itself defines a frame, not
+  // because the section maxWidth happens to be narrow on desktop.
+  const showDeviceFrame = breakpointFramePx !== null;
+
+  // ?debugCanvas=1 reveals an inline diagnostic panel with the measured and
+  // rendered widths. Set in an effect so SSR and client-side first paint match.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setDebugEnabled(
+      new URLSearchParams(window.location.search).has("debugCanvas"),
+    );
+  }, []);
 
   // Resolve effective placements, falling back to clamped desktop layout when
   // the active breakpoint has no saved placements yet.
@@ -128,11 +216,35 @@ export function GridVisualSectionEditor({
   }));
   const visibleItems = layout.filter((item) => widgetsById.has(item.i));
 
-  // Canvas pixel width: constrain to breakpoint max-width when set.
+  // Canvas pixel width: derived from the same element that visually defines
+  // the editable surface. The surface itself carries the effective maxWidth
+  // (breakpoint frame ∧ section maxWidth), so the measured width already
+  // reflects every constraint. The Math.min(..., effectiveMaxWidthPx) here
+  // is a defensive guard against rendering before the first measurement
+  // settles — it must not exceed the visible cap.
   const canvasWidth =
-    maxWidthPx !== null
-      ? Math.min(Math.max(width, 320), maxWidthPx)
-      : Math.max(width, 720);
+    effectiveMaxWidthPx !== null
+      ? Math.min(Math.max(measuredWidth, MOBILE_MIN_WIDTH), effectiveMaxWidthPx)
+      : Math.max(measuredWidth, DESKTOP_MIN_WIDTH);
+
+  // Track the actual rendered .react-grid-layout width for diagnostics so we
+  // can spot any mismatch between what RGL is told and what it paints.
+  useEffect(() => {
+    if (!debugEnabled) return;
+    const node = rglInnerRef.current;
+    if (!node) {
+      setRenderedRglWidth(null);
+      return;
+    }
+    const measure = () => {
+      setRenderedRglWidth(Math.round(node.getBoundingClientRect().width));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [debugEnabled, canvasWidth, activeBreakpoint, section.widgets.length]);
 
   function handleLayoutChange(nextLayout: Layout) {
     const rglLayout = nextLayout.map((item) => ({
@@ -164,6 +276,7 @@ export function GridVisualSectionEditor({
   const hasWidgets = section.widgets.length > 0;
   const hasVisibleItems = visibleItems.length > 0;
   const isSelectedSection = selectedSectionId === section.id;
+  const showGridLayout = hasWidgets && hasVisibleItems;
 
   return (
     <section
@@ -192,83 +305,142 @@ export function GridVisualSectionEditor({
         </p>
       )}
 
-      {!hasWidgets || !hasVisibleItems ? (
-        <div className="mt-3 rounded-md border border-dashed border-zinc-300 bg-white py-8 text-center text-sm text-zinc-500">
-          {t.emptyState}
-        </div>
-      ) : (
-        <div
-          className={`mt-3 overflow-x-auto rounded-md ${getSectionBackgroundClass(
-            section.settings.background,
-          )} ${getSectionPaddingYClass(section.settings.paddingY)}`}
-        >
-          <div
-            className={`mx-auto w-full px-4 sm:px-6 lg:px-8 ${getSectionMaxWidthClass(section.settings.maxWidth)}`}
-          >
-            <div
-              ref={containerRef}
-              dir="ltr"
-              className={
-                maxWidthPx !== null
-                  ? "mx-auto overflow-hidden rounded-xl shadow-lg ring-1 ring-zinc-300"
-                  : undefined
-              }
-              style={maxWidthPx !== null ? { maxWidth: maxWidthPx } : undefined}
-            >
-              {maxWidthPx !== null ? (
-                <div className="flex h-6 items-center justify-center gap-1 border-b border-zinc-200 bg-zinc-100 px-3">
-                  <span className="h-2 w-2 rounded-full bg-zinc-300" />
-                  <span className="h-2 w-2 rounded-full bg-zinc-300" />
-                  <span className="h-2 w-2 rounded-full bg-zinc-300" />
-                </div>
-              ) : null}
-              <GridLayout
-                width={canvasWidth}
-                layout={layout}
-                autoSize
-                // Preserve authored row positions exactly; no compaction.
-                compactor={noCompactor}
-                gridConfig={{
-                  cols,
-                  rowHeight: 56,
-                  margin: [12, 12],
-                  containerPadding: [0, 0],
-                }}
-                dragConfig={{ enabled: true }}
-                resizeConfig={{ enabled: true, handles: ["se"] }}
-                onLayoutChange={handleLayoutChange}
-                className="min-h-28 rounded-md bg-white"
-              >
-                {visibleItems.map((item) => {
-                  const widget = widgetsById.get(item.i);
-                  if (!widget) return null;
+      {/* Section background wrapper. Decorative; never carries a max-width. */}
+      <div
+        className={`mt-3 overflow-x-auto rounded-md ${getSectionBackgroundClass(
+          section.settings.background,
+        )} ${getSectionPaddingYClass(section.settings.paddingY)}`}
+      >
+        {/*
+          editableSurfaceRef defines THE editable canvas. The same element is:
+            - what the user visually perceives as the canvas (background + frame),
+            - what useEditableSurfaceWidth measures,
+            - the direct parent of <GridLayout>.
+          The effective maxWidth (breakpoint device frame ∧ section maxWidth)
+          is applied directly to this element so the measured width already
+          reflects every visible constraint. Do NOT add another max-w-* parent
+          wrapper above this — RGL's internal column math is derived from the
+          measured width of this exact element.
 
-                  return (
-                    <div
-                      key={item.i}
-                      dir="rtl"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onSelectSection?.(section.id);
-                        onSelectWidget?.(item.i);
-                      }}
-                      className={`overflow-hidden rounded-md border bg-white shadow-sm ${
-                        selectedWidgetId === item.i
-                          ? "border-sky-500 ring-2 ring-sky-400"
-                          : "border-zinc-200"
-                      }`}
-                    >
-                      <div className="h-full overflow-auto">
-                        <WidgetRenderer widget={widget} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </GridLayout>
+          The wrapper is always rendered (even in the empty state) so the
+          ResizeObserver attaches on first mount and never misses the
+          transition from "no widgets" to "first widget added".
+        */}
+        <div
+          ref={editableSurfaceRef}
+          dir="ltr"
+          className={
+            [
+              effectiveMaxWidthPx !== null ? "mx-auto" : "",
+              showDeviceFrame
+                ? "overflow-hidden rounded-xl shadow-lg ring-1 ring-zinc-300"
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
+          style={
+            effectiveMaxWidthPx !== null
+              ? { maxWidth: effectiveMaxWidthPx }
+              : undefined
+          }
+        >
+          {showDeviceFrame ? (
+            <div className="flex h-6 items-center justify-center gap-1 border-b border-zinc-200 bg-zinc-100 px-3">
+              <span className="h-2 w-2 rounded-full bg-zinc-300" />
+              <span className="h-2 w-2 rounded-full bg-zinc-300" />
+              <span className="h-2 w-2 rounded-full bg-zinc-300" />
             </div>
-          </div>
+          ) : null}
+
+          {showGridLayout ? (
+            <GridLayout
+              innerRef={rglInnerRef}
+              width={canvasWidth}
+              layout={layout}
+              autoSize
+              // Preserve authored row positions exactly; no compaction.
+              compactor={noCompactor}
+              gridConfig={{
+                cols,
+                rowHeight: 56,
+                margin: [12, 12],
+                containerPadding: [0, 0],
+              }}
+              dragConfig={{ enabled: true }}
+              resizeConfig={{ enabled: true, handles: ["se"] }}
+              onLayoutChange={handleLayoutChange}
+              className="min-h-28 rounded-md bg-white"
+            >
+              {visibleItems.map((item) => {
+                const widget = widgetsById.get(item.i);
+                if (!widget) return null;
+
+                return (
+                  <div
+                    key={item.i}
+                    dir="rtl"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onSelectSection?.(section.id);
+                      onSelectWidget?.(item.i);
+                    }}
+                    className={`overflow-hidden rounded-md border bg-white shadow-sm ${
+                      selectedWidgetId === item.i
+                        ? "border-sky-500 ring-2 ring-sky-400"
+                        : "border-zinc-200"
+                    }`}
+                  >
+                    <div className="h-full overflow-auto">
+                      <WidgetRenderer widget={widget} />
+                    </div>
+                  </div>
+                );
+              })}
+            </GridLayout>
+          ) : (
+            <div className="rounded-md border border-dashed border-zinc-300 bg-white py-8 text-center text-sm text-zinc-500">
+              {t.emptyState}
+            </div>
+          )}
         </div>
-      )}
+      </div>
+
+      {debugEnabled ? (
+        <div
+          dir="ltr"
+          className="mt-3 rounded-md border border-yellow-400 bg-yellow-50 p-2 font-mono text-xs text-zinc-900"
+        >
+          <div className="font-bold">
+            debugCanvas — section {sectionIndex + 1} ({activeBreakpoint})
+          </div>
+          <div>
+            cols: {cols} · section.maxWidth: {section.settings.maxWidth} (
+            {sectionMaxWidthPx === null ? "none" : `${sectionMaxWidthPx}px`})
+          </div>
+          <div>
+            breakpointFramePx:{" "}
+            {breakpointFramePx === null ? "null" : `${breakpointFramePx}px`} ·
+            effectiveMaxWidthPx:{" "}
+            {effectiveMaxWidthPx === null
+              ? "null (fill)"
+              : `${effectiveMaxWidthPx}px`}
+          </div>
+          <div>measuredWidth (editable surface): {Math.round(measuredWidth)}px</div>
+          <div>canvasWidth (→ RGL width prop): {Math.round(canvasWidth)}px</div>
+          <div>
+            renderedRglWidth (.react-grid-layout):{" "}
+            {renderedRglWidth === null ? "—" : `${renderedRglWidth}px`}
+          </div>
+          {renderedRglWidth !== null &&
+          Math.abs(renderedRglWidth - canvasWidth) > 2 ? (
+            <div className="mt-1 font-bold text-red-700">
+              MISMATCH: RGL was told {Math.round(canvasWidth)}px but rendered{" "}
+              {renderedRglWidth}px.
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

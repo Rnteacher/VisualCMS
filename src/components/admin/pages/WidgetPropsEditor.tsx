@@ -12,6 +12,7 @@
  * All UI labels come from `he.ts`.
  */
 
+import { useEffect, useRef, useState } from "react";
 import type {
   CtaWidgetProps,
   HeroWidgetProps,
@@ -58,6 +59,40 @@ const inputClass =
 const textareaClass = inputClass + " min-h-[5rem] resize-y";
 
 // ---------------------------------------------------------------------------
+// Shared preview state type — used by HeroForm and ImageForm
+// ---------------------------------------------------------------------------
+
+type WidgetPreviewStatus = "empty" | "loading" | "loaded" | "error";
+
+// ---------------------------------------------------------------------------
+// Href usability hint helper
+// ---------------------------------------------------------------------------
+
+/**
+ * Prefixes that are considered valid href values.
+ * Everything else (e.g. "example.com", "page", "www.…") triggers a warning.
+ */
+const ALLOWED_HREF_PREFIXES = [
+  "http://",
+  "https://",
+  "/",
+  "#",
+  "mailto:",
+] as const;
+
+/**
+ * Returns true when `value` is non-empty and does not start with any of the
+ * allowed href prefixes. Does NOT block saving — it is a hint only.
+ */
+function shouldShowHrefWarning(value: string): boolean {
+  const trimmed = value.trim();
+  return (
+    trimmed.length > 0 &&
+    !ALLOWED_HREF_PREFIXES.some((prefix) => trimmed.startsWith(prefix))
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Hero form
 // ---------------------------------------------------------------------------
 
@@ -68,9 +103,20 @@ function HeroForm({
   props: HeroWidgetProps;
   onChange: (next: Partial<HeroWidgetProps>) => void;
 }) {
+  const heroT = t.hero;
+
+  // Preview state — reset whenever the background URL changes.
+  const [previewStatus, setPreviewStatus] = useState<WidgetPreviewStatus>(
+    props.backgroundImageUrl ? "loading" : "empty",
+  );
+
+  useEffect(() => {
+    setPreviewStatus(props.backgroundImageUrl ? "loading" : "empty");
+  }, [props.backgroundImageUrl]);
+
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <Field label={t.hero.heading}>
+      <Field label={heroT.heading}>
         <input
           type="text"
           value={props.heading}
@@ -79,7 +125,7 @@ function HeroForm({
         />
       </Field>
 
-      <Field label={t.hero.subheading}>
+      <Field label={heroT.subheading}>
         <input
           type="text"
           value={props.subheading}
@@ -88,7 +134,7 @@ function HeroForm({
         />
       </Field>
 
-      <Field label={t.hero.ctaLabel}>
+      <Field label={heroT.ctaLabel}>
         <input
           type="text"
           value={props.ctaLabel}
@@ -97,47 +143,106 @@ function HeroForm({
         />
       </Field>
 
-      <Field label={t.hero.ctaHref}>
-        <input
-          dir="ltr"
-          type="text"
-          value={props.ctaHref}
-          onChange={(e) => onChange({ ctaHref: e.target.value })}
-          className={inputClass}
-          placeholder="https://..."
-        />
-      </Field>
+      <div className="flex flex-col gap-1">
+        <Field label={heroT.ctaHref}>
+          <input
+            dir="ltr"
+            type="text"
+            value={props.ctaHref}
+            onChange={(e) => onChange({ ctaHref: e.target.value })}
+            className={inputClass}
+            placeholder="https://..."
+          />
+        </Field>
+        {shouldShowHrefWarning(props.ctaHref) ? (
+          <p className="mt-0.5 text-xs text-amber-600">{t.hrefWarning}</p>
+        ) : null}
+      </div>
 
       <div className="md:col-span-2">
-        <Field label={t.hero.backgroundImageUrl}>
+        <Field label={heroT.backgroundImageUrl}>
           <input
             dir="ltr"
             type="text"
             value={props.backgroundImageUrl ?? ""}
             onChange={(e) =>
-              onChange({
-                backgroundImageUrl: e.target.value || null,
-              })
+              onChange({ backgroundImageUrl: e.target.value || null })
             }
             className={inputClass}
             placeholder="https://..."
           />
         </Field>
+
+        {/*
+          Background image preview — inspector only, no effect on public renderer.
+
+          Structure (DOM paint order = z-order within the same stacking context):
+            1. <img>    — background, absolute, hidden until loaded
+            2. overlay  — absolute black div, always visible for opacity feedback
+            3. text box — relative, sits above overlay in paint order
+
+          The overlay is shown even when no URL is set so the author can see
+          the opacity value's visual effect against the neutral placeholder.
+        */}
+        <div
+          dir="ltr"
+          className="relative mt-2 h-[140px] overflow-hidden rounded border border-zinc-200 bg-zinc-100"
+        >
+          {props.backgroundImageUrl ? (
+            <img
+              src={props.backgroundImageUrl}
+              alt={heroT.backgroundPreviewAlt}
+              onLoad={() => setPreviewStatus("loaded")}
+              onError={() => setPreviewStatus("error")}
+              className={`absolute inset-0 h-full w-full object-cover ${
+                previewStatus === "loaded" ? "" : "hidden"
+              }`}
+            />
+          ) : null}
+
+          {/* Opacity overlay — always rendered for live feedback */}
+          <div
+            className="absolute inset-0 bg-black"
+            style={{ opacity: props.overlayOpacity }}
+          />
+
+          {/* Status text — painted above overlay by DOM order */}
+          <div className="relative flex h-full items-center justify-center">
+            {!props.backgroundImageUrl ? (
+              <span className="text-xs text-zinc-300">
+                {heroT.backgroundPreviewEmpty}
+              </span>
+            ) : previewStatus === "loading" ? (
+              <span className="text-xs text-zinc-300">
+                {heroT.backgroundPreviewLoading}
+              </span>
+            ) : previewStatus === "error" ? (
+              <span className="text-xs text-red-300">
+                {heroT.backgroundPreviewError}
+              </span>
+            ) : null}
+          </div>
+        </div>
       </div>
 
-      <Field label={t.hero.overlayOpacity}>
-        <input
-          dir="ltr"
-          type="number"
-          min={0}
-          max={1}
-          step={0.05}
-          value={props.overlayOpacity}
-          onChange={(e) =>
-            onChange({ overlayOpacity: parseFloat(e.target.value) || 0 })
-          }
-          className={inputClass}
-        />
+      {/* Opacity field with live percentage readout */}
+      <Field label={heroT.overlayOpacity}>
+        <div className="flex items-center gap-2" dir="ltr">
+          <input
+            type="number"
+            min={0}
+            max={1}
+            step={0.05}
+            value={props.overlayOpacity}
+            onChange={(e) =>
+              onChange({ overlayOpacity: parseFloat(e.target.value) || 0 })
+            }
+            className={inputClass}
+          />
+          <span className="shrink-0 text-xs font-medium text-zinc-500">
+            {Math.round(props.overlayOpacity * 100)}%
+          </span>
+        </div>
       </Field>
     </div>
   );
@@ -147,6 +252,9 @@ function HeroForm({
 // RichText form
 // ---------------------------------------------------------------------------
 
+/** Snippet key union — matches `he.ts` richText.toolbar.snippets keys exactly. */
+type SnippetKey = "heading" | "paragraph" | "bold" | "list" | "link";
+
 function RichTextForm({
   props,
   onChange,
@@ -154,11 +262,69 @@ function RichTextForm({
   props: RichTextWidgetProps;
   onChange: (next: Partial<RichTextWidgetProps>) => void;
 }) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const tb = t.richText.toolbar;
+
+  /**
+   * Insert a snippet at the current cursor/selection inside the textarea.
+   * Replaces the selected text if any, otherwise inserts at the caret.
+   * Restores focus and positions the cursor after the inserted snippet.
+   */
+  function insertSnippet(snippet: string) {
+    const el = textareaRef.current;
+
+    if (!el) {
+      // Fallback when the ref isn't attached yet: append at the end.
+      onChange({ html: props.html + snippet });
+      return;
+    }
+
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const before = props.html.slice(0, start);
+    const after = props.html.slice(end);
+    const nextHtml = before + snippet + after;
+    const nextCursor = start + snippet.length;
+
+    onChange({ html: nextHtml });
+
+    // The textarea is a controlled input — React will update its value on the
+    // next paint. Use rAF to set the cursor position after that update.
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(nextCursor, nextCursor);
+    });
+  }
+
+  const toolbarButtons: { key: SnippetKey; label: string }[] = [
+    { key: "heading", label: tb.heading },
+    { key: "paragraph", label: tb.paragraph },
+    { key: "bold", label: tb.bold },
+    { key: "list", label: tb.list },
+    { key: "link", label: tb.link },
+  ];
+
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs leading-5 text-zinc-500">{t.richText.htmlNote}</p>
+
+      {/* Helper toolbar — inserts HTML snippets at cursor position. */}
+      <div dir="ltr" className="flex flex-wrap gap-1">
+        {toolbarButtons.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => insertSnippet(tb.snippets[key])}
+            className="rounded border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-medium text-zinc-700 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <Field label={t.richText.html}>
         <textarea
+          ref={textareaRef}
           dir="ltr"
           value={props.html}
           onChange={(e) => onChange({ html: e.target.value })}
@@ -181,10 +347,9 @@ function ImageForm({
   props: ImageWidgetProps;
   onChange: (next: Partial<ImageWidgetProps>) => void;
 }) {
-  const arOptions = he.admin.pages.detail.structuredEditor.widgetEditor.image
-    .aspectRatioOptions;
-  const ofOptions = he.admin.pages.detail.structuredEditor.widgetEditor.image
-    .objectFitOptions;
+  const imgT = t.image;
+  const arOptions = imgT.aspectRatioOptions;
+  const ofOptions = imgT.objectFitOptions;
 
   const aspectRatioValues: ImageWidgetProps["aspectRatio"][] = [
     "auto",
@@ -194,10 +359,19 @@ function ImageForm({
     "3/2",
   ];
 
+  // Preview state — reset whenever the src URL changes.
+  const [previewStatus, setPreviewStatus] = useState<WidgetPreviewStatus>(
+    props.src ? "loading" : "empty",
+  );
+
+  useEffect(() => {
+    setPreviewStatus(props.src ? "loading" : "empty");
+  }, [props.src]);
+
   return (
     <div className="grid gap-3 md:grid-cols-2">
       <div className="md:col-span-2">
-        <Field label={t.image.src}>
+        <Field label={imgT.src}>
           <input
             dir="ltr"
             type="text"
@@ -207,9 +381,36 @@ function ImageForm({
             placeholder="https://..."
           />
         </Field>
+
+        {/* Inline preview — inspector only, never affects the public renderer. */}
+        {props.src ? (
+          <div className="relative mt-2 flex h-[120px] items-center justify-center overflow-hidden rounded border border-zinc-200 bg-zinc-50">
+            {/* The img is always mounted while src is non-empty so onLoad/onError
+                fire correctly. Hidden until loaded to avoid showing a broken icon. */}
+            <img
+              src={props.src}
+              alt={imgT.previewAlt}
+              onLoad={() => setPreviewStatus("loaded")}
+              onError={() => setPreviewStatus("error")}
+              className={`max-h-full max-w-full object-contain ${
+                previewStatus === "loaded" ? "" : "hidden"
+              }`}
+            />
+            {previewStatus === "loading" ? (
+              <span className="text-xs text-zinc-400">{imgT.previewLoading}</span>
+            ) : null}
+            {previewStatus === "error" ? (
+              <span className="text-xs text-red-500">{imgT.previewError}</span>
+            ) : null}
+          </div>
+        ) : (
+          <div className="mt-2 flex h-[120px] items-center justify-center rounded border border-dashed border-zinc-300 bg-zinc-50">
+            <span className="text-xs text-zinc-400">{imgT.previewEmpty}</span>
+          </div>
+        )}
       </div>
 
-      <Field label={t.image.alt}>
+      <Field label={imgT.alt}>
         <input
           type="text"
           value={props.alt}
@@ -218,7 +419,7 @@ function ImageForm({
         />
       </Field>
 
-      <Field label={t.image.caption}>
+      <Field label={imgT.caption}>
         <input
           type="text"
           value={props.caption ?? ""}
@@ -229,7 +430,7 @@ function ImageForm({
         />
       </Field>
 
-      <Field label={t.image.aspectRatio}>
+      <Field label={imgT.aspectRatio}>
         <select
           value={props.aspectRatio}
           onChange={(e) =>
@@ -247,7 +448,7 @@ function ImageForm({
         </select>
       </Field>
 
-      <Field label={t.image.objectFit}>
+      <Field label={imgT.objectFit}>
         <select
           value={props.objectFit}
           onChange={(e) =>
@@ -269,6 +470,13 @@ function ImageForm({
 // CTA form
 // ---------------------------------------------------------------------------
 
+/** Alignment class map — mirrors the public CtaWidget for inspector parity. */
+const ctaAlignClasses: Record<CtaWidgetProps["align"], string> = {
+  start: "items-start text-start",
+  center: "items-center text-center",
+  end: "items-end text-end",
+};
+
 function CtaForm({
   props,
   onChange,
@@ -276,12 +484,11 @@ function CtaForm({
   props: CtaWidgetProps;
   onChange: (next: Partial<CtaWidgetProps>) => void;
 }) {
-  const alignOptions =
-    he.admin.pages.detail.structuredEditor.widgetEditor.cta.alignOptions;
+  const ctaT = t.cta;
 
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <Field label={t.cta.heading}>
+      <Field label={ctaT.heading}>
         <input
           type="text"
           value={props.heading}
@@ -290,7 +497,7 @@ function CtaForm({
         />
       </Field>
 
-      <Field label={t.cta.align}>
+      <Field label={ctaT.align}>
         <select
           value={props.align}
           onChange={(e) =>
@@ -298,14 +505,14 @@ function CtaForm({
           }
           className={inputClass}
         >
-          <option value="start">{alignOptions.start}</option>
-          <option value="center">{alignOptions.center}</option>
-          <option value="end">{alignOptions.end}</option>
+          <option value="start">{ctaT.alignOptions.start}</option>
+          <option value="center">{ctaT.alignOptions.center}</option>
+          <option value="end">{ctaT.alignOptions.end}</option>
         </select>
       </Field>
 
       <div className="md:col-span-2">
-        <Field label={t.cta.body}>
+        <Field label={ctaT.body}>
           <textarea
             value={props.body}
             onChange={(e) => onChange({ body: e.target.value })}
@@ -314,7 +521,7 @@ function CtaForm({
         </Field>
       </div>
 
-      <Field label={t.cta.buttonLabel}>
+      <Field label={ctaT.buttonLabel}>
         <input
           type="text"
           value={props.buttonLabel}
@@ -323,16 +530,60 @@ function CtaForm({
         />
       </Field>
 
-      <Field label={t.cta.buttonHref}>
-        <input
-          dir="ltr"
-          type="text"
-          value={props.buttonHref}
-          onChange={(e) => onChange({ buttonHref: e.target.value })}
-          className={inputClass}
-          placeholder="https://..."
-        />
-      </Field>
+      <div className="flex flex-col gap-1">
+        <Field label={ctaT.buttonHref}>
+          <input
+            dir="ltr"
+            type="text"
+            value={props.buttonHref}
+            onChange={(e) => onChange({ buttonHref: e.target.value })}
+            className={inputClass}
+            placeholder="https://..."
+          />
+        </Field>
+        {shouldShowHrefWarning(props.buttonHref) ? (
+          <p className="mt-0.5 text-xs text-amber-600">{t.hrefWarning}</p>
+        ) : null}
+      </div>
+
+      {/*
+        CTA preview — inspector only, no effect on public renderer.
+
+        Mirrors the public CtaWidget layout (heading / body / button) and
+        reflects the current align setting. Uses .cms-themed-button which has
+        CSS fallback values in globals.css and renders acceptably without
+        ThemeVariables. The button prevents navigation via preventDefault.
+      */}
+      <div className="md:col-span-2">
+        <p className="mb-1.5 text-xs font-semibold text-zinc-500">
+          {ctaT.previewTitle}
+        </p>
+        <div
+          className={`flex flex-col rounded border border-zinc-200 bg-white p-4 ${
+            ctaAlignClasses[props.align]
+          }`}
+        >
+          <p className="text-sm font-bold text-zinc-900">
+            {props.heading || ctaT.previewHeadingPlaceholder}
+          </p>
+          {props.body ? (
+            <p className="mt-1.5 text-xs leading-5 text-zinc-500">
+              {props.body}
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs italic leading-5 text-zinc-300">
+              {ctaT.previewBodyPlaceholder}
+            </p>
+          )}
+          <a
+            href={props.buttonHref || "#"}
+            onClick={(e) => e.preventDefault()}
+            className="cms-themed-button mt-3 inline-flex px-3 py-1.5 text-xs font-semibold"
+          >
+            {props.buttonLabel || ctaT.previewButtonPlaceholder}
+          </a>
+        </div>
+      </div>
     </div>
   );
 }

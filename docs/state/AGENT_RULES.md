@@ -126,10 +126,23 @@ Specific rules:
 
 ## 11. Do Not Over-polish the UI
 
-The current admin and editor UI is temporary functional scaffolding. A major UX/UI redesign is expected later.
+The current admin and editor UI is **temporary functional scaffolding**. A major UX/UI redesign is expected later and may be radically different.
 
-- Do not spend time polishing colors, spacing, animations, or component aesthetics beyond what is needed for functional clarity.
-- Do not attempt a large UX redesign without explicit direction.
+Do not treat the current panels, sidebar, inspector, visual hierarchy, or interaction model as final.
+
+The current priority is **functional stability of the CMS engine**:
+
+- page management (create, draft, publish, archive, duplicate)
+- visual editor capabilities (drag/resize, breakpoints, widget insertion, section management)
+- canonical layout schema correctness
+- save/publish/archive/duplicate flows
+- public renderer accuracy
+- theme system
+
+Rules for agents:
+
+- Do not invest heavily in micro-polishing the current UI unless it directly improves testing or functional usability.
+- Do not attempt a large UX redesign without explicit direction from the project owner.
 - Keep UI components modular and loosely coupled to business logic so they can be replaced without touching schema, save/load paths, or the public renderer.
 - Current priority: correct behavior, stable architecture, passing builds.
 

@@ -1458,6 +1458,208 @@ package diff      → no changes
 
 ---
 
+## Session 55 — Editor canvas respects section maxWidth (parity restored)
+
+### Status
+
+Session 54's measurement fix made the editor canvas fill the visible area but, in doing so, dropped the section `maxWidth` constraint that the public renderer still applies. Editing a section with `maxWidth: normal` produced an editor canvas wider than the public preview. Session 55 restores parity by applying the section maxWidth directly to the measured editable surface.
+
+### Approach
+
+The constraint had to be applied to the **same element** that `useEditableSurfaceWidth` measures — otherwise either measurement or visual constraint is wrong. Two elements measuring different widths is exactly the Session 54 trap.
+
+1. New helper `getSectionMaxWidthPx(setting)` in `section-style.ts` returns the px equivalent of the existing `max-w-3xl|5xl|7xl|none` Tailwind classes (768 / 1024 / 1280 / null). Keeping both mappings in the same file makes it the single source of truth for editor/renderer parity.
+2. New pure helper `resolveEditableSurfaceMaxWidth(breakpointFramePx, sectionMaxWidthPx)` returns `min(...)` of the two caps, or `null` when both are unconstrained.
+3. The editable surface div in `GridVisualSectionEditor` now carries the resolved px maxWidth as an inline `style`. The same element is the one being measured. Centering (`mx-auto`) is applied whenever any cap is active.
+4. The device frame decoration (`rounded-xl shadow-lg ring-1`) is now gated on `breakpointFramePx !== null` (tablet/mobile only), not on the presence of any maxWidth — a narrow desktop section should not look like a device mock.
+5. `canvasWidth` continues to derive from `measuredWidth`, with `Math.min(..., effectiveMaxWidthPx)` as a defensive guard against the brief moment before the first measurement settles.
+
+### Files Updated
+
+- `src/lib/grid-cms/section-style.ts` — added `maxWidthPxValues` and `getSectionMaxWidthPx`.
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+  - imported `getSectionMaxWidthPx`,
+  - added `resolveEditableSurfaceMaxWidth` helper,
+  - replaced `maxWidthPx` with the combined `effectiveMaxWidthPx` and a separate `showDeviceFrame` flag,
+  - applied the effective maxWidth as inline style on `editableSurfaceRef` itself,
+  - expanded `?debugCanvas=1` overlay to show `section.maxWidth`, `breakpointFramePx`, `effectiveMaxWidthPx`, `measuredWidth`, `canvasWidth`, and the rendered RGL width.
+
+### Validation — Session 55
+
+```
+npx next typegen  → ✓ success
+npx tsc --noEmit  → 0 errors
+npm run build     → ✓ success, 25 routes, all clean
+Hebrew scan       → no matches outside src/lib/i18n/he.ts
+RGL boundary scan → matches only in GridVisualSectionEditor.tsx
+package diff      → no changes
+```
+
+### Manual Browser Test
+
+Could not run a browser session in this environment. The user should verify with `?debugCanvas=1`:
+
+1. Open `/admin/pages/[pageId]/editor?debugCanvas=1`.
+2. **Desktop**, change section maxWidth via the inspector:
+   - `full` → editable surface fills the canvas; `effectiveMaxWidthPx: null (fill)`; widgets can drag to the canvas edges.
+   - `wide` → surface narrows to 1280px; widgets stop at that edge.
+   - `normal` → 1024px.
+   - `narrow` → 768px (no device frame chrome — desktop only constrains, doesn't mock).
+   - In every case `measuredWidth ≈ canvasWidth ≈ renderedRglWidth` (within 2px).
+3. **Tablet**: frame stays at 768px regardless of section setting (because tablet cap ≤ every section cap).
+4. **Mobile**: frame stays at 390px regardless of section setting.
+5. Save, refresh, then open `/preview/[slug]` and confirm the public preview width matches the editor canvas width for the chosen section maxWidth.
+
+### Why This Matches the Public Renderer
+
+The public renderer (`SectionRenderer.tsx`) uses the Tailwind `max-w-*` class on a wrapper around the grid. The editor now uses the px equivalent of the same class on the measured surface. Both are driven by the same record in `section-style.ts`. If the px values ever drift from the Tailwind class definitions, both consumers update from one source.
+
+The public renderer additionally wraps its grid in `px-4 sm:px-6 lg:px-8` padding inside the max-width wrapper. The editor canvas does not replicate that padding — the editable surface is treated as the grid area itself, not the padded section. Visual proportions match (12-column grid at 1024px ≈ public 12-column grid at 960px content area), and widget placement coordinates remain canonical; a perfect pixel mirror was out of scope and would require padding inside the measured element, which breaks the "measure the visible editable surface" contract.
+
+---
+
+## Session 54 — Real canvas width fix + diagnostics
+
+### Status
+
+Session 53's wrapper removal did not change the visible behaviour. Re-diagnosed against the actual RGL package source (`react-grid-layout` 2.2.3) and rewrote the measurement layer.
+
+### Real Root Cause
+
+Two compounding problems in `GridVisualSectionEditor`, both involving the package's `useContainerWidth` hook:
+
+1. **Conditional ref attachment.** The element carrying `containerRef` was rendered inside a `hasWidgets && hasVisibleItems` branch. On a freshly added section (no widgets), the ref was null when `useContainerWidth`'s `useEffect` ran, so the ResizeObserver was never attached. The hook's effect deps (`[measureWidth]` where `measureWidth` depends on `[mounted]`, which never changes after first mount) prevented re-attachment once widgets later appeared. Width stayed pinned at the `initialWidth` (960) forever.
+2. **GridLayout does not apply `width` to the DOM.** Only `height: containerHeight` is set as inline style; the `.react-grid-layout` element naturally fills its parent. Internal column math uses the `width` prop. With the prop stuck at 960 and the visible parent at ~1296px, widgets occupied only the left ~960px while the card looked much wider — matching the reported symptom exactly.
+
+### Fix
+
+- Replaced `useContainerWidth` with a local `useEditableSurfaceWidth` hook (own ResizeObserver, `getBoundingClientRect().width`).
+- The editable surface element is now always rendered. The empty-state placeholder moved INSIDE the surface div, not as a sibling branch. The observer attaches on first mount unconditionally.
+- The element measured for width is the same element that visually defines the editable canvas and directly contains `<GridLayout>` — no max-width wrapper between them.
+- For tablet/mobile, the surface itself carries `style={{ maxWidth: 768/390 }}`, so the measured width already reflects the device frame cap.
+- Added a `?debugCanvas=1` diagnostic panel that shows `measuredWidth`, `canvasWidth` (the value handed to RGL), and `renderedRglWidth` (via `innerRef` on `<GridLayout>`). A red mismatch warning appears if RGL's prop ≠ rendered width.
+
+### Files Updated
+
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+  - Removed `useContainerWidth` import; added local `useEditableSurfaceWidth`.
+  - Restructured empty-state to render inside the editable surface so the ref is always attached.
+  - Added `innerRef` on `<GridLayout>` and a `?debugCanvas=1` runtime overlay.
+
+### Validation — Session 54
+
+```
+npx next typegen  → ✓ success
+npx tsc --noEmit  → 0 errors
+npm run build     → ✓ success, 25 routes, all clean
+Hebrew scan       → no matches outside src/lib/i18n/he.ts
+RGL boundary scan → matches only in GridVisualSectionEditor.tsx
+package diff      → no changes
+```
+
+### Manual Browser Test
+
+Could not run a browser session in this environment. The user should verify with `?debugCanvas=1`:
+
+1. Open `/admin/pages/[pageId]/editor?debugCanvas=1`.
+2. The yellow diagnostic panel under each section should show `measuredWidth ≈ canvasWidth ≈ renderedRglWidth` (within 2px).
+3. **Desktop**: numbers should equal the visible card content width (≈ 1200–1300px on a 1920px monitor); add two widgets and confirm they can be dragged across the full visible card width.
+4. **Tablet**: numbers should equal 768px; confirm widgets span the full tablet frame.
+5. **Mobile**: numbers should equal 390px; confirm widgets span the full mobile frame.
+6. If the panel ever shows the red MISMATCH warning, that is the failure mode — capture the numbers.
+7. Save draft, refresh, confirm placements persist; open `/preview/[slug]` and confirm public renderer still works.
+
+The `?debugCanvas=1` overlay can stay in place as a long-term diagnostic — it costs nothing without the query param.
+
+---
+
+## Session 53 — Fix visual editor canvas width mismatch
+
+### Status
+
+Bugfix: RGL widgets in the full-screen editor can now be dragged and resized across the full visible canvas width for all three breakpoints.
+
+### Root Cause
+
+`GridVisualSectionEditor` wrapped `containerRef` (used by `useContainerWidth` to feed RGL its `width` prop) inside an intermediate `mx-auto w-full px-4 sm:px-6 lg:px-8 max-w-5xl` div that came from the public renderer pattern. For desktop (`maxWidthPx = null`), this capped the measured width at ~960px while the visible section card was much wider (1200–1300px). The result: users saw a large canvas card but could only place widgets in the left ~960px.
+
+### Fix
+
+Removed the intermediate `mx-auto w-full px-4 sm:px-6 lg:px-8 ${getSectionMaxWidthClass(...)}` wrapper from the editor. `containerRef` now sits directly inside the section background div, measuring the full available editor canvas width.
+
+- For desktop: `containerRef` fills the available width — matches the visible card
+- For tablet: `containerRef` still has `style={{ maxWidth: 768 }}` — correctly constrains to 768px
+- For mobile: `containerRef` still has `style={{ maxWidth: 390 }}` — correctly constrains to 390px
+
+Section `maxWidth` settings are a public-renderer concern (`SectionRenderer.tsx`, unchanged) and should not narrow the editor canvas.
+
+### Files Updated
+
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx` — removed intermediate max-width wrapper; removed unused `getSectionMaxWidthClass` import
+
+### Validation — Session 53
+
+```
+npx next typegen  → ✓ success
+npx tsc --noEmit  → 0 errors
+npm run build     → ✓ success, 25 routes, all clean
+Hebrew scan       → no matches outside src/lib/i18n/he.ts
+RGL boundary scan → matches only in GridVisualSectionEditor.tsx
+package diff      → no changes
+```
+
+### Manual Test Notes
+
+- Open `/admin/pages/[pageId]/editor` (desktop breakpoint)
+- Add two widgets; drag one to the far left column, one to the far right
+- Confirm RGL canvas spans the full visible section card width
+- Switch to tablet breakpoint; confirm 768px device frame matches editing area
+- Switch to mobile breakpoint; confirm 390px device frame matches editing area
+- Save draft; refresh; confirm placements persist
+- Open `/preview/[slug]`; confirm public renderer still renders correctly
+
+---
+
+## Session 52 — Create-page redirect to visual editor
+
+### Status
+
+After creating a new page, the app now redirects directly to `/admin/pages/[pageId]/editor` instead of the settings screen. No new routes, no schema changes, no package changes.
+
+### Change
+
+`CreatePageForm.tsx` already received the `pageId` from the `POST /admin/pages/create` JSON response. Only the redirect target changed: `/admin/pages/${pageId}` → `/admin/pages/${pageId}/editor`.
+
+The Hebrew `createPage.note` string was updated to say the user will be taken directly to the visual editor instead of "the page screen".
+
+### Files Updated
+
+- `src/components/admin/pages/CreatePageForm.tsx` — redirect on success now targets `/editor`
+- `src/lib/i18n/he.ts` — `admin.pages.createPage.note` updated
+
+### Manual Test Notes
+
+- Open `/admin/pages`
+- Create a new page (fill title + slug, click "צור עמוד")
+- Confirm page is created as draft
+- Confirm app redirects directly to `/admin/pages/[pageId]/editor`
+- Add a widget, save draft, use guarded back button to settings
+- Confirm metadata screen still works
+- Publish and confirm `/preview/[slug]` still renders
+
+### Validation — Session 52
+
+```
+npx next typegen  → ✓ success
+npx tsc --noEmit  → 0 errors
+npm run build     → ✓ success, 25 routes, all clean
+Hebrew scan       → no matches outside src/lib/i18n/he.ts
+RGL boundary scan → no matches in renderer/preview paths
+package diff      → no changes
+```
+
+---
+
 ## Responsive Editor Features (Sessions 30–33 area)
 
 These features were developed across sessions referenced in the main description but not separately numbered in the archive. Their content is described in the current state section of [PROJECT_STATE.md](PROJECT_STATE.md):
@@ -1469,3 +1671,412 @@ These features were developed across sessions referenced in the main description
 - **Device frame label bar** — shows active breakpoint name, column count, and max-width preset.
 - **Zoom controls** — 100% / 75% / 50% via CSS `transform: scale()`. Zoom is local UI state, not persisted.
 - **Device frame wrappers** — tablet capped at 768px, mobile at 390px.
+
+---
+
+## Session 56 — RichText Helper Toolbar (2026-05-24)
+
+### Goal
+
+Add a minimal package-free snippet-insertion toolbar above the RichText HTML textarea in `WidgetPropsEditor.tsx`. Buttons insert HTML snippets at the current cursor/selection position.
+
+### Files Changed
+
+- `src/lib/i18n/he.ts` — added `toolbar` object under `admin.pages.detail.structuredEditor.widgetEditor.richText`:
+  - Button labels: `heading`, `paragraph`, `bold`, `list`, `link`
+  - Snippet strings under `toolbar.snippets.*` — all Hebrew placeholder text (e.g. `<h2>כותרת</h2>`)
+
+- `src/components/admin/pages/WidgetPropsEditor.tsx`:
+  - Added `import { useRef } from "react"`
+  - Added `type SnippetKey` union (5 literal keys matching `he.ts`)
+  - `RichTextForm` now holds a `textareaRef` and an `insertSnippet` function
+  - `insertSnippet` uses `selectionStart`/`selectionEnd` to insert at cursor; falls back to appending if ref is null; uses `requestAnimationFrame` to restore focus and caret after React's controlled-input repaint
+  - Toolbar rendered above the textarea as a `div[dir=ltr]` of `<button type="button">` elements
+  - No packages added, no contenteditable, no `document.execCommand`
+
+### Implementation Notes
+
+- Snippets are stored in `he.ts` — zero Hebrew hard-coded in `.tsx`
+- `as const` typing on `he` means `tb.snippets[key]` is fully type-safe
+- `requestAnimationFrame` is the correct hook point for cursor restoration after a controlled React input update
+- `dir="ltr"` on the toolbar wrapper keeps button layout left-to-right regardless of RTL parent
+
+### Validation
+
+```
+npx tsc --noEmit  → 0 errors
+npx next build    → ✓ success, all routes clean
+Hebrew scan       → no matches outside src/lib/i18n/he.ts
+```
+
+### Manual Test Notes
+
+- Open a page in the full-screen editor, select a RichText widget
+- Inspector should show five toolbar buttons (כותרת / פסקה / מודגש / רשימה / קישור) above the HTML textarea
+- Click inside the textarea to position the cursor, then click a button — snippet should appear at cursor position
+- Select text in the textarea, click bold — selected text is replaced by `<strong>טקסט מודגש</strong>`
+- Click a button without focusing the textarea first — snippet appends at last known caret (browser default behaviour for `selectionStart` on unfocused textareas; `rAF` restores focus after)
+
+---
+
+## Session 57 — Image Widget Inline Preview (2026-05-24)
+
+### Goal
+
+Add a minimal package-free inline image preview to the `ImageForm` component inside `WidgetPropsEditor.tsx`. Preview lives in the inspector only and has no effect on the public renderer.
+
+### Files Changed
+
+- `src/lib/i18n/he.ts` — added four keys under `admin.pages.detail.structuredEditor.widgetEditor.image`:
+  - `previewEmpty` — placeholder when src is blank
+  - `previewLoading` — shown while the browser loads the image
+  - `previewError` — shown when the image URL is broken or unreachable
+  - `previewAlt` — alt text for the inspector preview `<img>` element
+
+- `src/components/admin/pages/WidgetPropsEditor.tsx`:
+  - Added `useEffect` and `useState` to the existing `useRef` import
+  - Added `type ImagePreviewStatus = "empty" | "loading" | "loaded" | "error"`
+  - `ImageForm` now tracks `previewStatus` state; resets to `"empty"` or `"loading"` via a `useEffect` whenever `props.src` changes
+  - Below the src URL field renders either:
+    - a dashed placeholder box (`previewStatus === "empty"` / `props.src` empty)
+    - a solid bordered box containing the `<img>` (hidden until `onLoad` fires) with a loading or error text overlay
+  - Preview box is `h-[120px]` with `object-contain`; inspector-only, no impact on schema or renderer
+
+### Key Decisions
+
+- `<img>` is always mounted while `props.src` is non-empty so `onLoad`/`onError` fire even if the URL changes rapidly; the `hidden` class keeps it invisible until fully loaded (avoids showing a broken-image icon during load)
+- `useEffect` dependency is `[props.src]` — covers both manual typing and programmatic prop updates
+- No `next/image`, no packages added
+- Public `ImageWidget.tsx` not changed — no bugs found
+
+### Validation
+
+```
+npx tsc --noEmit   → 0 errors
+npm run build      → ✓ success, all routes clean
+Hebrew scan        → no matches outside src/lib/i18n/he.ts
+RGL boundary scan  → no matches in renderer/preview/schema paths
+RGL full scan      → matches only in GridVisualSectionEditor.tsx (editor-only, correct)
+package diff       → no changes
+```
+
+### Manual Test Notes
+
+- Open `/admin/pages/[pageId]/editor`
+- Add an Image widget; select it in the inspector
+- Empty src → dashed placeholder box with "הזינו כתובת תמונה להצגת תצוגה מקדימה"
+- Paste a valid public image URL → "טוען..." briefly, then image appears inside the preview box
+- Paste an invalid/broken URL → "לא ניתן לטעון את התמונה" in red
+- Changing aspect-ratio / object-fit fields → preview box unaffected (inspector fields still work)
+- Save draft → publish → `/preview/[slug]` → public ImageWidget renders unchanged
+
+---
+
+## Session 58 — Hero Widget Background Preview + Opacity Feedback (2026-05-24)
+
+### Goal
+
+Add a minimal package-free inline background image preview and overlay opacity feedback to `HeroForm` in `WidgetPropsEditor.tsx`. Inspector-only; no changes to the public renderer.
+
+### Files Changed
+
+- `src/lib/i18n/he.ts` — added 4 keys under `admin.pages.detail.structuredEditor.widgetEditor.hero`:
+  - `backgroundPreviewEmpty` — placeholder when backgroundImageUrl is null/empty
+  - `backgroundPreviewLoading` — shown while image loads
+  - `backgroundPreviewError` — shown when image URL is broken
+  - `backgroundPreviewAlt` — alt text for the preview img element
+
+- `src/components/admin/pages/WidgetPropsEditor.tsx`:
+  - Renamed `ImagePreviewStatus` → `WidgetPreviewStatus` and moved it above `HeroForm` so both forms share the type
+  - `HeroForm` now tracks `previewStatus` (same `useState` + `useEffect` pattern as `ImageForm`)
+  - Preview box (`h-[140px]`, `bg-zinc-100`) rendered below the background URL field:
+    - `<img>` (absolute, `object-cover`) — always mounted while URL is set; hidden until `onLoad` fires
+    - Black overlay `<div>` (absolute, `opacity={props.overlayOpacity}`) — always rendered even when no image, so author sees the opacity effect against the neutral placeholder
+    - Status text container (`relative`, DOM-order above overlay) — shows empty/loading/error text
+  - `overlayOpacity` field wrapped in `flex items-center gap-2` with a `{Math.round(overlayOpacity * 100)}%` readout span
+  - `HeroWidget.tsx` (public renderer) unchanged — no bugs found
+
+### Key Decisions
+
+- Overlay always rendered (not conditional on image loaded) so authors get immediate opacity feedback even before the image loads or when no image is set
+- DOM paint order (not z-index) controls layering: img → overlay → text; all work within the parent stacking context
+- Shared `WidgetPreviewStatus` type avoids duplication; `ImageForm` updated to reference the renamed type
+
+### Validation
+
+```
+npx tsc --noEmit   → 0 errors
+npm run build      → ✓ success, all routes clean
+Hebrew scan        → no matches outside src/lib/i18n/he.ts
+RGL boundary scan  → no matches in renderer/preview/schema paths
+RGL full scan      → matches only in GridVisualSectionEditor.tsx (editor-only, correct)
+package diff       → no changes
+```
+
+### Manual Test Notes
+
+- Add a Hero widget; select it in the inspector
+- Empty background URL → dashed-like neutral box with overlay at current opacity + placeholder text
+- Change opacity slider → percentage readout updates, overlay darkens/lightens in real time
+- Paste a valid image URL → image loads and fills the preview box with overlay on top
+- Paste a broken URL → error text appears in red above overlay
+- Save draft → publish → `/preview/[slug]` → public HeroWidget unchanged
+
+---
+
+## Session 59 — CTA Widget Inline Preview (2026-05-24)
+
+### Goal
+
+Add a minimal package-free stateless inline preview to `CtaForm` in `WidgetPropsEditor.tsx`. The preview renders heading, body, and button mock below the edit fields and reflects the current `align` setting in real time.
+
+### Files Changed
+
+- `src/lib/i18n/he.ts` — added 4 keys under `admin.pages.detail.structuredEditor.widgetEditor.cta`:
+  - `previewTitle` — label shown above the preview box
+  - `previewHeadingPlaceholder` — text when heading is empty
+  - `previewBodyPlaceholder` — italic text when body is empty
+  - `previewButtonPlaceholder` — button label when buttonLabel is empty
+
+- `src/components/admin/pages/WidgetPropsEditor.tsx`:
+  - Added module-level `ctaAlignClasses` constant (mirrors `CtaWidget.tsx` `alignClasses`)
+  - `CtaForm` refactored to use `ctaT` alias (`t.cta`) and `ctaT.alignOptions` — removed the previous direct `he.admin...cta.alignOptions` reference
+  - Preview block appended as the last `md:col-span-2` item in the grid:
+    - Heading: always shown; falls back to `previewHeadingPlaceholder`
+    - Body: shown if non-empty; italic grey placeholder if empty
+    - Button: `<a>` with `.cms-themed-button`, `onClick={(e) => e.preventDefault()}` — always shown, label falls back to `previewButtonPlaceholder`
+  - `.cms-themed-button` CSS fallbacks in `globals.css` (blue filled, rounded) render correctly in the inspector without `ThemeVariables`
+  - `CtaWidget.tsx` (public renderer) — no bugs found, not changed
+  - No `useState`/`useEffect` needed — preview is purely derived from props
+
+### Key Decisions
+
+- Stateless preview: all state lives in the parent inspector; this form only reads props
+- `ctaAlignClasses` at module level (not inside the function) — avoids re-creating the object on every render
+- `onClick={(e) => e.preventDefault()}` on the preview anchor prevents unwanted navigation inside the editor
+- `he` import retained (used for the module-level `t` alias); no longer directly referenced inside `CtaForm`
+
+### Validation
+
+```
+npx tsc --noEmit   → 0 errors
+npm run build      → ✓ success, all routes clean
+Hebrew scan        → no matches outside src/lib/i18n/he.ts
+RGL boundary scan  → no matches in renderer/preview/schema paths
+RGL full scan      → matches only in GridVisualSectionEditor.tsx (editor-only, correct)
+package diff       → no changes
+```
+
+### Manual Test Notes
+
+- Add a CTA widget in the editor; select it
+- Preview shows placeholder heading/body/button with default align (center)
+- Type in the heading field → preview heading updates immediately
+- Type body text → italic placeholder replaced by actual text
+- Type button label → button label updates in preview
+- Change align to start/end → preview alignment changes accordingly
+- Click the preview button → page does NOT navigate away
+- Save draft → publish → `/preview/[slug]` → public CTA widget unchanged
+
+---
+
+## Session 60 — PreviewBox Extraction Evaluated, Skipped (2026-05-24)
+
+### Goal
+
+Evaluate whether a shared `PreviewBox` component could reduce structural duplication across the Image, Hero, and CTA inspector preview blocks. No code changes if extraction was not clean.
+
+### Decision: Skip extraction
+
+After reviewing all three preview blocks in `WidgetPropsEditor.tsx`, the differences outweigh the minimal shared scaffolding:
+
+**Image preview** — two structurally distinct containers:
+- Loaded/loading/error state: `relative flex h-[120px] items-center justify-center overflow-hidden rounded border border-zinc-200 bg-zinc-50` (solid border, flex-centered)
+- Empty state: separate element with `border-dashed border-zinc-300` — different border style and color
+
+**Hero preview** — one container, but structurally incompatible with Image:
+- Needs `position: relative` for absolutely-positioned `<img>` and overlay `<div>`
+- No outer-level `flex items-center justify-center`; centering is done by an inner `relative flex h-full` wrapper
+- Different height (140px vs 120px), different background (`bg-zinc-100` vs `bg-zinc-50`)
+- Has `dir="ltr"`
+
+**CTA preview** — completely different purpose:
+- No fixed height; uses `p-4` padding
+- Is a `flex flex-col` text/button layout preview, not a media container
+- Alignment classes change based on props
+- Has a labelled `<p>` header above the box
+
+The only genuinely shared classes across Image (loaded) and Hero are `mt-2 overflow-hidden rounded border border-zinc-200` — roughly five utility tokens. A `PreviewBox` abstraction would need `variant`, `height`, `bg`, `relative`, `flex`, and `dir` toggles to cover all three cases. That prop surface is more complex to read than the four inline classes it replaces, and adds an indirection layer with no readability gain.
+
+The existing `WidgetPreviewStatus` shared type is already the right level of sharing.
+
+### Files Changed
+
+None.
+
+### Validation
+
+No code changes — build not required.
+
+### Next Step
+
+URL/link usability hints for CTA and Hero href fields in `WidgetPropsEditor.tsx`.
+
+---
+
+## Session 61 — Href Usability Hints for Hero and CTA (2026-05-24)
+
+### Goal
+
+Add inline warning text below the Hero `ctaHref` and CTA `buttonHref` fields in `WidgetPropsEditor.tsx` when the entered value looks like an invalid URL (non-empty, and not starting with `http://`, `https://`, `/`, `#`, or `mailto:`). Warning is a hint only — does not block saving.
+
+### Files Changed
+
+- `src/lib/i18n/he.ts` — added `hrefWarning` key at the top of `widgetEditor` (shared between Hero and CTA forms)
+- `src/components/admin/pages/WidgetPropsEditor.tsx` — added `ALLOWED_HREF_PREFIXES` constant and `shouldShowHrefWarning()` pure helper near the top of the file; wrapped `ctaHref` field in `HeroForm` and `buttonHref` field in `CtaForm` in a `flex flex-col gap-1` wrapper with a conditional `<p className="... text-amber-600">` warning line below
+
+### Key Decisions
+
+- `hrefWarning` lives at the `widgetEditor` level in `he.ts` — shared by both Hero and CTA; no duplicate key
+- `shouldShowHrefWarning` is a pure helper (no state, no hooks) — declared at module level, reused by both forms
+- Warning is amber (`text-amber-600`) — visible but not alarming; does not resemble an error
+- Saving is never blocked — the hint is informational only
+- Fields retain `dir="ltr"` and `placeholder="https://..."` from before
+
+### Validation
+
+- `npx next typegen` — ✓ Types generated successfully
+- `npx tsc --noEmit` — ✓ 0 errors
+- `npm run build` — ✓ Build succeeded, all routes as expected
+- Hebrew scan — ✓ No matches outside `he.ts`
+- RGL boundary scan — ✓ No matches in renderer/schema/preview paths
+- RGL full presence scan — ✓ Only `GridVisualSectionEditor.tsx`
+- Package diff — ✓ No changes
+
+### Manual Test Notes
+
+- Open `/admin/pages/[pageId]/editor`, select Hero widget
+- Enter `example.com` in CTA href → amber warning appears below the field
+- Enter `https://example.com` → warning disappears
+- Enter `/contact` → no warning; `#top` → no warning; `mailto:a@b.com` → no warning
+- Select CTA widget, repeat the same checks for button href
+- Save draft → saves normally; warning is hint-only, not a blocker
+- Open public preview → public renderer unchanged (warning is inspector-only)
+
+### Next Step
+
+Consider adding a small package-free internal/external link convenience helper (buttons to prefix `https://` or `/`) below the warning, only if it feels useful after testing.
+
+---
+
+## Session 62 — Fix: New Widgets Not Visible on Tablet/Mobile Breakpoints (2026-05-24)
+
+### Root Cause
+
+`addWidgetToSection`, `addWidgetToTargetSection`, and `duplicateWidgetInLayout` in `src/lib/grid-cms/editor-utils.ts` all only wrote the new widget's placement into `layouts.desktop`. The `tablet` and `mobile` arrays were left unchanged (empty `[]`). The old code even contained an explicit comment: *"Tablet and mobile placements are left empty; the renderer falls back to the desktop layout for those breakpoints until responsive editing is implemented."*
+
+The visual editor reads the active breakpoint's placement array directly. Since no placement existed for the new widget on tablet/mobile, the widget was invisible after switching breakpoints.
+
+### Fix
+
+**`src/lib/grid-cms/editor-utils.ts`** — all changes:
+
+1. Added `clampPlacementToColumnCount(placement, columnCount)` — exported pure helper, clamps `colSpan` to `columnCount` and shifts `col` left if needed.
+
+2. Added `getNextRowForPlacements(placements)` — private helper, returns the next available stacking row (1 if empty, else `max(row + rowSpan)`).
+
+3. Refactored `copyBreakpointLayout` to use `clampPlacementToColumnCount` (removes inline duplication).
+
+4. Fixed `addWidgetToSection` — writes placements to all three breakpoints: desktop uses registry defaults + stacking row; tablet (8 cols) and mobile (4 cols) clamp the desktop placement and stack independently on their own row sequences.
+
+5. Fixed `addWidgetToTargetSection` — same three-breakpoint initialization. This is the primary insertion path called by `VisualPageEditorShell.handleAddWidget`.
+
+6. Fixed `duplicateWidgetInLayout` — duplicate also gets placements on all three breakpoints. Reads the source widget's existing placement per breakpoint (inheriting col/colSpan/rowSpan), falls back to clamped registry default if missing, then stacks below all existing widgets on each breakpoint independently.
+
+### Files Changed
+
+- `src/lib/grid-cms/editor-utils.ts` only. No schema changes. No public renderer changes.
+
+### Validation
+
+- `npx next typegen` — ✓ Types generated successfully
+- `npx tsc --noEmit` — ✓ 0 errors
+- `npm run build` — ✓ All routes green
+- Hebrew scan — ✓ No matches outside `he.ts`
+- RGL boundary scan — ✓ No matches in renderer/schema/preview paths
+- Package diff — ✓ No changes
+
+### Manual Test Notes
+
+- Open `/admin/pages/[pageId]/editor` on desktop → add Hero → confirm visible; switch to tablet → confirm visible (colSpan ≤ 8); switch to mobile → confirm visible (colSpan ≤ 4)
+- While on tablet → add Image → confirm visible immediately; switch to desktop and mobile → confirm visible on both
+- While on mobile → add CTA → confirm visible immediately; switch to desktop and tablet → confirm visible on both
+- Drag/resize widgets per breakpoint; placements update independently
+- Save draft → reload editor → confirm all breakpoint placements persisted
+- Open public preview → confirm responsive rendering unchanged
+
+### Next Step
+
+Continue link usability helpers (href prefix convenience buttons) only after verifying widget insertion across breakpoints in a live session.
+
+---
+
+## Session 63 — Regression Assertions for Widget Insertion (2026-05-24)
+
+### Goal
+
+Add a compile-time and runnable assertion file to guard the Session 62 widget-insertion bug fix. Future changes to `editor-utils.ts` that accidentally break all-breakpoint initialization will now fail `tsc` rather than silently passing the build.
+
+### Approach
+
+Added `src/lib/grid-cms/editor-utils.assertions.ts`, following the convention of `src/lib/grid-cms/adapters/rgl-adapter.assertions.ts`:
+
+- Not imported by any runtime code — purely a guard file.
+- Covered by `tsc` automatically because `tsconfig.json` `include` contains `**/*.ts`.
+- Can be run manually with a TS runner: `npx tsx src/lib/grid-cms/editor-utils.assertions.ts`
+- No new packages. No React. No RGL.
+
+### Assertions Covered
+
+| Block | What it checks |
+|---|---|
+| 1. `addWidgetToSection` | Widget created; desktop/tablet/mobile placements exist; tablet ≤ 8 cols; mobile ≤ 4 cols |
+| 2. `addWidgetToTargetSection` (explicit sectionId) | Same three-breakpoint check; returned widgetId/sectionId match |
+| 3. `addWidgetToTargetSection` (null sectionId) | Falls back to first section; all three breakpoints populated |
+| 4. `duplicateWidgetInLayout` | Duplicate has distinct id; all three breakpoints get placements; original placements preserved; column clamping correct |
+| 5. `clampPlacementToColumnCount` | Full-width clamp 12→8 and 12→4; col-offset overflow shifts col left; minimal stays 1,1; row/rowSpan/widgetId preserved |
+| 6. Stacking | Two widgets added sequentially; each breakpoint has exactly 2 placements; second widget row ≥ first widget end row |
+
+### Files Created
+
+- `src/lib/grid-cms/editor-utils.assertions.ts` — new file, not imported by runtime code
+
+### Files Changed
+
+- `docs/state/PROJECT_STATE.md` — timestamp and next step updated
+- `docs/state/SESSION_ARCHIVE.md` — this entry
+
+### Validation
+
+- `npx next typegen` — ✓ Types generated successfully
+- `npx tsc --noEmit` — ✓ 0 errors (assertions file compiled by `**/*.ts` include)
+- `npm run build` — ✓ All routes green
+- Hebrew scan — ✓ No matches outside `he.ts`
+- RGL boundary scan — ✓ No matches in schema/renderer/lib paths
+- RGL full presence scan — ✓ Only `GridVisualSectionEditor.tsx`
+- Package diff — ✓ No changes
+
+### Manual Test Reminder
+
+Real editor verification still required:
+- Open `/admin/pages/[pageId]/editor`
+- Add a widget while on desktop → switch to tablet and mobile → confirm visible on both
+- Add a widget while on tablet → switch to desktop and mobile → confirm visible on both
+- Add a widget while on mobile → switch to desktop and tablet → confirm visible on both
+- Duplicate a widget → confirm duplicate visible on all three breakpoints
+- Save draft → refresh → confirm placements persist
+- Open public preview → confirm responsive rendering unchanged
+
+### Next Step
+
+Verify Session 62 fix in a live editor session, then continue href prefix convenience buttons if verification passes.

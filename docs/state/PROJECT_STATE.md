@@ -2,7 +2,7 @@
 
 > This document is intentionally concise. Historical session details live in [SESSION_ARCHIVE.md](SESSION_ARCHIVE.md). Recovery procedures and OAuth setup live in [RECOVERY_NOTES.md](RECOVERY_NOTES.md). Reusable validation commands live in [VALIDATION_COMMANDS.md](VALIDATION_COMMANDS.md).
 
-Updated: 2026-05-23 (session 51 / theme Phase 5E public button style variants)
+Updated: 2026-05-24 (session 63 / regression assertions for widget insertion added)
 
 ---
 
@@ -159,13 +159,22 @@ These must not be violated:
 
 The current admin and editor UI is **temporary functional scaffolding**, not a final product design. Its purpose is to prove the data model, save/load paths, and rendering architecture — not to ship a polished user experience.
 
+**A major UX/UI redesign is expected later and may be radically different.** Do not treat the current panels, sidebar, inspector, visual hierarchy, or interaction model as final.
+
+The current priority is **functional stability of the CMS engine**:
+
+- page management (create, draft, publish, archive, duplicate)
+- visual editor capabilities (drag/resize, breakpoints, widget insertion, section management)
+- canonical layout schema correctness
+- save/publish/archive/duplicate flows
+- public renderer accuracy
+- theme system
+
 What this means for agents:
 
-- **Do not over-polish the current UI.** Invest time in correctness and modularity, not visual refinement.
-- **A major UX/UI redesign is expected later.** The current layout, component hierarchy, and visual style may be replaced entirely.
+- **Do not invest heavily in micro-polishing the current UI** unless it directly improves testing or functional usability.
 - **Do not attempt a large UX redesign** without explicit direction from the project owner. Unsolicited redesigns waste effort and introduce churn.
 - **Keep components modular and replaceable.** Avoid deep coupling between UI shell components and business logic. Data-fetching, schema, and save/load paths must remain stable even if the UI layer is swapped.
-- **Current priority is functional stability:** correct save/load, valid canonical layouts, safe auth, accurate public rendering.
 
 ---
 
@@ -197,11 +206,7 @@ Every code agent must read:
 
 ## Next Recommended Step
 
-Evaluate `next/font/google` integration for loading the selected Hebrew fonts at runtime. The selected font-family tokens are already stored in `site_settings.theme` and consumed via CSS custom properties, but the actual Google Font files are not loaded. Adding `next/font/google` with CSS variable mode would make the selected fonts actually render.
-
-If font loading is not the immediate priority, consider instead:
-- Adding a `next/font/google` integration guide to `docs/` without wiring it up.
-- Moving on to other MVP features (page creation UI, widget content editing, or rich text editing).
+Verify Session 62 fix in a live editor session (add widgets on desktop/tablet/mobile, confirm visibility across all breakpoints, save/refresh). Then continue link usability helpers (href prefix convenience buttons) if the verification passes.
 
 ---
 

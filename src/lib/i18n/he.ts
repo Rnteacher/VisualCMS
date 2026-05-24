@@ -196,7 +196,7 @@ export const he = {
       createPage: {
         title: "יצירת עמוד חדש",
         note:
-          "העמוד ייווצר כטיוטה עם מבנה ברירת מחדל ריק. לאחר היצירה ניתן לערוך מבנה, פרטים ופרסום מתוך מסך העמוד.",
+          "העמוד ייווצר כטיוטה עם מבנה ברירת מחדל ריק. לאחר היצירה תועברו ישירות לעורך הוויזואלי.",
         fields: {
           title: "כותרת העמוד",
           slug: "כתובת",
@@ -383,6 +383,8 @@ export const he = {
           widgetEditor: {
             expandLabel: "עריכה",
             collapseLabel: "סגור",
+            hrefWarning:
+              "הקישור לא נראה כתובת תקינה. השתמשו ב־https://, /, # או mailto:",
             hero: {
               heading: "כותרת ראשית",
               subheading: "כותרת משנית",
@@ -390,11 +392,29 @@ export const he = {
               ctaHref: "קישור כפתור",
               backgroundImageUrl: "כתובת תמונת רקע (URL)",
               overlayOpacity: "אטימות שכבת כיסוי (0–1)",
+              backgroundPreviewEmpty: "הזינו כתובת תמונת רקע להצגת תצוגה מקדימה",
+              backgroundPreviewLoading: "טוען...",
+              backgroundPreviewError: "לא ניתן לטעון את תמונת הרקע",
+              backgroundPreviewAlt: "תצוגה מקדימה של תמונת רקע",
             },
             richText: {
               html: "HTML",
               htmlNote:
                 "שדה HTML גולמי. תמיכה בעריכה ויזואלית תגיע בהמשך.",
+              toolbar: {
+                heading: "כותרת",
+                paragraph: "פסקה",
+                bold: "מודגש",
+                list: "רשימה",
+                link: "קישור",
+                snippets: {
+                  heading: "<h2>כותרת</h2>",
+                  paragraph: "<p>פסקה חדשה</p>",
+                  bold: "<strong>טקסט מודגש</strong>",
+                  list: "<ul>\n  <li>פריט ראשון</li>\n  <li>פריט שני</li>\n</ul>",
+                  link: '<a href="https://example.com">קישור</a>',
+                },
+              },
             },
             image: {
               src: "כתובת תמונה (URL)",
@@ -402,6 +422,10 @@ export const he = {
               caption: "כיתוב",
               aspectRatio: "יחס גובה-רוחב",
               objectFit: "התאמת תמונה",
+              previewEmpty: "הזינו כתובת תמונה להצגת תצוגה מקדימה",
+              previewLoading: "טוען...",
+              previewError: "לא ניתן לטעון את התמונה",
+              previewAlt: "תצוגה מקדימה",
               aspectRatioOptions: {
                 auto: "אוטומטי",
                 "1/1": "ריבוע (1:1)",
@@ -425,6 +449,10 @@ export const he = {
                 center: "מרכז",
                 end: "סוף",
               },
+              previewTitle: "תצוגה מקדימה",
+              previewHeadingPlaceholder: "כותרת הסעיף",
+              previewBodyPlaceholder: "טקסט הסעיף",
+              previewButtonPlaceholder: "כפתור",
             },
           },
           placementEditor: {

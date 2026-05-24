@@ -58,7 +58,7 @@ export function CreatePageForm() {
       }
 
       setStatus("success");
-      router.push(`/admin/pages/${result.pageId}`);
+      router.push(`/admin/pages/${result.pageId}/editor`);
     } catch {
       setStatus("error");
       setErrorKey(null);

@@ -139,13 +139,16 @@ export function updateSectionSettings(
 /**
  * Adds a new default widget of the given type to the target section.
  *
- * Placement strategy for the desktop breakpoint:
- *   - col and colSpan come from the widget registry's defaultPlacement.
- *   - row is set to the row AFTER the last occupied row so widgets stack
- *     vertically rather than overlapping.
+ * Placement strategy:
+ *   - Desktop: col/colSpan from the widget registry defaultPlacement; row is
+ *     set to the row after the last occupied row so widgets stack vertically.
+ *   - Tablet (8 cols): desktop placement clamped to 8 columns; row computed
+ *     from the existing tablet placements.
+ *   - Mobile (4 cols): desktop placement clamped to 4 columns; row computed
+ *     from the existing mobile placements.
  *
- * Tablet and mobile placements are left empty; the renderer falls back to the
- * desktop layout for those breakpoints until responsive editing is implemented.
+ * All three breakpoints receive an explicit placement so the widget is
+ * immediately visible when the editor switches breakpoints.
  */
 export function addWidgetToSection(
   layout: GridPageLayout,
@@ -158,30 +161,38 @@ export function addWidgetToSection(
   const newWidget = createDefaultWidget(widgetType);
   const registryPlacement = widgetRegistry[widgetType].defaultPlacement;
 
-  // Stack widgets: find the row that comes after the last occupied row.
   const existingDesktopPlacements = targetSection.layouts.desktop ?? [];
-  const nextRow =
-    existingDesktopPlacements.length === 0
-      ? 1
-      : existingDesktopPlacements.reduce(
-          (max, p) => Math.max(max, p.row + p.rowSpan),
-          1,
-        );
+  const existingTabletPlacements = targetSection.layouts.tablet ?? [];
+  const existingMobilePlacements = targetSection.layouts.mobile ?? [];
 
-  const placement: WidgetPlacement = {
+  // Base desktop placement (col/colSpan from registry, row stacked below last widget).
+  const desktopPlacement: WidgetPlacement = {
     widgetId: newWidget.id,
     col: registryPlacement.col,
-    row: nextRow,
+    row: getNextRowForPlacements(existingDesktopPlacements),
     colSpan: registryPlacement.colSpan,
     rowSpan: registryPlacement.rowSpan,
   };
+
+  // Tablet and mobile: clamp the desktop placement to fit the narrower column
+  // count, then stack below the last row already used on that breakpoint.
+  const tabletPlacement: WidgetPlacement = clampPlacementToColumnCount(
+    { ...desktopPlacement, row: getNextRowForPlacements(existingTabletPlacements) },
+    8,
+  );
+  const mobilePlacement: WidgetPlacement = clampPlacementToColumnCount(
+    { ...desktopPlacement, row: getNextRowForPlacements(existingMobilePlacements) },
+    4,
+  );
 
   const updatedSection = {
     ...targetSection,
     widgets: [...targetSection.widgets, newWidget],
     layouts: {
       ...targetSection.layouts,
-      desktop: [...existingDesktopPlacements, placement],
+      desktop: [...existingDesktopPlacements, desktopPlacement],
+      tablet: [...existingTabletPlacements, tabletPlacement],
+      mobile: [...existingMobilePlacements, mobilePlacement],
     },
   };
 
@@ -216,29 +227,38 @@ export function addWidgetToTargetSection(
 
   const newWidget = createDefaultWidget(widgetType);
   const registryPlacement = widgetRegistry[widgetType].defaultPlacement;
-  const existingDesktopPlacements = targetSection.layouts.desktop ?? [];
-  const nextRow =
-    existingDesktopPlacements.length === 0
-      ? 1
-      : existingDesktopPlacements.reduce(
-          (max, p) => Math.max(max, p.row + p.rowSpan),
-          1,
-        );
 
-  const placement: WidgetPlacement = {
+  const existingDesktopPlacements = targetSection.layouts.desktop ?? [];
+  const existingTabletPlacements = targetSection.layouts.tablet ?? [];
+  const existingMobilePlacements = targetSection.layouts.mobile ?? [];
+
+  // Base desktop placement (col/colSpan from registry, row stacked below last widget).
+  const desktopPlacement: WidgetPlacement = {
     widgetId: newWidget.id,
     col: registryPlacement.col,
-    row: nextRow,
+    row: getNextRowForPlacements(existingDesktopPlacements),
     colSpan: registryPlacement.colSpan,
     rowSpan: registryPlacement.rowSpan,
   };
+
+  // Tablet and mobile: clamp to narrower column counts and stack independently.
+  const tabletPlacement: WidgetPlacement = clampPlacementToColumnCount(
+    { ...desktopPlacement, row: getNextRowForPlacements(existingTabletPlacements) },
+    8,
+  );
+  const mobilePlacement: WidgetPlacement = clampPlacementToColumnCount(
+    { ...desktopPlacement, row: getNextRowForPlacements(existingMobilePlacements) },
+    4,
+  );
 
   const updatedSection = {
     ...targetSection,
     widgets: [...targetSection.widgets, newWidget],
     layouts: {
       ...targetSection.layouts,
-      desktop: [...existingDesktopPlacements, placement],
+      desktop: [...existingDesktopPlacements, desktopPlacement],
+      tablet: [...existingTabletPlacements, tabletPlacement],
+      mobile: [...existingMobilePlacements, mobilePlacement],
     },
   };
 
@@ -327,28 +347,49 @@ export function duplicateWidgetInLayout(
   } as WidgetInstance;
 
   const existingDesktopPlacements = sourceSection.layouts.desktop ?? [];
-  const sourcePlacement = existingDesktopPlacements.find(
-    (placement) => placement.widgetId === widgetId,
-  );
-  const registryPlacement = widgetRegistry[sourceWidget.type].defaultPlacement;
-  const basePlacement = sourcePlacement ?? {
-    widgetId,
-    ...registryPlacement,
-  };
-  const nextRow =
-    existingDesktopPlacements.length === 0
-      ? Math.max(1, basePlacement.row + basePlacement.rowSpan)
-      : existingDesktopPlacements.reduce(
-          (max, placement) =>
-            Math.max(max, placement.row + placement.rowSpan),
-          1,
-        );
-  const placement: WidgetPlacement = {
+  const existingTabletPlacements = sourceSection.layouts.tablet ?? [];
+  const existingMobilePlacements = sourceSection.layouts.mobile ?? [];
+
+  const registryDefault = widgetRegistry[sourceWidget.type].defaultPlacement;
+
+  // For each breakpoint, use that breakpoint's existing source placement if
+  // available (so the duplicate inherits the same col/colSpan/rowSpan as the
+  // original on that breakpoint). Fall back to a clamped registry default.
+  const sourceDesktopPlacement =
+    existingDesktopPlacements.find((p) => p.widgetId === widgetId) ??
+    ({ widgetId, ...registryDefault } as WidgetPlacement);
+
+  const sourceTabletPlacement =
+    existingTabletPlacements.find((p) => p.widgetId === widgetId) ??
+    clampPlacementToColumnCount({ widgetId, ...registryDefault }, 8);
+
+  const sourceMobilePlacement =
+    existingMobilePlacements.find((p) => p.widgetId === widgetId) ??
+    clampPlacementToColumnCount({ widgetId, ...registryDefault }, 4);
+
+  // Stack the duplicate below all existing widgets on each breakpoint.
+  const desktopPlacement: WidgetPlacement = {
     widgetId: newWidget.id,
-    col: basePlacement.col,
-    row: nextRow,
-    colSpan: basePlacement.colSpan,
-    rowSpan: basePlacement.rowSpan,
+    col: sourceDesktopPlacement.col,
+    row: getNextRowForPlacements(existingDesktopPlacements),
+    colSpan: sourceDesktopPlacement.colSpan,
+    rowSpan: sourceDesktopPlacement.rowSpan,
+  };
+
+  const tabletPlacement: WidgetPlacement = {
+    widgetId: newWidget.id,
+    col: sourceTabletPlacement.col,
+    row: getNextRowForPlacements(existingTabletPlacements),
+    colSpan: sourceTabletPlacement.colSpan,
+    rowSpan: sourceTabletPlacement.rowSpan,
+  };
+
+  const mobilePlacement: WidgetPlacement = {
+    widgetId: newWidget.id,
+    col: sourceMobilePlacement.col,
+    row: getNextRowForPlacements(existingMobilePlacements),
+    colSpan: sourceMobilePlacement.colSpan,
+    rowSpan: sourceMobilePlacement.rowSpan,
   };
 
   const updatedSection = {
@@ -356,7 +397,9 @@ export function duplicateWidgetInLayout(
     widgets: [...sourceSection.widgets, newWidget],
     layouts: {
       ...sourceSection.layouts,
-      desktop: [...existingDesktopPlacements, placement],
+      desktop: [...existingDesktopPlacements, desktopPlacement],
+      tablet: [...existingTabletPlacements, tabletPlacement],
+      mobile: [...existingMobilePlacements, mobilePlacement],
     },
   };
 
@@ -425,6 +468,44 @@ export function getBreakpointColumnCount(breakpoint: BreakpointName): 12 | 8 | 4
 }
 
 // ---------------------------------------------------------------------------
+// clampPlacementToColumnCount
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns a copy of `placement` clamped so it fits inside `columnCount`
+ * columns.
+ *
+ * Rules:
+ *   1. colSpan is reduced so it never exceeds `columnCount`.
+ *   2. col is shifted left when col + colSpan - 1 would exceed `columnCount`.
+ *   3. col is always >= 1.
+ *   4. row, rowSpan, and widgetId are preserved unchanged.
+ *
+ * Pure — does not mutate the input.
+ */
+export function clampPlacementToColumnCount(
+  placement: WidgetPlacement,
+  columnCount: number,
+): WidgetPlacement {
+  const colSpan = Math.max(1, Math.min(placement.colSpan, columnCount));
+  const col = Math.max(1, Math.min(placement.col, columnCount - colSpan + 1));
+  return { ...placement, col, colSpan };
+}
+
+// ---------------------------------------------------------------------------
+// getNextRowForPlacements (private helper)
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns the 1-based row index that comes immediately after the last
+ * occupied row in `placements`. Returns 1 when the array is empty.
+ */
+function getNextRowForPlacements(placements: WidgetPlacement[]): number {
+  if (placements.length === 0) return 1;
+  return placements.reduce((max, p) => Math.max(max, p.row + p.rowSpan), 1);
+}
+
+// ---------------------------------------------------------------------------
 // copyBreakpointLayout
 // ---------------------------------------------------------------------------
 
@@ -458,13 +539,9 @@ export function copyBreakpointLayout(input: {
     sections: layout.sections.map((section) => {
       const sourcePlacements = section.layouts[from] ?? [];
 
-      const clampedPlacements: WidgetPlacement[] = sourcePlacements.map((p) => {
-        // 1. Reduce colSpan so it fits within target columns.
-        const colSpan = Math.max(1, Math.min(p.colSpan, targetCols));
-        // 2. Shift col left if it now overflows.
-        const col = Math.max(1, Math.min(p.col, targetCols - colSpan + 1));
-        return { ...p, col, colSpan };
-      });
+      const clampedPlacements: WidgetPlacement[] = sourcePlacements.map((p) =>
+        clampPlacementToColumnCount(p, targetCols),
+      );
 
       return {
         ...section,
