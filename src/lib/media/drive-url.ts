@@ -53,3 +53,9 @@ export function parseDriveFileId(input: string): string | null {
     return isValidDriveFileId(trimmed) ? trimmed : null;
   }
 }
+
+export function buildDriveThumbnailUrl(fileId: string, size = 800): string {
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(
+    fileId,
+  )}&sz=w${size}`;
+}

@@ -2397,3 +2397,309 @@ Implement the first code slice of the Google Drive media plan: a pure Drive file
 ### Next Step
 
 Phase 1B — use `parseDriveFileId` in Image/Hero inspector hints to detect Drive URLs and show a small "Drive file detected" indicator and derived thumbnail preview, without schema changes.
+
+---
+
+## Session 69 — Media Phase 1B Drive Inspector Hints (2026-05-24)
+
+### Goal
+
+Use the Phase 1A Drive URL parser inside Image/Hero inspector previews to detect Google Drive URLs or bare Drive file IDs, show an inspector-only Drive indicator, and preview through a derived Drive thumbnail URL. No DB, schema, widget prop, public renderer, Google API, Supabase Storage, or package changes.
+
+### Files Changed
+
+- `src/lib/media/drive-url.ts`
+- `src/lib/media/drive-url.assertions.ts`
+- `src/components/admin/pages/WidgetPropsEditor.tsx`
+- `src/lib/i18n/he.ts`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Implementation Notes
+
+- Added `buildDriveThumbnailUrl(fileId, size = 800)` to `drive-url.ts`.
+- Added assertion coverage for default thumbnail size, explicit thumbnail size, and encoded file IDs.
+- Added a local `getInspectorPreviewSrc(rawUrl, thumbnailSize)` helper in `WidgetPropsEditor.tsx`.
+- Image inspector now detects `parseDriveFileId(props.src)`:
+  - shows the centralized Drive-detected hint when matched
+  - uses `buildDriveThumbnailUrl(fileId, 800)` for the inspector preview image
+  - leaves `props.src` unchanged
+- Hero inspector now detects `parseDriveFileId(props.backgroundImageUrl ?? "")`:
+  - shows the same centralized Drive-detected hint when matched
+  - uses `buildDriveThumbnailUrl(fileId, 1200)` for the inspector background preview
+  - leaves `backgroundImageUrl` unchanged
+- Existing empty/loading/loaded/error preview states remain in place.
+- Hero overlay opacity preview still renders over the inspector image/placeholder.
+
+### Manual QA Result
+
+Used a local authenticated browser session and a draft QA page at `/admin/pages/facbb1e3-0eda-461c-9905-deb1cbeec006/editor`.
+
+- Image inspector:
+  - Normal image URL kept the raw preview source.
+  - Drive share URL showed the Drive indicator and used `https://drive.google.com/thumbnail?id=<id>&sz=w800` in the inspector preview.
+  - Bare Drive file ID showed the Drive indicator and used the derived `w800` thumbnail URL.
+  - Invalid text removed the Drive indicator and fell back to normal error behavior.
+- Hero inspector:
+  - Normal image URL kept the raw preview source.
+  - Drive share URL showed the Drive indicator and used `https://drive.google.com/thumbnail?id=<id>&sz=w1200` in the inspector preview.
+  - Overlay opacity was changed to `0.65`; the percentage feedback updated to `65%`.
+  - Save and refresh preserved the raw Hero Drive share URL and did not convert it to a thumbnail URL.
+- Published `/preview/qa-session-69-1779636793014` and verified the public preview still used the raw Hero background URL, not an inspector-only Drive thumbnail URL.
+
+Note: The synthetic Drive file ID used for QA is not guaranteed to be a public image, so image network loading can fail. The verified behavior is that the inspector derives and attempts the correct Drive thumbnail URL while preserving the stored raw field value.
+
+### Validation Summary
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate paths
+- RGL full presence scan — passed; matches only in `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- Package diff check — passed; no `package.json` or `package-lock.json` changes
+
+### Next Step
+
+Media Phase 1C — decide whether to add a tiny Drive URL normalization/copy helper in the inspector, or proceed to Phase 2 planning for `media_assets`.
+
+---
+
+## Session 70 — Media Phase 2A: Drive-backed `media_assets` DB + server CRUD
+
+First persistent media layer. Replaces the old Supabase-Storage-based `media_assets` schema from the initial migration with a Drive-backed model. Adds server-only CRUD helpers, pure type/assertion helpers, and a read-only admin media list page.
+
+### Key Decisions
+
+- **Migration strategy:** The initial migration had a `media_assets` table with Supabase Storage semantics (`bucket`, `path`). The new migration drops that table (cascading away its indexes, trigger, and RLS policies), then recreates it with Drive semantics. FK columns on `school_people` and `form_submissions` are dropped then re-added to maintain referential integrity.
+- **RLS:** RLS enabled on new table but **no public read policy** added. Media asset metadata is internal admin data; the public renderer uses resolved URLs on widget props, not this table. Service role key (used by server helpers) bypasses RLS automatically.
+- **Upsert semantics:** `createMediaAsset` upserts on `(site_id, drive_file_id)` so calling twice with the same Drive file updates metadata rather than duplicating.
+- **TypeScript:** No Supabase Database generic is used in this project (untyped client). Query builders are cast with `as any` for conditional filter chaining; results are cast to `MediaAsset` typed shapes.
+- **`/admin/media` page:** Added as `ƒ (Dynamic)` with `export const dynamic = "force-dynamic"` to prevent static pre-rendering of DB-read admin pages.
+
+### Files Created
+
+- `supabase/migrations/20260524120000_drive_media_assets.sql` — drops old Supabase-Storage table, creates Drive-backed `media_assets` with kind check constraint, positive dimension checks, `(site_id, drive_file_id)` uniqueness, three indexes, updated_at trigger, RLS enabled (no public policy).
+- `src/lib/media/media-assets.ts` — pure types and helpers: `MediaAsset` row type, `MediaAssetKind`, `deriveMediaAssetKind()`, `buildDefaultDriveThumbnailUrl()` (delegates to `drive-url.ts`), `normalizeMediaAssetName()`, `normalizeMediaAssetMimeType()`, `normalizeMediaAssetDriveFileId()` (delegates to `parseDriveFileId`). No Supabase, no React, no Drive API.
+- `src/lib/media/media-assets.assertions.ts` — 12 assertion blocks covering `deriveMediaAssetKind` (image/video/audio/document/other + case insensitivity), `buildDefaultDriveThumbnailUrl` (image/video get URL, others get null, default size), and all three normalization helpers.
+- `src/lib/cms/media-assets.ts` — server-only CRUD with `import "server-only"`: `createMediaAsset`, `listMediaAssets`, `getMediaAssetById`, `deleteMediaAsset`. Stable error codes: `site_not_found`, `invalid_drive_file_id`, `invalid_name`, `invalid_mime_type`, `not_found`, `database_error`.
+- `src/app/admin/media/page.tsx` — server-rendered `ƒ (Dynamic)` admin list page; shows asset table or empty state; uses `he.admin.media` labels.
+
+### Files Updated
+
+- `src/lib/i18n/he.ts` — added `admin.nav.media`, updated `admin.dashboard.cards.media.description` (removed Supabase Storage reference, now says Google Drive), added `admin.media` section (eyebrow, title, description, driveNote, emptyTitle, emptyDescription, columns, kindLabels).
+- `src/app/admin/layout.tsx` — added media nav link (`/admin/media`) between pages and content.
+- `docs/state/PROJECT_STATE.md` — timestamp bumped to session 70; Media Strategy section updated with Phase 2A bullet; next recommended step updated to Phase 2B.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Validation Summary
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed (0 errors)
+- `npm run build` — passed; `/admin/media` is `ƒ (Dynamic)` as expected
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema paths
+- RGL full presence scan — passed; matches only in `GridVisualSectionEditor.tsx`
+- Package diff check — passed; no `package.json` or `package-lock.json` changes
+
+### Constraints Respected
+
+- No Supabase Storage introduced
+- No binary files in DB
+- No packages added
+- No Google Drive API called
+- No upload added
+- No widget props/schema changed
+- No renderer behavior changed
+- No media helpers imported into public renderer
+- No service role key exposed to client
+- No client Supabase used
+- No Hebrew hard-coded outside `he.ts`
+
+### Next Step
+
+Media Phase 2B — add a minimal protected admin form at `/admin/media` (or `/admin/media/register`) for registering an existing Drive file by URL or file ID. Calls `createMediaAsset` via a Server Action. Results appear in the `/admin/media` list. No upload, no picker, no Drive API.
+
+---
+
+## Session 71 — Media Phase 2B: Drive file registration form
+
+Added a minimal form to `/admin/media` for manually registering an existing Google Drive file into `media_assets`. Pattern follows `CreatePageForm` + `/admin/pages/create` (Client Component + route handler).
+
+### Approach: Route Handler + Client Component
+
+- **Why route handler over Server Action:** The project already uses the route-handler + client `fetch` pattern (CreatePageForm / pages/create). Consistent approach chosen.
+- **`siteSlug` hardcoded server-side:** `"local-site"` is set only in the route handler; the client body never contains it.
+- **Drive ID validation:** `parseDriveFileId` called both client-side (for the inline hint only) and server-side in the route handler (authoritative check). Client-side validation is UI feedback only; the server always validates independently.
+- **Upsert semantics:** `createMediaAsset` upserts on `(site_id, drive_file_id)` — re-registering the same Drive file with a different name updates the name rather than creating a duplicate. This matches the expected QA behavior of submitting the same URL twice.
+- **List refresh:** `router.refresh()` called on success — re-runs the Server Component so the newly registered asset appears without a full page reload.
+- **Inline Drive hint:** When `parseDriveFileId` returns a non-null ID in the Drive input field, a small `✓ קובץ Drive זוהה` label appears below the input. No thumbnail shown in the form (Phase 2C).
+
+### Files Created
+
+- `src/app/admin/media/register/route.ts` — POST handler: parses JSON body, validates all three required fields are strings, runs server-side `parseDriveFileId`, calls `createMediaAsset("local-site", ...)`, returns `{ ok, asset }` or `{ ok, error }`.
+- `src/components/admin/media/RegisterMediaForm.tsx` — `"use client"` component: Drive input, name, MIME type fields; inline Drive-detected hint; `fetch` to `/admin/media/register`; `router.refresh()` on success; error code → Hebrew label mapping via `t.registerErrors`.
+
+### Files Updated
+
+- `src/lib/i18n/he.ts` — added flat registration labels to `admin.media`: `registerTitle`, `registerDescription`, `driveInputLabel`, `driveInputPlaceholder`, `nameLabel`, `namePlaceholder`, `mimeTypeLabel`, `mimeTypePlaceholder`, `registerSubmit`, `registering`, `registerSuccess`, `registerFailed`, `driveFileDetected`, and `registerErrors` sub-object with five error code strings.
+- `src/app/admin/media/page.tsx` — imports and renders `<RegisterMediaForm />` above the asset list; removed now-redundant `driveNote` banner (info lives in form description).
+- `docs/state/PROJECT_STATE.md` — timestamp bumped to session 71; Media Strategy Phase 2B bullet added; next step updated to Phase 2C.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Validation Summary
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed (0 errors)
+- `npm run build` — passed; `/admin/media` and `/admin/media/register` both `ƒ (Dynamic)`
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed
+- RGL full presence scan — passed; only `GridVisualSectionEditor.tsx`
+- Package diff check — passed; no changes
+
+### Manual QA
+
+Manual browser QA was not run in this session (no browser access). Expected checks:
+
+1. `/admin/media` loads with the registration form above the (initially empty) list.
+2. Submitting with empty fields → server returns `invalid_drive_file_id` or `invalid_name` / `invalid_mime_type` → Hebrew error displayed.
+3. Submitting a plain domain like `example.com` → `invalid_drive_file_id` error shown.
+4. Pasting a valid Drive share URL → inline `✓ קובץ Drive זוהה` hint appears; submitting with name + MIME type registers and the asset appears in the list.
+5. Submitting the same Drive URL again with a different name → upsert updates the name; no duplicate row.
+6. Registering `image/jpeg`, `video/mp4`, `audio/mpeg`, `application/pdf` each shows the correct kind label in the list.
+
+### Constraints Respected
+
+No upload, no Drive API, no Supabase Storage, no widget schema change, no renderer change, no package change, no service role key exposed to client, no client Supabase, no Hebrew outside `he.ts`.
+
+### Next Step
+
+Media Phase 2C — improve `/admin/media` list: kind filter/search, thumbnail display from stored `thumbnail_url`, optionally a delete action. Still no picker, upload, or Drive API.
+
+---
+
+## Session 72 — Media Phase 2C: Filter, Search, Thumbnail, Delete
+
+### Goal
+
+Improve the `/admin/media` list usability: add kind filter and name search, display thumbnails, and add a metadata-only delete action.
+
+### Files Created / Modified
+
+- `src/lib/i18n/he.ts` — added `filtersTitle`, `searchLabel`, `searchPlaceholder`, `kindFilterLabel`, `kindAll`, `filterSubmit`, `clearFilters`, `thumbnailColumn`, `noThumbnail`, `deleteAsset`, `deleteConfirm`, `deletingAsset`, `deleteSuccess`, `deleteFailed` labels inside `admin.media`
+- `src/app/admin/media/[assetId]/delete/route.ts` — new POST route handler; calls `deleteMediaAsset(assetId)`; returns `{ ok: true }` or `{ ok: false; error }` with HTTP 400 on failure; uses Next.js 16 async params pattern
+- `src/components/admin/media/DeleteMediaAssetButton.tsx` — new `"use client"` component; `window.confirm()` before delete; POST to `/admin/media/[assetId]/delete`; loading/error state; `router.refresh()` on success
+- `src/app/admin/media/page.tsx` — updated with `PageProps<"/admin/media">`, `await props.searchParams`, kind/q validation, `listMediaAssets` options passed through, GET filter form (no client JS required), thumbnail column (`<img>` if `thumbnail_url` present, `t.noThumbnail` text otherwise), delete column with `<DeleteMediaAssetButton>`
+
+### Key Decisions
+
+- **GET form for filters**: `<form method="GET" action="/admin/media">` — pure server round-trip, no client JS for filtering.
+- **`PageProps<"/admin/media">` is globally typed** via `.next/types/routes.d.ts` — no import required.
+- **`VALID_KINDS` allowlist** guards searchParam injection before forwarding to `listMediaAssets`.
+- **`eslint-disable @next/next/no-img-element`** used on the thumbnail `<img>` — Drive-served thumbnail URLs are not in the Next.js `domains` config, so `<Image>` would require config changes; `<img>` is acceptable for admin thumbnails.
+- **Delete does not touch Drive**: the route handler calls `deleteMediaAsset` which only removes the DB row.
+
+### Validation Summary
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed (0 errors)
+- `npm run build` — passed; `/admin/media` and `/admin/media/[assetId]/delete` both `ƒ (Dynamic)`
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; only `GridVisualSectionEditor.tsx`
+- Package diff — no new packages
+
+### Manual QA
+
+Manual browser QA was not run in this session (no browser access). Expected checks:
+
+1. `/admin/media` with no query params shows all assets; filter form visible.
+2. Selecting a kind from the dropdown and submitting → URL becomes `?kind=image`; list filters correctly.
+3. Typing a name fragment in the search box → URL becomes `?q=...`; list filters by substring.
+4. Both filters together → `?kind=image&q=logo` → combined filter applied.
+5. "נקה סינון" link appears when filters are active; clicking removes them.
+6. Assets with `thumbnail_url` show a `64×48` preview image; others show "אין תמונה".
+7. Clicking "מחק" → confirm dialog appears with correct Hebrew text.
+8. Confirming → row disappears after `router.refresh()`; Drive file unaffected.
+9. Dismissing confirm → no request sent; row unchanged.
+
+### Constraints Respected
+
+No upload, no Drive API, no Supabase Storage, no widget schema change, no renderer change, no new packages, no service role key in client, no Hebrew outside `he.ts`.
+
+### Next Step
+
+Media Phase 3 — widget integration: update Image and Hero widget props to reference `media_assets.id` and render via stored thumbnail/preview URLs. Introduce a lightweight media picker modal in the visual editor inspector.
+
+---
+
+## Session 73 — Media Phase 3A: Media Asset Reference Fields + Renderer Integration
+
+### Goal
+
+Bridge the media library and widgets additively: add optional `mediaAssetId` / `backgroundMediaAssetId` fields to Image/Hero widget props, resolve them server-side, and make the public renderer prefer asset URLs over raw URLs. No picker yet. Backward compatible.
+
+### Files Created / Modified
+
+- `src/lib/grid-cms/schema.ts` — added `mediaAssetId?: string | null` to `ImageWidgetProps`; added `backgroundMediaAssetId?: string | null` to `HeroWidgetProps`; both optional and additive
+- `src/lib/media/media-assets.ts` — added `MediaAssetMap = Record<string, MediaAsset>` type; pure, importable by renderer files without server-only
+- `src/lib/grid-cms/media-asset-ids.ts` — NEW pure helper: `collectMediaAssetIds(layout)` walks a `GridPageLayout` and returns all referenced asset IDs; no server-only guard; safe in any context
+- `src/lib/cms/media-resolve.ts` — NEW server-only module: imports pure `collectMediaAssetIds`, adds `resolveMediaAssets(layoutRaw)` which normalises the layout, calls `collectMediaAssetIds`, fetches matching rows from `media_assets` in one query, returns `MediaAssetMap`; re-exports `collectMediaAssetIds`
+- `src/lib/cms/media-resolve.assertions.ts` — NEW: 8 assertions covering `collectMediaAssetIds` (empty, no ID, image ID, null ID, hero ID, mixed, deduplication, richText/cta ignored); imports from pure module; runs with `npx tsx`
+- `src/lib/grid-cms/renderer/GridPageRenderer.tsx` — added optional `mediaAssets?: MediaAssetMap` prop; threads through to `SectionRenderer`
+- `src/lib/grid-cms/renderer/SectionRenderer.tsx` — added optional `mediaAssets?: MediaAssetMap` prop; threads through to `WidgetRenderer` via `ResponsiveWidgetPlacement`
+- `src/lib/grid-cms/renderer/WidgetRenderer.tsx` — added optional `mediaAssets?: MediaAssetMap`; added pure `resolveImageSrc` and `resolveHeroBackground` helpers (prefer asset preview → thumbnail → download URL, fall back to raw URL); `ImageWidget` and `HeroWidget` receive already-resolved URLs — their implementations unchanged
+- `src/app/preview/[slug]/page.tsx` — calls `resolveMediaAssets(page.layout)` and `getSiteTheme` in parallel with `Promise.all`; passes `mediaAssets` to `GridPageRenderer`
+- `src/lib/i18n/he.ts` — added `mediaAssetLinked: "נכס מדיה מקושר:"` in `admin.pages.detail.structuredEditor.widgetEditor`
+- `src/components/admin/pages/WidgetPropsEditor.tsx` — `HeroForm` shows read-only `backgroundMediaAssetId` hint below background URL field; `ImageForm` shows read-only `mediaAssetId` hint below src field; both use `t.mediaAssetLinked`; no picker UI yet
+
+### Key Decisions
+
+- **`MediaAssetMap` in pure file**: placing the type in `src/lib/media/media-assets.ts` (no server-only) lets renderer files import just the type without pulling in Supabase.
+- **`collectMediaAssetIds` extracted to pure file**: initially in `media-resolve.ts`, moved to `src/lib/grid-cms/media-asset-ids.ts` so assertions can run under `npx tsx` (bare Node.js) without triggering the `server-only` guard.
+- **`resolveMediaAssets` accepts `unknown`**: normalizes internally so the preview page doesn't need to call `normalizeGridPageLayout` separately — no double-normalization concern.
+- **`Promise.all` for theme + media resolution**: preview page resolves theme and media assets in parallel; no sequential waterfall.
+- **Widget components unchanged**: `ImageWidget` and `HeroWidget` receive a plain `src`/`backgroundImageUrl` string — they stay unaware of media assets. All resolution happens in `WidgetRenderer`.
+- **`as const satisfies WidgetRegistry`** in `widgets.ts` still passes: optional fields can be absent from object literals that `satisfies` a type with those optional fields.
+
+### Resolution Order
+
+Image:
+1. `props.mediaAssetId` set → asset found in map → use `preview_url ?? thumbnail_url ?? download_url ?? props.src`
+2. `props.mediaAssetId` set → asset NOT in map → fall back to `props.src`
+3. `props.mediaAssetId` not set → use `props.src`
+
+Hero (same pattern for background):
+1. `props.backgroundMediaAssetId` set → asset found → use `preview_url ?? thumbnail_url ?? download_url ?? props.backgroundImageUrl`
+2. Set but not found → fall back to `props.backgroundImageUrl`
+3. Not set → use `props.backgroundImageUrl`
+
+### Validation Summary
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed (0 errors)
+- `npm run build` — passed; all routes unchanged
+- Hebrew scan — passed; `mediaAssetLinked` only in `he.ts`
+- RGL boundary scan — passed
+- RGL full scan — passed; only `GridVisualSectionEditor.tsx`
+- Package diff — no changes
+- Assertions — 8 / 8 passed (`npx tsx src/lib/cms/media-resolve.assertions.ts`)
+
+### Manual QA
+
+Manual browser QA was not run (no browser access). Expected checks:
+
+1. Open a page with Image/Hero raw URLs. Load preview → renders unchanged (raw URL path exercised).
+2. Register an image asset in `/admin/media`. Manually set `mediaAssetId` on an Image widget via a DB update or a debug seed. Load preview → image renders using asset's `preview_url` or `thumbnail_url`.
+3. Set `backgroundMediaAssetId` on a Hero widget similarly. Preview renders using asset URL instead of raw `backgroundImageUrl`.
+4. Delete the asset from `/admin/media`. Reload preview → widget falls back to raw URL (or empty if raw URL is also unset).
+5. The visual editor inspector shows the read-only "נכס מדיה מקושר:" hint next to the relevant ID.
+
+Full picker-driven QA is deferred to Phase 3B (picker not built yet).
+
+### Constraints Respected
+
+No upload, no Drive API, no Supabase Storage, no new packages, no RGL in renderer/schema/preview, no Hebrew outside `he.ts`, no service role key in client, raw URL widgets unchanged.
+
+### Next Step
+
+Media Phase 3B — media picker modal in the Image/Hero inspector: lists registered assets, lets the author select one, writes `mediaAssetId` / `backgroundMediaAssetId` into widget props via the existing `onChange` mechanism.

@@ -11,7 +11,7 @@
  * No packages, no React, no Google SDK, no fetch.
  */
 
-import { parseDriveFileId } from "./drive-url";
+import { buildDriveThumbnailUrl, parseDriveFileId } from "./drive-url";
 
 function assertEqual<T>(label: string, actual: T, expected: T): void {
   if (actual !== expected) {
@@ -19,6 +19,30 @@ function assertEqual<T>(label: string, actual: T, expected: T): void {
       `FAIL [${label}]: expected ${String(expected)}, got ${String(actual)}`,
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// Thumbnail URL builder
+// ---------------------------------------------------------------------------
+
+{
+  const id = "1AbCDefGHIjkLmnoPQR_stuVWxyz";
+
+  assertEqual(
+    "thumbnail builder default size",
+    buildDriveThumbnailUrl(id),
+    `https://drive.google.com/thumbnail?id=${id}&sz=w800`,
+  );
+  assertEqual(
+    "thumbnail builder explicit size",
+    buildDriveThumbnailUrl(id, 1200),
+    `https://drive.google.com/thumbnail?id=${id}&sz=w1200`,
+  );
+  assertEqual(
+    "thumbnail builder encodes file ID",
+    buildDriveThumbnailUrl("id/with?reserved&chars", 400),
+    "https://drive.google.com/thumbnail?id=id%2Fwith%3Freserved%26chars&sz=w400",
+  );
 }
 
 // ---------------------------------------------------------------------------

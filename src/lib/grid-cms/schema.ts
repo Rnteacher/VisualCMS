@@ -80,6 +80,13 @@ export type HeroWidgetProps = {
   backgroundImageUrl: string | null;
   /** 0–1 overlay opacity applied over the background image. */
   overlayOpacity: number;
+  /**
+   * Optional reference to a registered media asset.
+   * When present and the asset can be resolved, the renderer prefers the
+   * asset's URL over `backgroundImageUrl`.  Raw URL fallback is preserved.
+   * Additive — existing layouts without this field continue to work unchanged.
+   */
+  backgroundMediaAssetId?: string | null;
 };
 
 export type RichTextWidgetProps = {
@@ -93,6 +100,13 @@ export type ImageWidgetProps = {
   caption: string | null;
   aspectRatio: "auto" | "1/1" | "4/3" | "16/9" | "3/2";
   objectFit: "cover" | "contain";
+  /**
+   * Optional reference to a registered media asset.
+   * When present and the asset can be resolved, the renderer prefers the
+   * asset's URL over `src`.  Raw URL fallback is preserved.
+   * Additive — existing layouts without this field continue to work unchanged.
+   */
+  mediaAssetId?: string | null;
 };
 
 export type CtaWidgetProps = {

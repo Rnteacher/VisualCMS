@@ -5,6 +5,7 @@ import type {
   WidgetInstance,
   WidgetPlacement,
 } from "@/lib/grid-cms/schema";
+import type { MediaAssetMap } from "@/lib/media/media-assets";
 import {
   getSectionBackgroundClass,
   getSectionMaxWidthClass,
@@ -25,11 +26,13 @@ function ResponsiveWidgetPlacement({
   className,
   section,
   widget,
+  mediaAssets,
 }: {
   breakpoint: BreakpointName;
   className: string;
   section: GridSection;
   widget: WidgetInstance;
+  mediaAssets?: MediaAssetMap;
 }) {
   const placement = getPlacementForWidget(section, widget.id, breakpoint);
 
@@ -39,12 +42,18 @@ function ResponsiveWidgetPlacement({
       className={className}
       style={placement ? getPlacementStyle(placement) : undefined}
     >
-      <WidgetRenderer widget={widget} />
+      <WidgetRenderer widget={widget} mediaAssets={mediaAssets} />
     </div>
   );
 }
 
-export function SectionRenderer({ section }: { section: GridSection }) {
+export function SectionRenderer({
+  section,
+  mediaAssets,
+}: {
+  section: GridSection;
+  mediaAssets?: MediaAssetMap;
+}) {
   return (
     <section
       className={`${getSectionBackgroundClass(section.settings.background)} ${getSectionPaddingYClass(section.settings.paddingY)}`}
@@ -68,18 +77,21 @@ export function SectionRenderer({ section }: { section: GridSection }) {
                   className="block md:hidden"
                   section={section}
                   widget={widget}
+                  mediaAssets={mediaAssets}
                 />
                 <ResponsiveWidgetPlacement
                   breakpoint="tablet"
                   className="hidden md:block lg:hidden"
                   section={section}
                   widget={widget}
+                  mediaAssets={mediaAssets}
                 />
                 <ResponsiveWidgetPlacement
                   breakpoint="desktop"
                   className="hidden lg:block"
                   section={section}
                   widget={widget}
+                  mediaAssets={mediaAssets}
                 />
               </div>
             );

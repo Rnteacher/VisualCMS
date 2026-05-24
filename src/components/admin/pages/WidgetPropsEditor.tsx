@@ -21,6 +21,10 @@ import type {
   WidgetInstance,
 } from "@/lib/grid-cms/schema";
 import type { WidgetPartialProps } from "@/lib/grid-cms/editor-utils";
+import {
+  buildDriveThumbnailUrl,
+  parseDriveFileId,
+} from "@/lib/media/drive-url";
 import { he } from "@/lib/i18n/he";
 
 // ---------------------------------------------------------------------------
@@ -63,6 +67,27 @@ const textareaClass = inputClass + " min-h-[5rem] resize-y";
 // ---------------------------------------------------------------------------
 
 type WidgetPreviewStatus = "empty" | "loading" | "loaded" | "error";
+
+function getInspectorPreviewSrc(rawUrl: string, thumbnailSize: number) {
+  const driveFileId = parseDriveFileId(rawUrl);
+  return {
+    driveFileId,
+    previewSrc: driveFileId
+      ? buildDriveThumbnailUrl(driveFileId, thumbnailSize)
+      : rawUrl,
+  };
+}
+
+function DriveDetectedHint() {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 font-medium text-sky-700">
+        {t.driveFileDetected}
+      </span>
+      <span className="text-zinc-500">{t.driveThumbnailPreviewNote}</span>
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Href usability hint helper
@@ -165,15 +190,17 @@ function HeroForm({
   onChange: (next: Partial<HeroWidgetProps>) => void;
 }) {
   const heroT = t.hero;
+  const backgroundRawUrl = props.backgroundImageUrl ?? "";
+  const backgroundPreview = getInspectorPreviewSrc(backgroundRawUrl, 1200);
 
   // Preview state — reset whenever the background URL changes.
   const [previewStatus, setPreviewStatus] = useState<WidgetPreviewStatus>(
-    props.backgroundImageUrl ? "loading" : "empty",
+    backgroundRawUrl ? "loading" : "empty",
   );
 
   useEffect(() => {
-    setPreviewStatus(props.backgroundImageUrl ? "loading" : "empty");
-  }, [props.backgroundImageUrl]);
+    setPreviewStatus(backgroundRawUrl ? "loading" : "empty");
+  }, [backgroundRawUrl]);
 
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -237,6 +264,17 @@ function HeroForm({
             placeholder="https://..."
           />
         </Field>
+        {/* Read-only media asset link indicator — shown when a picker has set
+            backgroundMediaAssetId. Picker UI is not built yet (Phase 3B). */}
+        {props.backgroundMediaAssetId ? (
+          <p className="mt-1 text-xs font-medium text-sky-700">
+            {t.mediaAssetLinked}{" "}
+            <span dir="ltr" className="font-mono">
+              {props.backgroundMediaAssetId}
+            </span>
+          </p>
+        ) : null}
+        {backgroundPreview.driveFileId ? <DriveDetectedHint /> : null}
 
         {/*
           Background image preview — inspector only, no effect on public renderer.
@@ -253,9 +291,9 @@ function HeroForm({
           dir="ltr"
           className="relative mt-2 h-[140px] overflow-hidden rounded border border-zinc-200 bg-zinc-100"
         >
-          {props.backgroundImageUrl ? (
+          {backgroundRawUrl ? (
             <img
-              src={props.backgroundImageUrl}
+              src={backgroundPreview.previewSrc}
               alt={heroT.backgroundPreviewAlt}
               onLoad={() => setPreviewStatus("loaded")}
               onError={() => setPreviewStatus("error")}
@@ -273,7 +311,7 @@ function HeroForm({
 
           {/* Status text — painted above overlay by DOM order */}
           <div className="relative flex h-full items-center justify-center">
-            {!props.backgroundImageUrl ? (
+            {!backgroundRawUrl ? (
               <span className="text-xs text-zinc-300">
                 {heroT.backgroundPreviewEmpty}
               </span>
@@ -415,6 +453,7 @@ function ImageForm({
   const imgT = t.image;
   const arOptions = imgT.aspectRatioOptions;
   const ofOptions = imgT.objectFitOptions;
+  const imagePreview = getInspectorPreviewSrc(props.src, 800);
 
   const aspectRatioValues: ImageWidgetProps["aspectRatio"][] = [
     "auto",
@@ -446,6 +485,17 @@ function ImageForm({
             placeholder="https://..."
           />
         </Field>
+        {/* Read-only media asset link indicator — shown when a picker has set
+            mediaAssetId. Picker UI is not built yet (Phase 3B). */}
+        {props.mediaAssetId ? (
+          <p className="mt-1 text-xs font-medium text-sky-700">
+            {t.mediaAssetLinked}{" "}
+            <span dir="ltr" className="font-mono">
+              {props.mediaAssetId}
+            </span>
+          </p>
+        ) : null}
+        {imagePreview.driveFileId ? <DriveDetectedHint /> : null}
 
         {/* Inline preview — inspector only, never affects the public renderer. */}
         {props.src ? (
@@ -453,7 +503,7 @@ function ImageForm({
             {/* The img is always mounted while src is non-empty so onLoad/onError
                 fire correctly. Hidden until loaded to avoid showing a broken icon. */}
             <img
-              src={props.src}
+              src={imagePreview.previewSrc}
               alt={imgT.previewAlt}
               onLoad={() => setPreviewStatus("loaded")}
               onError={() => setPreviewStatus("error")}

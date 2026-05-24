@@ -29,6 +29,7 @@ export const he = {
     nav: {
       dashboard: "לוח בקרה",
       pages: "עמודים",
+      media: "מדיה",
       content: "תוכן",
       design: "עיצוב",
       settings: "הגדרות",
@@ -57,7 +58,7 @@ export const he = {
         media: {
           title: "מדיה",
           description:
-            "ספריית קבצים ותמונות תחובר ל-Supabase Storage בהמשך.",
+            "ניהול קבצי מדיה מ-Google Drive. תמונות, וידאו ואודיו מאוחסנים ב-Drive; ה-CMS שומר מטא-נתונים ומזהי קבצים בלבד.",
         },
       },
     },
@@ -392,6 +393,10 @@ export const he = {
               hash: "#",
               mailto: "mailto:",
             },
+            driveFileDetected: "זוהה קובץ Drive",
+            driveThumbnailPreviewNote:
+              "התצוגה המקדימה משתמשת בתמונה ממוזערת של Drive.",
+            mediaAssetLinked: "נכס מדיה מקושר:",
             hero: {
               heading: "כותרת ראשית",
               subheading: "כותרת משנית",
@@ -593,6 +598,69 @@ export const he = {
           seoDescription: "תיאור SEO",
         },
       },
+    },
+    media: {
+      eyebrow: "מדיה",
+      title: "ספריית מדיה",
+      description:
+        "קבצי המדיה מאוחסנים ב-Google Drive. ה-CMS שומר מטא-נתונים ומזהי קבצים בלבד.",
+      driveNote:
+        "כדי להוסיף קובץ, העלאו אותו ל-Drive ורשמו אותו כאן על-ידי הדבקת כתובת ה-Drive או מזהה הקובץ.",
+      emptyTitle: "לא נמצאו קבצי מדיה",
+      emptyDescription:
+        "טרם נרשמו קבצי מדיה לאתר זה. ניתן לרשום קבצים קיימים ב-Drive בשלב הבא.",
+      columns: {
+        name: "שם",
+        kind: "סוג",
+        mimeType: "סוג קובץ",
+        createdAt: "נוסף",
+      },
+      kindLabels: {
+        image: "תמונה",
+        video: "וידאו",
+        audio: "אודיו",
+        document: "מסמך",
+        other: "אחר",
+      },
+      registerTitle: "רישום קובץ מ-Drive",
+      registerDescription:
+        "הדביקו כתובת Drive או מזהה קובץ כדי לרשום את הקובץ במאגר המדיה של האתר.",
+      driveInputLabel: "כתובת Drive או מזהה קובץ",
+      driveInputPlaceholder:
+        "https://drive.google.com/file/d/... או מזהה קובץ בלבד",
+      nameLabel: "שם תצוגה",
+      namePlaceholder: "לדוגמה: תמונת דף הבית",
+      mimeTypeLabel: "סוג קובץ (MIME)",
+      mimeTypePlaceholder: "לדוגמה: image/jpeg",
+      registerSubmit: "רשום קובץ",
+      registering: "רושם...",
+      registerSuccess: "הקובץ נרשם בהצלחה.",
+      registerFailed: "רישום הקובץ נכשל.",
+      driveFileDetected: "קובץ Drive זוהה",
+      registerErrors: {
+        invalid_drive_file_id:
+          "לא ניתן לזהות מזהה קובץ Drive. בדקו את הכתובת או הזינו מזהה קובץ ישירות.",
+        invalid_name: "יש להזין שם תצוגה לקובץ.",
+        invalid_mime_type:
+          "יש להזין סוג קובץ תקין, לדוגמה image/jpeg או video/mp4.",
+        site_not_found: "האתר לא נמצא.",
+        database_error: "שגיאת מסד נתונים. נסו שוב.",
+      },
+      filtersTitle: "סינון וחיפוש",
+      searchLabel: "חיפוש לפי שם",
+      searchPlaceholder: "הזינו שם קובץ לחיפוש",
+      kindFilterLabel: "סוג",
+      kindAll: "כל הסוגים",
+      filterSubmit: "סנן",
+      clearFilters: "נקה סינון",
+      thumbnailColumn: "תצוגה מקדימה",
+      noThumbnail: "אין תמונה",
+      deleteAsset: "מחק",
+      deleteConfirm:
+        "למחוק את הקובץ מהמאגר? הקובץ ב-Google Drive לא יימחק.",
+      deletingAsset: "מוחק...",
+      deleteSuccess: "הקובץ נמחק מהמאגר.",
+      deleteFailed: "מחיקת הקובץ נכשלה.",
     },
     placeholders: {
       content: {

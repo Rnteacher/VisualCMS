@@ -2,7 +2,7 @@
 
 > This document is intentionally concise. Historical session details live in [SESSION_ARCHIVE.md](SESSION_ARCHIVE.md). Recovery procedures and OAuth setup live in [RECOVERY_NOTES.md](RECOVERY_NOTES.md). Reusable validation commands live in [VALIDATION_COMMANDS.md](VALIDATION_COMMANDS.md).
 
-Updated: 2026-05-24 (session 68 / media Phase 1A Drive URL parser added)
+Updated: 2026-05-24 (session 73 / media Phase 3A: media asset references added to Image/Hero widgets; resolution layer + renderer integration)
 
 ---
 
@@ -15,6 +15,8 @@ The normal page detail route is a page settings/metadata screen. The protected `
 The full-screen editor tracks dirty local changes, warns before leaving via a guarded back button, and registers a `beforeunload` guard while changes are unsaved. The visual editor has a 3-button breakpoint switcher (מחשב / טאבלט / מובייל). Each breakpoint stores a separate `WidgetPlacement[]` under `layouts.desktop`, `layouts.tablet`, or `layouts.mobile`. A "Responsive Tools" panel provides three one-click copy actions with column clamping. Canvas shows device frame label bar and zoom levels (100% / 75% / 50%).
 
 The public renderer reads canonical breakpoint placements with CSS-only responsive wrappers (4 cols mobile, 8 cols tablet `md`, 12 cols desktop `lg`). No raw RGL `x/y/w/h` is ever persisted. Theme is stored in `site_settings.theme`. `ThemeVariables` injects CSS custom properties server-side. Public Hero/CTA buttons consume theme button style variants (`filled`, `outline`, `ghost`) via `.cms-themed-button` CSS class and `[data-cms-button-style]` attribute scoping.
+
+Image and Hero widgets now carry optional media asset reference fields (`mediaAssetId`, `backgroundMediaAssetId`). The preview page resolves referenced assets from `media_assets` in a single DB query and passes a `MediaAssetMap` to `GridPageRenderer`. The renderer prefers asset URLs (preview → thumbnail → download) over raw URL fields. Existing layouts with raw URLs are unchanged.
 
 ---
 
@@ -83,6 +85,9 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 | `/admin/pages/[pageId]/duplicate` | Dynamic POST | Duplicate |
 | `/admin/pages/[pageId]/metadata` | Dynamic POST | Metadata save |
 | `/admin/pages/create` | Dynamic POST | Create page |
+| `/admin/media` | Dynamic | Media asset list with kind filter, search, thumbnails, delete |
+| `/admin/media/register` | Dynamic POST | Register Drive file as media asset |
+| `/admin/media/[assetId]/delete` | Dynamic POST | Metadata-only delete (Drive file untouched) |
 | `/admin/design` | Dynamic | Theme/branding admin |
 | `/admin/design/theme/grid-gap` | Dynamic POST | Edit spacing.gridGap |
 | `/admin/design/theme/primary-color` | Dynamic POST | Edit colors.primary |
@@ -207,7 +212,7 @@ Every code agent must read:
 
 ## Next Recommended Step
 
-Phase 1B — use `parseDriveFileId` in Image/Hero inspector hints to detect Drive URLs and show a small "Drive file detected" indicator and derived thumbnail preview, without schema changes.
+Media Phase 3B — add a lightweight media picker modal in the Image/Hero inspector that lists registered media assets and writes `mediaAssetId` / `backgroundMediaAssetId` into widget props.
 
 ---
 
@@ -215,7 +220,14 @@ Phase 1B — use `parseDriveFileId` in Image/Hero inspector hints to detect Driv
 
 Media architecture planning now exists: see [../media-drive-plan.md](../media-drive-plan.md).
 
-Key decision: **Google Drive is the canonical media store.** The CMS will hold metadata and Drive references only; Supabase Storage is not introduced unless Drive proves insufficient. Phase 1A added a pure `parseDriveFileId` helper and package-free assertions only. No DB/schema/widget/rendering changes have been made yet for media.
+Key decision: **Google Drive is the canonical media store.** The CMS will hold metadata and Drive references only; Supabase Storage is not introduced unless Drive proves insufficient.
+
+- Phase 1A: pure `parseDriveFileId` helper + assertions (`src/lib/media/drive-url.ts`)
+- Phase 1B: Image/Hero inspector Drive detection + derived thumbnail previews
+- Phase 2A: `media_assets` DB migration (Drive-backed, replaces old Supabase Storage schema) + server-only CRUD helpers + pure type/assertion helpers + read-only `/admin/media` list page
+- Phase 2B: Drive file registration form on `/admin/media` — route handler at `/admin/media/register`, Client Component `RegisterMediaForm`, inline Drive-detected hint, upsert behavior
+- Phase 2C: `/admin/media` list usability — kind filter + name search via GET form (searchParams-driven), thumbnail display from `thumbnail_url`, metadata-only delete action (`POST /admin/media/[assetId]/delete` + `DeleteMediaAssetButton` client component)
+- Phase 3A: Additive media asset reference fields (`mediaAssetId`, `backgroundMediaAssetId`) on Image/Hero widget props; pure `collectMediaAssetIds` helper; server-only `resolveMediaAssets`; `GridPageRenderer` accepts `MediaAssetMap`; preview page resolves assets before render; `WidgetRenderer` resolves effective URLs (asset preferred, raw URL fallback); `WidgetPropsEditor` shows read-only linked-asset hint
 
 This supersedes the Supabase Storage bullet in ROADMAP שלב 9 for media binaries.
 

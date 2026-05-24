@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { ThemeVariables } from "@/components/theme/ThemeVariables";
 import { getPublishedPageBySlug } from "@/lib/cms/pages";
 import { getSiteTheme } from "@/lib/cms/site-theme";
+import { resolveMediaAssets } from "@/lib/cms/media-resolve";
 import { GridPageRenderer } from "@/lib/grid-cms/renderer/GridPageRenderer";
 import { he } from "@/lib/i18n/he";
 
@@ -28,7 +29,10 @@ export default async function PreviewPage({
     );
   }
 
-  const theme = await getSiteTheme("local-site");
+  const [theme, mediaAssets] = await Promise.all([
+    getSiteTheme("local-site"),
+    resolveMediaAssets(page.layout),
+  ]);
 
   return (
     <ThemeVariables theme={theme}>
@@ -36,7 +40,7 @@ export default async function PreviewPage({
         <header className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
           <h1 className="text-4xl font-bold tracking-normal">{page.title}</h1>
         </header>
-        <GridPageRenderer layout={page.layout} />
+        <GridPageRenderer layout={page.layout} mediaAssets={mediaAssets} />
       </main>
     </ThemeVariables>
   );
