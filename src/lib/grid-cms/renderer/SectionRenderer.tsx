@@ -8,6 +8,7 @@ import type {
 import type { MediaAssetMap } from "@/lib/media/media-assets";
 import {
   getSectionBackgroundClass,
+  getSectionBackgroundStyle,
   getSectionMaxWidthClass,
   getSectionPaddingYClass,
 } from "@/lib/grid-cms/section-style";
@@ -57,6 +58,7 @@ export function SectionRenderer({
   return (
     <section
       className={`${getSectionBackgroundClass(section.settings.background)} ${getSectionPaddingYClass(section.settings.paddingY)}`}
+      style={getSectionBackgroundStyle(section.settings.background)}
     >
       <div
         className={`mx-auto w-full px-4 sm:px-6 lg:px-8 ${getSectionMaxWidthClass(section.settings.maxWidth)}`}

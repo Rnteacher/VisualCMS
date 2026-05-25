@@ -2,7 +2,7 @@
 
 > This document is intentionally concise. Historical session details live in [SESSION_ARCHIVE.md](SESSION_ARCHIVE.md). Recovery procedures and OAuth setup live in [RECOVERY_NOTES.md](RECOVERY_NOTES.md). Reusable validation commands live in [VALIDATION_COMMANDS.md](VALIDATION_COMMANDS.md).
 
-Updated: 2026-05-24 (session 73 / media Phase 3A: media asset references added to Image/Hero widgets; resolution layer + renderer integration)
+Updated: 2026-05-25 (session 88 / Content Engine Phase 3: DB foundation — migration for `content_types` + `content_fields`, server-only CRUD helpers in `src/lib/cms/content-engine.ts`, pure DB row mappers in `src/lib/content-engine/db-types.ts`, 57 new assertions. No UI, no routes, no entries)
 
 ---
 
@@ -14,9 +14,11 @@ The normal page detail route is a page settings/metadata screen. The protected `
 
 The full-screen editor tracks dirty local changes, warns before leaving via a guarded back button, and registers a `beforeunload` guard while changes are unsaved. The visual editor has a 3-button breakpoint switcher (מחשב / טאבלט / מובייל). Each breakpoint stores a separate `WidgetPlacement[]` under `layouts.desktop`, `layouts.tablet`, or `layouts.mobile`. A "Responsive Tools" panel provides three one-click copy actions with column clamping. Canvas shows device frame label bar and zoom levels (100% / 75% / 50%).
 
-The public renderer reads canonical breakpoint placements with CSS-only responsive wrappers (4 cols mobile, 8 cols tablet `md`, 12 cols desktop `lg`). No raw RGL `x/y/w/h` is ever persisted. Theme is stored in `site_settings.theme`. `ThemeVariables` injects CSS custom properties server-side. Public Hero/CTA buttons consume theme button style variants (`filled`, `outline`, `ghost`) via `.cms-themed-button` CSS class and `[data-cms-button-style]` attribute scoping.
+The public renderer reads canonical breakpoint placements with CSS-only responsive wrappers (4 cols mobile, 8 cols tablet `md`, 12 cols desktop `lg`). No raw RGL `x/y/w/h` is ever persisted. Theme is stored in `site_settings.theme`. `ThemeVariables` injects CSS custom properties server-side. Approved Hebrew Google Fonts are statically loaded through `next/font/google`; typography tokens resolve to loaded CSS variable font stacks. Public preview and widgets consume background, surface, text, muted text, border, secondary, accent, grid gap, heading/body font, and button style/radius/primary tokens conservatively without changing layout schema. Editable theme tokens have route-level validation and stored-value normalization fallbacks.
 
 Image and Hero widgets now carry optional media asset reference fields (`mediaAssetId`, `backgroundMediaAssetId`). The preview page resolves referenced assets from `media_assets` in a single DB query and passes a `MediaAssetMap` to `GridPageRenderer`. The renderer prefers asset URLs (preview → thumbnail → download) over raw URL fields. Existing layouts with raw URLs are unchanged.
+
+The Image and Hero inspector panels now include a "choose from library" button that opens a `MediaAssetPickerModal`. The modal fetches `/admin/media/picker` (GET, JSON, kind-filtered), displays a thumbnail grid, and writes `mediaAssetId` / `backgroundMediaAssetId` into widget props on selection. A "clear" button resets the reference. No Supabase client, no service-role key, and no Drive API is used in the client component.
 
 ---
 
@@ -86,8 +88,14 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 | `/admin/pages/[pageId]/metadata` | Dynamic POST | Metadata save |
 | `/admin/pages/create` | Dynamic POST | Create page |
 | `/admin/media` | Dynamic | Media asset list with kind filter, search, thumbnails, delete |
+| `/admin/media/picker` | Dynamic GET | JSON list for media picker modal (kind + q filters) |
+| `/admin/media/drive-status` | Dynamic GET | Server-only Drive config + OAuth smoke test |
+| `/admin/media/drive-folder` | Dynamic GET | Read-only Drive folder listing (kind, URLs, pagination) |
+| `/admin/media/drive-sync` | Dynamic POST | Sync one page of Drive files → `media_assets` (upsert, no delete) |
+| `/admin/media/upload` | Dynamic POST | Upload a file to canonical Drive folder + register `media_assets` row (≤25MB, allowlisted MIME) |
 | `/admin/media/register` | Dynamic POST | Register Drive file as media asset |
 | `/admin/media/[assetId]/delete` | Dynamic POST | Metadata-only delete (Drive file untouched) |
+| `/admin/media/[assetId]/thumbnail` | Dynamic GET | Server-side thumbnail proxy — fetches image bytes from Drive via OAuth, returns `Content-Type` + `Cache-Control: private, max-age=300`; image/* only |
 | `/admin/design` | Dynamic | Theme/branding admin |
 | `/admin/design/theme/grid-gap` | Dynamic POST | Edit spacing.gridGap |
 | `/admin/design/theme/primary-color` | Dynamic POST | Edit colors.primary |
@@ -105,6 +113,9 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 - `ThemeVariables` server component (`src/components/theme/ThemeVariables.tsx`) injects `--cms-*` CSS custom properties and `data-cms-button-style` attribute
 - Editable tokens: `colors.primary`, `colors.secondary`, `colors.accent`, `spacing.gridGap`, `typography.headingFontFamily`, `typography.bodyFontFamily`, `buttons.style`, `buttons.radius`
 - Font-family allowlist: `'Heebo'`, `'Assistant'`, `'Rubik'`, `'Varela Round'`, `'Secular One'`, `'Alef'`, `'Noto Sans Hebrew'` — all Hebrew-compatible
+- Approved font allowlist is statically loaded with `next/font/google`; `--cms-font-heading` and `--cms-font-body` map stored tokens to loaded font variable stacks with safe fallbacks
+- Public preview and widgets consume theme background/surface/text/muted/border tokens where the existing UI already had equivalent hard-coded roles
+- Stored theme normalization safely falls back for invalid editable colors, grid gap, font family, button style, and button radius values
 - Button styles: `filled`, `outline`, `ghost` — applied via `.cms-themed-button` CSS class in `src/app/globals.css`
 - Button radius options: `0rem`, `0.25rem`, `0.375rem`, `0.5rem`, `0.75rem`, `9999px`
 - Public Hero/CTA buttons use `className="cms-themed-button ..."` — no inline button styles
@@ -212,15 +223,40 @@ Every code agent must read:
 
 ## Next Recommended Step
 
-Media Phase 3B — add a lightweight media picker modal in the Image/Hero inspector that lists registered media assets and writes `mediaAssetId` / `backgroundMediaAssetId` into widget props.
+Drive Phase 4A–4B are complete. The server-only Drive config scaffold is in place:
+- `src/lib/drive/config.ts` — `getGoogleDriveConfig()` reads and validates the 4 env vars
+- `src/lib/drive/oauth.ts` — `exchangeGoogleDriveRefreshToken()` exchanges the refresh token for an access token (native `fetch`, no `googleapis`)
+- `GET /admin/media/drive-status` — protected smoke-test route; returns config/token metadata only, never exposes credentials
+
+Drive Phases 4A–4G are complete (Drive media MVP functionally done). Content Engine Phases 1–3 are complete — see [`../content-engine-plan.md`](../content-engine-plan.md). Core decision recorded: **the content engine should be editor-first, not admin-schema-first**. Type foundation in `src/lib/content-engine/`; DB foundation in `supabase/migrations/20260525120000_content_engine_foundation.sql`; CRUD helpers in `src/lib/cms/content-engine.ts`.
+
+Next recommended step: **Content Engine Phase 4 planning** — decide whether to add a minimal server-only validation route for content type/field CRUD (useful for smoke-testing the DB layer without a full UI), or pause here for owner review of the content flow before any admin UI is built. Do not start without explicit owner approval.
+
+UX redesign and full CPT/template builders remain explicitly deferred — see `content-engine-plan.md` §12.
+
+---
+
+## Content Engine
+
+Architecture plan: see [`../content-engine-plan.md`](../content-engine-plan.md).
+
+Core decision: **the content engine should be editor-first, not admin-schema-first.** Content types and fields are persisted as structured normalized records, but their UX origin is the visual editor flow — not a separate admin "Content Type Builder" screen. This supersedes the UX ordering in `ROADMAP.md` שלב 10 / `SYSTEM_SPEC.md` §4.5 while keeping the data-model destination compatible.
+
+Status:
+- Phase 1 — Architecture plan: **complete** (this document set)
+- Phase 2 — Type-only foundation: **complete** — `src/lib/content-engine/` (`types.ts`, `helpers.ts`, `helpers.assertions.ts`, `index.ts`). 99 assertions pass. `tsc --noEmit` clean. Build clean.
+- Phase 3 — DB foundation: **complete** — migration `20260525120000_content_engine_foundation.sql` (drops old placeholder `content_types`, adds Phase 3 `content_types` + new `content_fields`). Server-only CRUD helpers in `src/lib/cms/content-engine.ts`. Pure DB row mappers in `src/lib/content-engine/db-types.ts`. 57 mapper/alignment assertions pass. No UI, no routes, no entries, no values, no bindings.
+- Phases 4–7 — minimal admin CRUD (optional), editor binding prototype, single template, UX integration: deferred
 
 ---
 
 ## Media Strategy
 
-Media architecture planning now exists: see [../media-drive-plan.md](../media-drive-plan.md).
+Media architecture planning: see [../media-drive-plan.md](../media-drive-plan.md). Drive auth/ownership decision: see [../drive-auth-model.md](../drive-auth-model.md).
 
 Key decision: **Google Drive is the canonical media store.** The CMS will hold metadata and Drive references only; Supabase Storage is not introduced unless Drive proves insufficient.
+
+Key decision: **Identity model is a school-owned shared Google account with server-side OAuth refresh-token flow** (Option 1 in `drive-auth-model.md`). Files live in `cms@<school>`'s Drive, ownership survives staff turnover, no Workspace admin dependency required.
 
 - Phase 1A: pure `parseDriveFileId` helper + assertions (`src/lib/media/drive-url.ts`)
 - Phase 1B: Image/Hero inspector Drive detection + derived thumbnail previews
@@ -228,6 +264,13 @@ Key decision: **Google Drive is the canonical media store.** The CMS will hold m
 - Phase 2B: Drive file registration form on `/admin/media` — route handler at `/admin/media/register`, Client Component `RegisterMediaForm`, inline Drive-detected hint, upsert behavior
 - Phase 2C: `/admin/media` list usability — kind filter + name search via GET form (searchParams-driven), thumbnail display from `thumbnail_url`, metadata-only delete action (`POST /admin/media/[assetId]/delete` + `DeleteMediaAssetButton` client component)
 - Phase 3A: Additive media asset reference fields (`mediaAssetId`, `backgroundMediaAssetId`) on Image/Hero widget props; pure `collectMediaAssetIds` helper; server-only `resolveMediaAssets`; `GridPageRenderer` accepts `MediaAssetMap`; preview page resolves assets before render; `WidgetRenderer` resolves effective URLs (asset preferred, raw URL fallback); `WidgetPropsEditor` shows read-only linked-asset hint
+- Phase 3B: `GET /admin/media/picker` route handler; `MediaAssetPickerModal` client component (fetch-only, no Supabase); Image/Hero inspector picker button + clear button that write `mediaAssetId` / `backgroundMediaAssetId`
+- Phase 4A: Drive auth/ownership decision document (`docs/drive-auth-model.md`) — recommends school shared Google account + server-side OAuth (Option 1); defines folder structure, security constraints, public-access strategy ("anyone with link can view", no proxy in MVP), and Phases 4B–4F roadmap
+- Phase 4B: Server-only Drive config scaffold — `src/lib/drive/config.ts` (`getGoogleDriveConfig()`, 4 env vars, `GoogleDriveConfigResult`), `src/lib/drive/oauth.ts` (`exchangeGoogleDriveRefreshToken()`, native `fetch`, `GoogleDriveTokenResult`), `GET /admin/media/drive-status` protected smoke-test route (returns only non-secret metadata); no `googleapis`, no upload, no folder sync
+- Phase 4C: `googleapis` package installed; `src/lib/drive/types.ts` (`DriveFolderFile`, `DriveFileKind`, `deriveDriveFileKind`), `src/lib/drive/client.ts` (`createGoogleDriveClient()` — OAuth2 client with refresh token, returns `{ ok: true; drive }`), `src/lib/drive/folder.ts` (`listCanonicalDriveFolderFiles()` + `getDriveFileMetadata()`), `GET /admin/media/drive-folder` read-only listing route; no upload, no sync, no DB changes
+- Phase 4D: `src/lib/drive/media-sync.ts` (`mapDriveFileToAssetInput()` — pure, 8 assertions); `src/lib/cms/drive-media-sync.ts` (`syncDriveFolderToMediaAssets()` — lists Drive page, maps, upserts via `createMediaAsset`, skips folders, returns scanned/upserted/skipped/failed summary); `POST /admin/media/drive-sync`; `DriveSyncButton` client component on `/admin/media`; thumbnail stored via stable derived URL (no tokenized Drive thumbnailLink); stale rows never deleted
+- Phase 4E: `src/lib/drive/upload.ts` (`uploadBufferToCanonicalDriveFolder()` using `drive.files.create` + `Readable.from(buffer)`; `MAX_UPLOAD_BYTES = 25MB`; `isAllowedUploadMimeType()` covers image/video/audio + PDF/Office); `POST /admin/media/upload` accepts `multipart/form-data` (file + optional name), uploads then upserts via `createMediaAsset`, returns `drive_uploaded_db_failed` with `driveFileId` if DB step fails (never deletes Drive file); `DriveUploadForm` client component on `/admin/media`; requires write-capable OAuth scope (e.g. `drive.file`) — `drive.readonly` token returns HTTP 403 from Drive
+- Phase 4F: `src/lib/drive/thumbnail.ts` (`fetchDriveImageBytes({ driveFileId, mimeType })` — server-only; uses `createGoogleDriveClient()`; `drive.files.get({ fileId, alt: "media" }, { responseType: "arraybuffer" })`; image/* only; returns `{ ok, buffer, contentType, cacheControl }`); `GET /admin/media/[assetId]/thumbnail` — loads asset row by id, checks image/* MIME, fetches bytes via helper, returns `Response` with `Content-Type` + `Cache-Control: private, max-age=300`; admin media list (`page.tsx`) and `MediaAssetPickerModal` updated to use `/admin/media/${id}/thumbnail` for image assets instead of raw `thumbnail_url`; `thumbnail_url` storage unchanged; no DB schema changes; Drive credentials never reach the browser
 
 This supersedes the Supabase Storage bullet in ROADMAP שלב 9 for media binaries.
 

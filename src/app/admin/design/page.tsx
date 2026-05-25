@@ -137,7 +137,7 @@ function ThemePreview({ theme }: { theme: SiteTheme }) {
     fontFamily: "var(--cms-font-heading)",
   };
   const bodyStyle: CSSProperties = {
-    color: "var(--cms-color-muted)",
+    color: "var(--cms-color-muted-text, var(--cms-color-muted))",
   };
   const buttonStyle: CSSProperties =
     BUTTON_PREVIEW_STYLES[theme.buttons.style] ?? BUTTON_PREVIEW_STYLES.filled;
@@ -149,29 +149,37 @@ function ThemePreview({ theme }: { theme: SiteTheme }) {
   const accentRuleStyle: CSSProperties = {
     background: "var(--cms-color-accent)",
   };
+  const previewSurfaceStyle: CSSProperties = {
+    background: "var(--cms-color-background, var(--cms-color-bg))",
+  };
 
   return (
     <ThemeVariables theme={theme}>
-      <div className="border p-6" style={cardStyle}>
-        <div className="mb-4 h-1 w-16 rounded-full" style={accentRuleStyle} />
-        <span
-          className="mb-4 inline-flex rounded-full border px-3 py-1 text-xs font-semibold"
-          style={secondaryBadgeStyle}
-        >
-          {he.admin.design.previewSecondaryBadge}
-        </span>
-        <h3 className="text-2xl font-bold tracking-normal" style={headingStyle}>
-          {he.admin.design.previewHeading}
-        </h3>
-        <p className="mt-3 max-w-xl text-sm leading-7" style={bodyStyle}>
-          {he.admin.design.previewBody}
-        </p>
-        <span
-          className="mt-5 inline-flex px-4 py-2 text-sm font-semibold"
-          style={buttonStyle}
-        >
-          {he.admin.design.previewButton}
-        </span>
+      <div className="p-4" style={previewSurfaceStyle}>
+        <div className="border p-6" style={cardStyle}>
+          <div className="mb-4 h-1 w-16 rounded-full" style={accentRuleStyle} />
+          <span
+            className="mb-4 inline-flex rounded-full border px-3 py-1 text-xs font-semibold"
+            style={secondaryBadgeStyle}
+          >
+            {he.admin.design.previewSecondaryBadge}
+          </span>
+          <h3
+            className="text-2xl font-bold tracking-normal"
+            style={headingStyle}
+          >
+            {he.admin.design.previewHeading}
+          </h3>
+          <p className="mt-3 max-w-xl text-sm leading-7" style={bodyStyle}>
+            {he.admin.design.previewBody}
+          </p>
+          <span
+            className="mt-5 inline-flex px-4 py-2 text-sm font-semibold"
+            style={buttonStyle}
+          >
+            {he.admin.design.previewButton}
+          </span>
+        </div>
       </div>
     </ThemeVariables>
   );

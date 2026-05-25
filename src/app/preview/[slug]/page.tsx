@@ -36,7 +36,7 @@ export default async function PreviewPage({
 
   return (
     <ThemeVariables theme={theme}>
-      <main dir="rtl" className="min-h-screen bg-white text-neutral-950">
+      <main dir="rtl" className="min-h-screen">
         <header className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
           <h1 className="text-4xl font-bold tracking-normal">{page.title}</h1>
         </header>

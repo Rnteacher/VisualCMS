@@ -11,6 +11,8 @@ export function ThemeVariables({
 }) {
   const style = {
     ...buildCssVars(theme),
+    backgroundColor:
+      "var(--cms-color-background, var(--cms-color-bg, #f8fafc))",
     color: "var(--cms-color-text, #0f172a)",
     fontFamily: "var(--cms-font-body, 'Assistant', sans-serif)",
   } as CSSProperties;

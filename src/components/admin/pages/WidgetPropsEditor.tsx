@@ -26,12 +26,14 @@ import {
   parseDriveFileId,
 } from "@/lib/media/drive-url";
 import { he } from "@/lib/i18n/he";
+import { MediaAssetPickerModal } from "@/components/admin/media/MediaAssetPickerModal";
 
 // ---------------------------------------------------------------------------
 // Shorthand alias — keeps lines short below
 // ---------------------------------------------------------------------------
 
 const t = he.admin.pages.detail.structuredEditor.widgetEditor;
+const mediaT = he.admin.media;
 
 // ---------------------------------------------------------------------------
 // Shared field wrapper
@@ -198,6 +200,9 @@ function HeroForm({
     backgroundRawUrl ? "loading" : "empty",
   );
 
+  // Picker open/close state.
+  const [pickerOpen, setPickerOpen] = useState(false);
+
   useEffect(() => {
     setPreviewStatus(backgroundRawUrl ? "loading" : "empty");
   }, [backgroundRawUrl]);
@@ -264,15 +269,42 @@ function HeroForm({
             placeholder="https://..."
           />
         </Field>
-        {/* Read-only media asset link indicator — shown when a picker has set
-            backgroundMediaAssetId. Picker UI is not built yet (Phase 3B). */}
-        {props.backgroundMediaAssetId ? (
-          <p className="mt-1 text-xs font-medium text-sky-700">
-            {t.mediaAssetLinked}{" "}
-            <span dir="ltr" className="font-mono">
-              {props.backgroundMediaAssetId}
-            </span>
-          </p>
+        {/* Media asset picker — Phase 3B */}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="rounded border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+          >
+            {mediaT.chooseFromLibrary}
+          </button>
+          {props.backgroundMediaAssetId ? (
+            <>
+              <span className="text-xs font-medium text-sky-700">
+                {mediaT.selectedAsset}{" "}
+                <span dir="ltr" className="font-mono">
+                  {props.backgroundMediaAssetId}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => onChange({ backgroundMediaAssetId: null })}
+                className="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs text-zinc-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              >
+                {mediaT.clearSelectedAsset}
+              </button>
+            </>
+          ) : null}
+        </div>
+        {pickerOpen ? (
+          <MediaAssetPickerModal
+            kind="image"
+            onSelect={(asset) => {
+              onChange({ backgroundMediaAssetId: asset.id });
+              setPickerOpen(false);
+            }}
+            onClose={() => setPickerOpen(false)}
+          />
         ) : null}
         {backgroundPreview.driveFileId ? <DriveDetectedHint /> : null}
 
@@ -468,6 +500,9 @@ function ImageForm({
     props.src ? "loading" : "empty",
   );
 
+  // Picker open/close state.
+  const [pickerOpen, setPickerOpen] = useState(false);
+
   useEffect(() => {
     setPreviewStatus(props.src ? "loading" : "empty");
   }, [props.src]);
@@ -485,15 +520,42 @@ function ImageForm({
             placeholder="https://..."
           />
         </Field>
-        {/* Read-only media asset link indicator — shown when a picker has set
-            mediaAssetId. Picker UI is not built yet (Phase 3B). */}
-        {props.mediaAssetId ? (
-          <p className="mt-1 text-xs font-medium text-sky-700">
-            {t.mediaAssetLinked}{" "}
-            <span dir="ltr" className="font-mono">
-              {props.mediaAssetId}
-            </span>
-          </p>
+        {/* Media asset picker — Phase 3B */}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="rounded border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+          >
+            {mediaT.chooseFromLibrary}
+          </button>
+          {props.mediaAssetId ? (
+            <>
+              <span className="text-xs font-medium text-sky-700">
+                {mediaT.selectedAsset}{" "}
+                <span dir="ltr" className="font-mono">
+                  {props.mediaAssetId}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => onChange({ mediaAssetId: null })}
+                className="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs text-zinc-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              >
+                {mediaT.clearSelectedAsset}
+              </button>
+            </>
+          ) : null}
+        </div>
+        {pickerOpen ? (
+          <MediaAssetPickerModal
+            kind="image"
+            onSelect={(asset) => {
+              onChange({ mediaAssetId: asset.id });
+              setPickerOpen(false);
+            }}
+            onClose={() => setPickerOpen(false)}
+          />
         ) : null}
         {imagePreview.driveFileId ? <DriveDetectedHint /> : null}
 

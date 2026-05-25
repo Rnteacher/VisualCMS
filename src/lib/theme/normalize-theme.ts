@@ -1,7 +1,17 @@
 import { DEFAULT_THEME } from "./default-theme";
-import type { ButtonStyle, SiteTheme } from "./schema";
+import type { SiteTheme } from "./schema";
+import {
+  normalizeThemeButtonRadius,
+  normalizeThemeButtonStyle,
+  type ThemeButtonRadius,
+} from "./button-options";
+import {
+  normalizeThemeFontFamily,
+  type ThemeFontFamily,
+} from "./font-options";
 
-const BUTTON_STYLES: readonly ButtonStyle[] = ["filled", "outline", "ghost"];
+const CSS_LENGTH_PATTERN = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em))$/;
+const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -35,14 +45,28 @@ function positiveNumberToken(
     : fallback;
 }
 
-function buttonStyleToken(
+function safeColorToken(
   source: Record<string, unknown>,
-  fallback: ButtonStyle
-): ButtonStyle {
-  const value = source.style;
-  return typeof value === "string" && BUTTON_STYLES.includes(value as ButtonStyle)
-    ? (value as ButtonStyle)
-    : fallback;
+  key: string,
+  fallback: string
+): string {
+  const value = source[key];
+  if (typeof value !== "string") return fallback;
+
+  const trimmed = value.trim();
+  return HEX_COLOR_PATTERN.test(trimmed) ? trimmed.toLowerCase() : fallback;
+}
+
+function safeCssLengthToken(
+  source: Record<string, unknown>,
+  key: string,
+  fallback: string
+): string {
+  const value = source[key];
+  if (typeof value !== "string") return fallback;
+
+  const trimmed = value.trim().toLowerCase();
+  return CSS_LENGTH_PATTERN.test(trimmed) ? trimmed : fallback;
 }
 
 export function normalizeSiteTheme(raw: unknown): SiteTheme {
@@ -57,27 +81,37 @@ export function normalizeSiteTheme(raw: unknown): SiteTheme {
   return {
     version: source.version === 1 ? 1 : DEFAULT_THEME.version,
     colors: {
-      primary: stringToken(colors, "primary", DEFAULT_THEME.colors.primary),
-      secondary: stringToken(colors, "secondary", DEFAULT_THEME.colors.secondary),
-      accent: stringToken(colors, "accent", DEFAULT_THEME.colors.accent),
-      background: stringToken(colors, "background", DEFAULT_THEME.colors.background),
-      surface: stringToken(colors, "surface", DEFAULT_THEME.colors.surface),
-      text: stringToken(colors, "text", DEFAULT_THEME.colors.text),
-      mutedText: stringToken(colors, "mutedText", DEFAULT_THEME.colors.mutedText),
-      border: stringToken(colors, "border", DEFAULT_THEME.colors.border),
-      danger: stringToken(colors, "danger", DEFAULT_THEME.colors.danger),
-      success: stringToken(colors, "success", DEFAULT_THEME.colors.success),
+      primary: safeColorToken(colors, "primary", DEFAULT_THEME.colors.primary),
+      secondary: safeColorToken(
+        colors,
+        "secondary",
+        DEFAULT_THEME.colors.secondary
+      ),
+      accent: safeColorToken(colors, "accent", DEFAULT_THEME.colors.accent),
+      background: safeColorToken(
+        colors,
+        "background",
+        DEFAULT_THEME.colors.background
+      ),
+      surface: safeColorToken(colors, "surface", DEFAULT_THEME.colors.surface),
+      text: safeColorToken(colors, "text", DEFAULT_THEME.colors.text),
+      mutedText: safeColorToken(
+        colors,
+        "mutedText",
+        DEFAULT_THEME.colors.mutedText
+      ),
+      border: safeColorToken(colors, "border", DEFAULT_THEME.colors.border),
+      danger: safeColorToken(colors, "danger", DEFAULT_THEME.colors.danger),
+      success: safeColorToken(colors, "success", DEFAULT_THEME.colors.success),
     },
     typography: {
-      headingFontFamily: stringToken(
-        typography,
-        "headingFontFamily",
-        DEFAULT_THEME.typography.headingFontFamily
+      headingFontFamily: normalizeThemeFontFamily(
+        typography.headingFontFamily,
+        DEFAULT_THEME.typography.headingFontFamily as ThemeFontFamily
       ),
-      bodyFontFamily: stringToken(
-        typography,
-        "bodyFontFamily",
-        DEFAULT_THEME.typography.bodyFontFamily
+      bodyFontFamily: normalizeThemeFontFamily(
+        typography.bodyFontFamily,
+        DEFAULT_THEME.typography.bodyFontFamily as ThemeFontFamily
       ),
       baseFontSizeRem: positiveNumberToken(
         typography,
@@ -109,7 +143,11 @@ export function normalizeSiteTheme(raw: unknown): SiteTheme {
         "cardPaddingDefault",
         DEFAULT_THEME.spacing.cardPaddingDefault
       ),
-      gridGap: stringToken(spacing, "gridGap", DEFAULT_THEME.spacing.gridGap),
+      gridGap: safeCssLengthToken(
+        spacing,
+        "gridGap",
+        DEFAULT_THEME.spacing.gridGap
+      ),
     },
     shadows: {
       card: stringToken(shadows, "card", DEFAULT_THEME.shadows.card),
@@ -120,8 +158,14 @@ export function normalizeSiteTheme(raw: unknown): SiteTheme {
       ),
     },
     buttons: {
-      radius: stringToken(buttons, "radius", DEFAULT_THEME.buttons.radius),
-      style: buttonStyleToken(buttons, DEFAULT_THEME.buttons.style),
+      radius: normalizeThemeButtonRadius(
+        buttons.radius,
+        DEFAULT_THEME.buttons.radius as ThemeButtonRadius
+      ),
+      style: normalizeThemeButtonStyle(
+        buttons.style,
+        DEFAULT_THEME.buttons.style
+      ),
     },
   };
 }

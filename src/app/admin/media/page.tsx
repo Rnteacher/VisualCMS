@@ -9,13 +9,17 @@ export const dynamic = "force-dynamic";
  * delete) use Client Components that POST to route handlers and call
  * router.refresh() on success.
  *
- * No upload, no Google Drive API call, no Supabase Storage.
+ * Drive upload (via POST /admin/media/upload), Drive folder sync, and
+ * manual Drive-file registration are available as separate forms.
+ * Binary content always lives in Google Drive — no Supabase Storage.
  */
 
 import { listMediaAssets } from "@/lib/cms/media-assets";
 import type { MediaAssetKind } from "@/lib/media/media-assets";
 import { RegisterMediaForm } from "@/components/admin/media/RegisterMediaForm";
 import { DeleteMediaAssetButton } from "@/components/admin/media/DeleteMediaAssetButton";
+import { DriveSyncButton } from "@/components/admin/media/DriveSyncButton";
+import { DriveUploadForm } from "@/components/admin/media/DriveUploadForm";
 import { he } from "@/lib/i18n/he";
 
 const t = he.admin.media;
@@ -127,8 +131,14 @@ export default async function AdminMediaPage(props: PageProps<"/admin/media">) {
         </fieldset>
       </form>
 
-      {/* Registration form */}
+      {/* Upload to Drive */}
+      <DriveUploadForm />
+
+      {/* Registration form (existing Drive file) */}
       <RegisterMediaForm />
+
+      {/* Drive sync */}
+      <DriveSyncButton />
 
       {/* Asset list */}
       {assets.length === 0 ? (
@@ -154,12 +164,13 @@ export default async function AdminMediaPage(props: PageProps<"/admin/media">) {
             <tbody className="divide-y divide-zinc-100">
               {assets.map((asset) => (
                 <tr key={asset.id} className="hover:bg-zinc-50">
-                  {/* Thumbnail */}
+                  {/* Thumbnail — served via the server-side proxy so the
+                      browser never needs Drive auth cookies. */}
                   <td className="px-4 py-3">
-                    {asset.thumbnail_url ? (
+                    {asset.mime_type.startsWith("image/") ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={asset.thumbnail_url}
+                        src={`/admin/media/${asset.id}/thumbnail`}
                         alt={asset.name}
                         width={64}
                         height={48}

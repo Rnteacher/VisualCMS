@@ -14,7 +14,8 @@ export function ImageWidget({ props }: { props: ImageWidgetProps }) {
   return (
     <figure>
       <div
-        className={`overflow-hidden rounded-lg bg-neutral-100 ${aspectRatioClasses[props.aspectRatio]}`}
+        className={`overflow-hidden rounded-lg ${aspectRatioClasses[props.aspectRatio]}`}
+        style={{ backgroundColor: "var(--cms-color-surface, #f5f5f5)" }}
       >
         <img
           src={props.src}
@@ -23,7 +24,12 @@ export function ImageWidget({ props }: { props: ImageWidgetProps }) {
         />
       </div>
       {props.caption ? (
-        <figcaption className="mt-2 text-sm leading-6 text-neutral-500">
+        <figcaption
+          className="mt-2 text-sm leading-6"
+          style={{
+            color: "var(--cms-color-muted-text, var(--cms-color-muted, #64748b))",
+          }}
+        >
           {props.caption}
         </figcaption>
       ) : null}

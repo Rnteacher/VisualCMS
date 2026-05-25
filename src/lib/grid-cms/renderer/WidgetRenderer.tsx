@@ -16,13 +16,25 @@ import { RichTextWidget } from "./widgets/RichTextWidget";
 // ---------------------------------------------------------------------------
 
 /**
- * Returns the best usable URL from a resolved media asset, in preference
- * order: preview_url → thumbnail_url → download_url.
+ * Returns the best usable URL from a resolved media asset for use as an
+ * image source (`<img src>` or CSS `background-image`).
+ *
+ * Priority order: thumbnail_url → download_url → preview_url.
+ *
+ * Rationale:
+ *   - `thumbnail_url` is a stable Drive thumbnail URL
+ *     (`https://drive.google.com/thumbnail?id=…`) — suitable as `<img src>`.
+ *   - `download_url` (`webContentLink`) is the direct binary download URL —
+ *     also usable as `<img src>` for non-native Drive files.
+ *   - `preview_url` (`webViewLink`) is the Drive web *viewer* page URL
+ *     (e.g. `https://drive.google.com/file/d/…/view`).  It returns HTML, not
+ *     image bytes, so it is NOT suitable as `<img src>`.  It is used only as
+ *     a final fallback (e.g. for document kinds that have no thumbnail).
  *
  * Returns `null` when no URL is stored on the asset (all three are null).
  */
 function pickAssetUrl(asset: MediaAsset): string | null {
-  return asset.preview_url ?? asset.thumbnail_url ?? asset.download_url;
+  return asset.thumbnail_url ?? asset.download_url ?? asset.preview_url;
 }
 
 /**

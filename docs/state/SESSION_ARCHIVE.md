@@ -2703,3 +2703,1085 @@ No upload, no Drive API, no Supabase Storage, no new packages, no RGL in rendere
 ### Next Step
 
 Media Phase 3B — media picker modal in the Image/Hero inspector: lists registered assets, lets the author select one, writes `mediaAssetId` / `backgroundMediaAssetId` into widget props via the existing `onChange` mechanism.
+
+---
+
+## Session 74 — Media Phase 3B: Media Picker Modal + Inspector Integration
+
+**Date:** 2026-05-24
+
+### Goal
+
+Add a lightweight media picker modal that lets authors select a registered asset from the library directly inside the Image/Hero inspector, without leaving the editor.
+
+### New Files
+
+- `src/app/admin/media/picker/route.ts` — GET handler. Reads `kind` and `q` query params, validates `kind` against the known set, calls `listMediaAssets("local-site", { kind, search, limit: 100 })`, returns `{ ok: true, assets }` or `{ ok: false, error }` JSON. `siteSlug` is hardcoded server-side.
+- `src/components/admin/media/MediaAssetPickerModal.tsx` — `"use client"`. Props: `{ kind?: MediaAssetKind; onSelect: (asset: MediaAsset) => void; onClose: () => void }`. Fetches `/admin/media/picker?kind=...&q=...` via `fetch()` — no Supabase client, no service-role key. Fixed overlay, thumbnail grid, search form (submit-driven), loading/error/empty states. All strings from `he.ts`.
+
+### Updated Files
+
+- `src/lib/i18n/he.ts` — Added 11 picker-related labels under `admin.media`: `pickerTitle`, `pickerSearchLabel`, `pickerSearchPlaceholder`, `pickerLoading`, `pickerEmpty`, `pickerFailed`, `pickerSelect`, `pickerCancel`, `chooseFromLibrary`, `clearSelectedAsset`, `selectedAsset`.
+- `src/components/admin/pages/WidgetPropsEditor.tsx` — Imported `MediaAssetPickerModal`. Added `mediaT = he.admin.media` alias. Both `HeroForm` (for `backgroundMediaAssetId`) and `ImageForm` (for `mediaAssetId`) now have: a `pickerOpen` state, a "choose from library" button, a conditional "clear selection" button when an asset is set, and a `<MediaAssetPickerModal kind="image" onSelect={...} onClose={...} />` rendered when `pickerOpen`. Replaced the old read-only asset ID hint with the interactive picker row.
+- `docs/state/PROJECT_STATE.md` — Updated session number and phase summary, added picker route to route table, extended media strategy Phase 3B bullet, updated Next Recommended Step.
+
+### Build Validation
+
+- `npx tsc --noEmit` — clean
+- `npx next build` — clean; `/admin/media/picker` listed as dynamic route `ƒ`
+- `npx tsx src/lib/cms/media-resolve.assertions.ts` — 8/8 passed
+
+### Manual QA Checklist
+
+1. Open the visual editor for a page with an Image widget. Click "בחר מספריית מדיה" → picker modal opens.
+2. Picker loads asset thumbnails from `/admin/media/picker?kind=image`.
+3. Type a search term and submit → picker re-fetches with `?q=...`.
+4. Click an asset → `mediaAssetId` is written into widget props; modal closes.
+5. Inspect row shows asset ID in sky-700 text and "נקה בחירה" button.
+6. Click "נקה בחירה" → `mediaAssetId` reset to `null`.
+7. Same flow for Hero background (`backgroundMediaAssetId`).
+8. Save draft → layout saved with `mediaAssetId` populated. Load preview → asset URL used by renderer.
+9. No Hebrew hard-coded outside `he.ts`.
+
+### Constraints Respected
+
+No upload, no Drive API, no Supabase Storage, no new npm packages, no RGL in renderer/schema/preview, no Hebrew outside `he.ts`, no service role key in client component, `siteSlug` hardcoded server-side.
+
+---
+
+## Session 75 — Media Phase 3C: QA Pass + Bug Fix
+
+**Date:** 2026-05-24
+
+### Validation (Part A)
+
+All scans passed on the Phase 3B codebase before any changes:
+
+- `npx next typegen` — ✓ Types generated successfully
+- `npx tsc --noEmit` — clean (0 errors)
+- `npm run build` — clean; all 29 routes listed including `/admin/media/picker` as `ƒ` dynamic
+- Hebrew scan — no matches outside `he.ts`
+- RGL boundary scan — no matches (renderer/preview/schema clean)
+- RGL full presence scan — matches only in `GridVisualSectionEditor.tsx` (expected)
+- Package diff — no changes
+
+### Code Audit (Parts B–F)
+
+Performed a static code review of all picker-related files in lieu of browser QA:
+
+**Files reviewed:** `WidgetPropsEditor.tsx`, `MediaAssetPickerModal.tsx`, `picker/route.ts`, `schema.ts`, `WidgetRenderer.tsx`, `media-resolve.ts`, `media-assets.ts`, `media-assets.ts (pure)`, `preview/[slug]/page.tsx`, `VisualPageEditorShell.tsx`, `he.ts`
+
+**Checks passed:**
+- No Supabase import in any client component ✓
+- No Drive API call ✓
+- No service-role key exposed in responses ✓
+- `siteSlug` hardcoded to "local-site" server-side ✓
+- Picker route protected by `/admin/*` middleware ✓
+- `fixed inset-0 z-50` modal not clipped by `overflow-auto` ancestor (fixed positioning bypasses overflow) ✓
+- No CSS transform ancestor that would break fixed positioning ✓
+- Picker `onSelect` writes correct field (`mediaAssetId` for Image, `backgroundMediaAssetId` for Hero) ✓
+- Clear button writes `null` (falsy — renderer falls back to raw URL) ✓
+- `res.json()` parse errors caught by `.catch()` → `status = "error"` ✓
+- Search state resets on modal open (modal unmounted when `pickerOpen = false`) ✓
+- No Hebrew hard-coded outside `he.ts` ✓
+
+### Bug Found and Fixed
+
+**Bug:** `WidgetPropsEditor` in `VisualPageEditorShell` had no `key` prop.
+
+**Impact:** When the user switched from widget A (type X) to widget B (same type X) while the picker was open, React reused the component instance — keeping `pickerOpen = true`, so the modal stayed open for the newly selected widget. The `onChange` callback in the picker's `onSelect` closure correctly pointed to the new widget (React passes the updated prop to re-renders), so the functional write was to the right widget, but the UX was confusing: the user hadn't intentionally opened the picker for the new widget.
+
+The same stale-state issue applied to `previewStatus` in the image URL preview areas, which could show loading/error states from a previous widget.
+
+**Fix:** Added `key={selectedWidgetMatch.widget.id}` to `WidgetPropsEditor` in `VisualPageEditorShell.tsx`.
+
+**Effect:** Switching to any widget now unmounts and remounts `WidgetPropsEditor` (and its sub-forms), resetting all local state including `pickerOpen` and `previewStatus`.
+
+### Files Changed
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` — added `key={selectedWidgetMatch.widget.id}` to `<WidgetPropsEditor>`
+- `docs/state/PROJECT_STATE.md` — updated session note and next-step options
+- `docs/state/SESSION_ARCHIVE.md` — this entry
+
+### Post-fix Validation
+
+- `npx tsc --noEmit` — clean
+- `npm run build` — clean
+- `npx tsx src/lib/cms/media-resolve.assertions.ts` — 8/8 passed
+
+### Manual QA Checklist Status
+
+Full browser QA deferred (no browser access in this session). Static audit confirms no structural blockers. The one real bug found (missing key) is fixed. Functional flow verified by code inspection:
+
+- Picker modal renders: `pickerOpen = true` → `<MediaAssetPickerModal>` mounts → fetches `/admin/media/picker?kind=image` on mount → shows assets
+- Asset selection: `onSelect(asset)` → `onChange({ mediaAssetId: asset.id })` → `updateWidgetProps` → in-memory layout updated → `isDirty = true`
+- Save draft: `POST /admin/pages/[pageId]/layout` with layout JSON → server stores in `pages.layout`
+- Refresh: editor re-loads layout from DB, `mediaAssetId` persists → inspector shows selected asset chip
+- Preview render: `resolveMediaAssets(page.layout)` → DB query → `MediaAssetMap` → `GridPageRenderer` → `WidgetRenderer` → `resolveImageSrc` / `resolveHeroBackground` → preferred URL used
+- Clear: `onChange({ mediaAssetId: null })` → save → preview falls back to `props.src`
+
+### Constraints Respected
+
+No upload, no Drive API, no Supabase Storage, no new packages, no Hebrew outside `he.ts`, no RGL in renderer/schema/preview, no service-role key in client, `siteSlug` hardcoded server-side.
+
+---
+
+## Session 76 — Theme Phase 6A: Static Hebrew Font Loading
+
+**Date:** 2026-05-24
+
+### Goal
+
+Load the approved Hebrew Google Fonts with `next/font/google` and connect existing typography theme tokens to real loaded font variables without changing theme schema, widgets, media code, or renderer architecture.
+
+### Implemented
+
+- Added `src/lib/theme/google-fonts.ts` as the central static font module.
+- Loaded only the approved allowlist: Heebo, Assistant, Rubik, Varela Round, Secular One, Alef, and Noto Sans Hebrew.
+- Exported `themeFontVariableClassName` for the root layout and `THEME_FONT_CSS_VARIABLES` for token-to-variable-stack mapping.
+- Attached the font variable class string to the root `<html>` in `src/app/layout.tsx`.
+- Replaced old Geist-backed global Tailwind font aliases with the loaded Assistant/default stack plus a system monospace stack in `src/app/globals.css`.
+- Updated `buildCssVars` so `--cms-font-heading` and `--cms-font-body` normalize stored allowlist token values and resolve to loaded font variable stacks with safe defaults.
+
+### Files Changed
+
+- `src/lib/theme/google-fonts.ts`
+- `src/lib/theme/css-vars.ts`
+- `src/app/layout.tsx`
+- `src/app/globals.css`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Manual QA
+
+Ran focused browser QA in local Chrome with a temporary local Supabase auth session because Google OAuth cannot be completed from the automation environment.
+
+- Opened `/admin/design`.
+- Changed heading font to Rubik and body font to Noto Sans Hebrew.
+- Saved and refreshed `/admin/design`.
+- Confirmed selects persisted with the saved values.
+- Confirmed the design preview wrapper emitted `--cms-font-heading: var(--font-rubik), 'Rubik', sans-serif` and `--cms-font-body: var(--font-noto-sans-hebrew), 'Noto Sans Hebrew', sans-serif`.
+- Confirmed computed preview heading/body fonts resolved through Next/font generated font families.
+- Opened `/preview/qa-session-65-172206`.
+- Confirmed public preview emitted the same theme font variables and Hero/CTA heading text used the loaded Rubik stack.
+- Checked mobile and tablet viewport reloads; preview headings remained present.
+- Observed zero requests to `fonts.googleapis.com` or `fonts.gstatic.com`, confirming fonts are served through Next/font rather than runtime Google URLs.
+- Restored the prior local typography values after the QA pass.
+
+### Validation Summary
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate paths
+- RGL full presence scan — passed; matches only in `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- Theme/design boundary scan — passed
+- Package diff check — passed; no `package.json` or `package-lock.json` changes
+- Media/Drive diff check — passed; no media/Drive files changed
+
+### Constraints Respected
+
+No packages, no DB/schema changes, no widget schema changes, no media/Drive changes, no public renderer architecture changes, no runtime font link injection, no arbitrary font names, and no Hebrew outside `he.ts`.
+
+### Next Step
+
+Theme Phase 6B — apply remaining theme tokens conservatively where already meaningful, especially surface/background/text/accent usage, without redesigning the UI.
+
+---
+
+## Session 77 — Theme Phase 6B: Conservative Token Consumption
+
+**Date:** 2026-05-24
+
+### Goal
+
+Apply remaining existing theme tokens where the public preview and widgets already had matching hard-coded visual roles, without redesigning UI, changing schema, adding packages, touching media/Drive code, or changing renderer architecture.
+
+### Implemented
+
+- Added compatibility aliases in `buildCssVars`: `--cms-color-background` for `colors.background` and `--cms-color-muted-text` for `colors.mutedText`, while preserving existing `--cms-color-bg` and `--cms-color-muted`.
+- `ThemeVariables` now applies themed background color at the wrapper level in addition to text color and body font.
+- `/preview/[slug]` no longer overrides themed wrapper colors with `bg-white text-neutral-950`.
+- `SectionRenderer` now lets explicit section settings consume theme tokens where meaningful:
+  - `muted` uses `--cms-color-surface` and themed text.
+  - `brand` uses `--cms-color-secondary` and themed surface text.
+  - existing default/dark behavior remains otherwise unchanged.
+- Hero and CTA cards now use themed surface, border, and text colors while preserving existing structure and button behavior.
+- Hero subheading, CTA body, and Image caption now use themed muted text.
+- RichText now receives themed body font/text color and matching Tailwind prose CSS variables for headings, links, quotes, captions, and rules.
+- Image frame background now uses themed surface.
+- `.cms-themed-button` filled text color now uses `--cms-color-surface` fallback instead of hard-coded white.
+- Admin design preview now visibly demonstrates themed page background around the themed surface card.
+
+### Files Changed
+
+- `src/lib/theme/css-vars.ts`
+- `src/components/theme/ThemeVariables.tsx`
+- `src/app/globals.css`
+- `src/app/preview/[slug]/page.tsx`
+- `src/lib/grid-cms/section-style.ts`
+- `src/lib/grid-cms/renderer/SectionRenderer.tsx`
+- `src/lib/grid-cms/renderer/widgets/HeroWidget.tsx`
+- `src/lib/grid-cms/renderer/widgets/CtaWidget.tsx`
+- `src/lib/grid-cms/renderer/widgets/RichTextWidget.tsx`
+- `src/lib/grid-cms/renderer/widgets/ImageWidget.tsx`
+- `src/app/admin/design/page.tsx`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Manual QA
+
+Ran focused browser QA in local Chrome with a temporary local Supabase auth session because Google OAuth cannot be completed from the automation environment.
+
+- Opened `/admin/design`.
+- Changed primary color, secondary color, accent color, grid gap, heading font, body font, button style, and button radius through the admin UI.
+- Saved each token and refreshed.
+- Confirmed the design preview reflected:
+  - background shell from `--cms-color-background`
+  - surface card from `--cms-color-surface`
+  - text and muted text colors
+  - accent rule color
+  - secondary badge color
+  - selected heading/body fonts
+  - button primary color, outline style, and radius
+- Opened `/preview/qa-session-65-172206`.
+- Confirmed public preview exposed the themed background/text/surface/border/grid/button variables.
+- Confirmed grid gap computed to the saved `2rem` value.
+- Confirmed RichText used the selected body font and themed text color.
+- Confirmed Image captions used themed muted text.
+- Confirmed themed buttons used selected primary color, outline style, and radius.
+- Reloaded mobile and tablet widths and confirmed preview headings remained present.
+- Restored the prior local theme values after QA.
+
+### Validation Summary
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate paths
+- RGL full presence scan — passed; matches only in `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- Theme/design boundary scan — passed
+- Package diff check — passed; no `package.json` or `package-lock.json` changes
+- Media/Drive diff check — passed; no media/Drive files changed
+
+### Constraints Respected
+
+No packages, no DB/schema changes, no widget schema changes, no media/Drive changes, no new widgets, no public renderer architecture change, no RGL outside editor-only paths, and no Hebrew outside `he.ts`.
+
+### Next Step
+
+Theme Phase 6C — full theme QA pass and cleanup. Verify all editable theme tokens persist, reload, apply in admin design preview and public preview, and do not leak into editor-only RGL behavior.
+
+---
+
+## Session 78 — Theme Phase 6C: Full Theme QA and Cleanup
+
+**Date:** 2026-05-24
+
+### Goal
+
+Run a full theme QA pass and cleanup so the current theme layer is functionally complete for now. Verify editable tokens persist, reload, apply in admin design preview and public preview, and do not leak into editor-only RGL behavior.
+
+### Static Audit
+
+- Verified editable token routes validate colors, grid gap, font-family allowlist values, button style, and button radius.
+- Verified approved Hebrew fonts are statically loaded through `next/font/google` and attached globally from the root layout.
+- Verified typography tokens resolve through loaded CSS variable font stacks with safe fallbacks.
+- Verified public preview/renderers consume theme CSS variables without importing RGL.
+- Verified section settings still override global theme backgrounds where explicit content settings exist.
+- Verified fixed Hebrew UI strings remain centralized in `src/lib/i18n/he.ts`.
+
+### Bugs Found
+
+- `normalizeSiteTheme` type-normalized stored values but did not safely normalize the editable token surface. Corrupted or legacy stored theme JSON could pass arbitrary color, grid gap, font-family, button style, or button radius strings through to emitted CSS variables even though current write routes reject invalid values.
+
+### Bugs Fixed
+
+- Hardened stored theme normalization for editable tokens:
+  - colors now require pragmatic hex values and fall back to defaults otherwise
+  - `spacing.gridGap` now accepts only simple safe CSS length values used by the editor
+  - heading/body font family values now normalize to the approved allowlist
+  - button style and radius now normalize through existing button allowlist helpers
+- Documented the existing shorter CSS variable aliases in `css-vars.ts`.
+- Switched the admin design preview body text to the explicit `--cms-color-muted-text` alias with the existing legacy alias fallback.
+
+### Assertion Coverage
+
+- Added `src/lib/theme/normalize-theme.assertions.ts` with package-free assertions for invalid stored colors, unsupported fonts, unsafe grid gap values, unsupported button tokens, valid preservation, and default fallback behavior.
+- Ran the assertion file manually with `npx tsx src/lib/theme/normalize-theme.assertions.ts`.
+
+### Manual QA
+
+Ran browser QA in local Chrome with a temporary local Supabase auth session because Google OAuth cannot be completed from automation.
+
+- Opened `/admin/design`.
+- Changed and saved each editable token through the UI: primary color, secondary color, accent color, heading font, body font, grid gap, button style, and button radius.
+- Refreshed after saves and confirmed values persisted in the UI.
+- Confirmed the admin design preview exposed the selected primary color and loaded body font variable.
+- Posted invalid route values for color, grid gap, unsupported heading font, unsupported button style, and unsupported button radius; all returned `400` without corrupting stored theme.
+- Opened a published public preview page containing Hero, RichText, Image, and CTA.
+- Confirmed public preview emitted the saved primary and grid gap variables, widget headings used the selected Rubik heading font, prose used the selected Noto Sans Hebrew body font, themed button radius/style applied, and public HTML did not contain RGL marker text.
+- Reloaded tablet and mobile widths and confirmed preview content remained present.
+- Opened the visual editor for the QA page, confirmed RGL canvas initialized, dragged a widget, switched desktop/tablet/mobile breakpoints, saved draft, and confirmed the RGL canvas remained stable.
+- Restored the original local theme values and QA page layout after the pass.
+
+### Files Changed
+
+- `src/lib/theme/normalize-theme.ts`
+- `src/lib/theme/normalize-theme.assertions.ts`
+- `src/lib/theme/css-vars.ts`
+- `src/app/admin/design/page.tsx`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Validation Summary
+
+- `npx tsx src/lib/theme/normalize-theme.assertions.ts` — passed
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate paths
+- RGL full presence scan — passed; matches only in `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- Theme/design boundary scan — passed
+- Package diff check — passed; no `package.json` or `package-lock.json` changes
+- Media/Drive diff check — passed; no media/Drive files changed
+- Widget schema diff check — passed; no widget schema changes
+
+### Constraints Respected
+
+No packages, no DB/schema changes, no widget schema changes, no media/Drive changes, no new widgets, no public renderer architecture changes, no RGL outside editor-only paths, and no Hebrew outside `he.ts`.
+
+### Next Step
+
+Theme layer is functionally complete for now. Return to Google Drive integration planning: Drive Phase 4A — choose and document the Drive ownership/auth model for canonical folder sync/upload before implementing Drive API calls.
+
+---
+
+## Session 79 — Drive Phase 4A: Auth & Ownership Decision Document
+
+**Date:** 2026-05-24
+
+### Goal
+
+Lock the Google Drive identity/ownership model before any Drive API code is written, so all subsequent Phase 4 work (config scaffold, folder sync, metadata refresh, upload) proceeds from a stable foundation. Pure documentation pass — no code, no packages, no schema changes.
+
+### File Created
+
+- `docs/drive-auth-model.md` — full decision document with 10 sections:
+  1. Purpose (the one architectural question to answer before Drive API work)
+  2. Context — current media architecture (clean slate, no Drive API today)
+  3. Options Considered — 5 ownership models compared
+  4. Recommendation — Option 1 (school shared Google account + server-side OAuth)
+  5. Security Requirements — server-only credentials, env vars, no implicit Drive deletion
+  6. Proposed Folder Structure — `CMS Media/{images,video,audio,documents,archive}` with recursive sync
+  7. Public Access Strategy — "anyone with link", no proxy in MVP
+  8. Future Phases — 4B (config), 4C (folder sync), 4D (refresh), 4E (upload), 4F (permission tooling)
+  9. Open Questions — 10 concrete questions for the project owner
+  10. Related Documents
+
+### Recommended Model
+
+**Option 1 — School shared Google account, server-side OAuth refresh token flow.**
+
+A dedicated Google account (`cms@<school-domain>`) owns the canonical `CMS Media` folder. A trusted admin runs a one-time OAuth flow; the resulting refresh token is stored server-side and used for all Drive API calls.
+
+Why this fits the project:
+- Ownership stays with the school by construction (survives staff turnover)
+- No Google Workspace admin dependency required
+- Avoids the service-account ownership trap (Option 3's "files owned by SA" issue)
+- All assets in one Drive folder tree — no storage duplication
+- Credential blast radius bounded to one account
+- Fits MVP scale (one school, few hundred items, handful of admins)
+
+Alternatives explicitly considered and rejected for the canonical role:
+- Workspace service account with domain-wide delegation (Option 2) — requires Workspace admin, overkill for MVP
+- Service account shared into folder (Option 3) — files owned by service account, ownership transfer requires Workspace admin
+- Per-admin OAuth (Option 4) — ownership chaos, not recommended for canonical media identity
+- Manual-only forever (Option 5) — fallback if Phase 4 stalls, but high author friction
+
+### Proposed Env Vars (Phase 4B will finalize)
+
+- `GOOGLE_DRIVE_CLIENT_ID` (server-only)
+- `GOOGLE_DRIVE_CLIENT_SECRET` (server-only)
+- `GOOGLE_DRIVE_REFRESH_TOKEN` (server-only)
+- `GOOGLE_DRIVE_FOLDER_ID` (server-only, root of `CMS Media/`)
+
+All read by a future `src/lib/drive/config.ts` server-only loader. None ever exposed as `NEXT_PUBLIC_*`.
+
+### Key Security Constraints (carried forward to all Phase 4+ work)
+
+- Drive credentials are server-only — never in client components, never in `NEXT_PUBLIC_*`, never in commit history
+- No service-account key in the repo
+- Refresh tokens redacted from logs/error surfaces
+- Folder-scoped OAuth scopes preferred (`drive.file`, `drive.readonly`) over full `drive` scope
+- `siteSlug` stays server-hardcoded as `"local-site"`
+- Drive file deletion is NOT implicit when deleting `media_assets` metadata — current behavior preserved
+- No client-side Drive calls — all Drive interaction in route handlers / server actions
+- Admin routes remain protected by existing middleware proxy
+
+### Documentation Updates
+
+- `docs/drive-auth-model.md` — new (created in this session)
+- `docs/state/PROJECT_STATE.md` — updated session note, added Phase 4A bullet to Media Strategy, added "Identity model" key decision, updated Next Recommended Step to Phase 4B with proposed env-var scaffold
+- `docs/state/SESSION_ARCHIVE.md` — this entry
+
+### Validation
+
+Documentation-only pass — no `tsc` / `next build` run because no source files changed.
+
+`git diff` confirmed: changes limited to:
+- `docs/drive-auth-model.md` (new)
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Constraints Respected
+
+No application code changed. No packages installed. No DB schema change. No widget schema change. No public renderer changes. No media picker changes. No upload added. No Drive API call added. No theme code touched. No service-account key committed.
+
+### Next Step
+
+**Drive Phase 4B** — implement server-only Drive config scaffold. Create `src/lib/drive/config.ts` that validates the four env vars at module load time and exports a typed config object. Optionally add a small auth smoke test at `GET /admin/media/drive-status` that exchanges the refresh token for an access token using `fetch()` (no `googleapis` install) and reports success/failure. Still no folder listing, no upload, no metadata refresh.
+
+---
+
+## Session 80 — Drive Phase 4B: Server-Only Drive Config Scaffold
+
+### What Changed
+
+Created the server-only Google Drive configuration and OAuth token-exchange layer (no `googleapis`, no upload, no folder sync, no Drive API calls beyond the token endpoint).
+
+### New Files
+
+#### `src/lib/drive/config.ts`
+
+- `import "server-only"` enforced
+- `GoogleDriveConfig` type: `{ clientId, clientSecret, refreshToken, folderId }`
+- `GoogleDriveConfigResult`: `{ ok: true; config }` | `{ ok: false; error: "missing_google_drive_env"; missing: string[] }`
+- `getGoogleDriveConfig()` — reads `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_REFRESH_TOKEN`, `GOOGLE_DRIVE_FOLDER_ID`; trims; collects missing var names; never throws
+
+#### `src/lib/drive/oauth.ts`
+
+- `import "server-only"` enforced
+- `GoogleDriveTokenResult`: `{ ok: true; accessToken, expiresIn?, tokenType?, scope? }` | `{ ok: false; error: ...; status?, missing? }`
+- `exchangeGoogleDriveRefreshToken()` — calls `getGoogleDriveConfig()`, POSTs to `https://oauth2.googleapis.com/token` with `URLSearchParams`, validates response shape, never throws
+- Error codes: `"missing_google_drive_env"`, `"google_oauth_request_failed"`, `"google_oauth_invalid_response"`
+- Access token is returned to caller only — never exposed in logs or route responses
+
+#### `src/app/admin/media/drive-status/route.ts`
+
+- `GET /admin/media/drive-status` — protected by existing middleware proxy
+- Calls `getGoogleDriveConfig()` then `exchangeGoogleDriveRefreshToken()`
+- Possible responses:
+  - `{ ok: false, configured: false, error, missing }` — env vars absent
+  - `{ ok: false, configured: true, tokenExchange: "failed", error, httpStatus? }` — exchange failed
+  - `{ ok: true, configured: true, tokenExchange: "ok", expiresIn?, tokenType?, scope? }` — success
+- Never returns: `access_token`, `refresh_token`, `client_secret`, `folder_id`, `client_id`
+
+### Validation
+
+- `npx next typegen` — ✓ types generated
+- `npx tsc --noEmit` — ✓ no errors
+- `npm run build` — ✓ compiled successfully; `/admin/media/drive-status` appears as dynamic route
+- No `NEXT_PUBLIC_GOOGLE*` / `NEXT_PUBLIC_DRIVE*` env vars in source
+- No RGL imports in renderer/preview paths
+- No Hebrew strings outside `src/lib/i18n/he.ts`
+- `package.json` unchanged — no new packages
+
+### Constraints Respected
+
+- No `googleapis` package installed
+- No Google Drive API calls (token endpoint only)
+- No upload, no folder sync, no folder listing
+- No DB schema changes
+- No widget schema changes
+- No client component changes
+- No Hebrew strings added outside `he.ts`
+- Credentials are server-only env vars — never `NEXT_PUBLIC_*`, never returned to client
+
+### Next Step
+
+**Drive Phase 4C** — install `googleapis` and implement `src/lib/drive/client.ts` wrapping `getGoogleDriveConfig()` + `exchangeGoogleDriveRefreshToken()` to produce an authenticated Drive client; expose at minimum a `listDriveFolder()` helper for folder sync.
+
+---
+
+## Session 81 — Drive Phase 4C: googleapis Drive Client & Folder Listing
+
+### What Changed
+
+Installed `googleapis` and built the first actual Drive API layer — still read-only, no upload, no sync.
+
+### Package
+
+- `googleapis@172.0.0` added to `package.json` / `package-lock.json`.
+
+### New Files
+
+#### `src/lib/drive/types.ts`
+
+Pure (no `server-only`). Defines:
+- `DriveFileKind` — `"image" | "video" | "audio" | "document" | "folder" | "other"`
+- `DriveFolderFile` — minimal Drive file shape (id, name, mimeType, kind, thumbnailLink, webViewLink, webContentLink, iconLink, createdTime, modifiedTime)
+- `deriveDriveFileKind(mimeType)` — maps MIME type to `DriveFileKind`, handles folder MIME
+
+#### `src/lib/drive/client.ts`
+
+`import "server-only"`. `createGoogleDriveClient()`:
+- Calls `getGoogleDriveConfig()` to read env vars
+- Builds `google.auth.OAuth2(clientId, clientSecret)` and sets `{ refresh_token }` credentials
+- Returns `{ ok: true; drive: drive_v3.Drive }` or `{ ok: false; error }
+- googleapis manages token refresh automatically; no manual token exchange needed for Drive calls
+
+#### `src/lib/drive/folder.ts`
+
+`import "server-only"`. Two exports:
+
+`listCanonicalDriveFolderFiles(options?)`:
+- Drive query: `'<folderId>' in parents and trashed = false [and name contains '<q>']`
+- Optional name search with single-quote escaping via `escapeDriveQuery()`
+- `pageSize` clamped to [1, 1000]; supports `pageToken` pagination
+- `orderBy: "modifiedTime desc"` (newest first)
+- Fields: id, name, mimeType, thumbnailLink, webViewLink, webContentLink, iconLink, createdTime, modifiedTime
+- Returns `{ ok: true; files: DriveFolderFile[]; nextPageToken? }` or `{ ok: false; error }`
+- Error codes: `missing_google_drive_env`, `google_drive_client_failed`, `google_drive_list_failed`, `google_drive_invalid_response`
+
+`getDriveFileMetadata(fileId)`:
+- Validates fileId via `parseDriveFileId` (existing helper)
+- Returns `{ ok: true; file: DriveFolderFile }` or `{ ok: false; error }`
+- Same field set as list
+- Additional error code: `google_drive_invalid_file_id`
+
+#### `src/app/admin/media/drive-folder/route.ts`
+
+`GET /admin/media/drive-folder` — protected by middleware proxy. Accepts `q`, `pageSize`, `pageToken` query params. Calls `listCanonicalDriveFolderFiles()`. Returns safe file metadata only. Never returns access_token, refresh_token, client_secret, folder_id, or client_id.
+
+### TypeScript Note
+
+googleapis `files.list()` / `files.get()` have multiple overloads; the callback overload resolves to `void`. Fixed by extracting `.data` inside the try block with an inferred type (`const res = await ...; data = res.data`) rather than annotating with `Awaited<ReturnType<...>>`.
+
+### Validation
+
+- `npx next typegen` — ✓
+- `npx tsc --noEmit` — ✓ (zero errors after overload fix)
+- `npm run build` — ✓ both `/admin/media/drive-folder` and `/admin/media/drive-status` appear as dynamic routes
+- No `NEXT_PUBLIC_GOOGLE*` / `NEXT_PUBLIC_DRIVE*` in source
+- RGL only in `GridVisualSectionEditor.tsx`
+- Hebrew only in `src/lib/i18n/he.ts`
+- package diff: only `googleapis` added
+
+### Constraints Respected
+
+- No upload
+- No Drive write operations (no delete, no rename, no permission change)
+- No sync into `media_assets`
+- No DB schema changes
+- No widget schema changes
+- No client component changes
+- No Hebrew strings outside `he.ts`
+- Drive credentials server-only; not returned to client
+
+### Next Step
+
+**Drive Phase 4D** — folder sync into `media_assets`: call `listCanonicalDriveFolderFiles()`, derive kind/URLs, upsert rows into `media_assets` on `(site_id, drive_file_id)`, surface `POST /admin/media/drive-sync` protected route.
+
+---
+
+## Session 82 — Drive Phase 4D: Folder-to-DB Sync
+
+### What Changed
+
+Added a one-directional, additive Drive → `media_assets` sync: one POST triggers listing of one Drive folder page and upserts each file into the DB. No upload, no Drive delete, no stale-row delete.
+
+### New Files
+
+#### `src/lib/drive/media-sync.ts`
+
+Pure (no `server-only`). `DriveMappedAssetInput` type + `mapDriveFileToAssetInput(file)`:
+- Returns `null` for folders (kind `"folder"`)
+- Maps `id` → `driveFileId`, `name`, `mimeType`, `webViewLink` → `previewUrl`, `webContentLink` → `downloadUrl`, `embedUrl: null`
+- **Deliberately omits `thumbnailUrl`** (leaves it `undefined`) so `createMediaAsset` auto-derives a stable `buildDriveThumbnailUrl` URL — avoids persisting tokenized Drive `thumbnailLink` values
+
+#### `src/lib/drive/media-sync.assertions.ts`
+
+8 pure assertions (no test framework). All pass under `npx tsx`.
+Covers: image, video, audio, document, folder-skip, null webViewLink, other kind, tokenized thumbnailLink exclusion.
+
+#### `src/lib/cms/drive-media-sync.ts`
+
+`import "server-only"`. `syncDriveFolderToMediaAssets(siteSlug, options?)`:
+- Calls `listCanonicalDriveFolderFiles({ pageSize, pageToken, q })`
+- Maps each file via `mapDriveFileToAssetInput`; skips null (folders)
+- Calls `createMediaAsset` for each (upserts on `(site_id, drive_file_id)`)
+- Continues past individual file failures; collects errors up to MAX_ERRORS (20)
+- Returns `{ ok: true; scanned, upserted, skipped, failed, nextPageToken?, errors[] }`
+- Never deletes stale `media_assets` rows
+
+#### `src/app/admin/media/drive-sync/route.ts`
+
+`POST /admin/media/drive-sync` — protected by middleware. Accepts optional JSON body `{ pageSize?, pageToken?, q? }`. Hardcodes `siteSlug: "local-site"`. Returns sync summary. Never returns credentials.
+
+#### `src/components/admin/media/DriveSyncButton.tsx`
+
+`"use client"`. Green "סינכרון מ-Drive" button. POSTs to `/admin/media/drive-sync`. Shows loading/success summary/error state. Calls `router.refresh()` on success. Handles `missing_google_drive_env` error with dedicated message.
+
+### Modified Files
+
+- `src/lib/i18n/he.ts` — added 6 sync strings under `admin.media`: `driveSync`, `driveSyncing`, `driveSyncSuccess`, `driveSyncFailed`, `driveSyncNotConfigured`, `driveSyncSummary`
+- `src/app/admin/media/page.tsx` — imports and renders `DriveSyncButton` between registration form and asset list
+
+### Validation
+
+- `npx tsx media-sync.assertions.ts` — ✓ 8/8 pass
+- `npx next typegen` — ✓
+- `npx tsc --noEmit` — ✓ (zero errors)
+- `npm run build` — ✓; `/admin/media/drive-sync` appears as dynamic route
+- No new packages added
+- No RGL outside editor component
+- Hebrew only in `src/lib/i18n/he.ts`
+- No Drive credentials returned by any route
+
+### Constraints Respected
+
+- No upload
+- No Drive delete
+- No stale-row delete
+- No DB schema changes
+- No widget schema changes
+- No public renderer changes
+- No theme changes
+- Drive credentials server-only; never in client components or responses
+
+### Next Step
+
+**Drive Phase 4E** — upload to Drive: accept a file in the admin, upload to canonical Drive folder via `drive.files.create`, register the new file ID as a `media_assets` row.
+
+---
+
+## Session 83 — Drive Phase 4E: Upload to Drive
+
+### What Changed
+
+Added direct file upload from the admin UI to the canonical Google Drive folder, with automatic registration in `media_assets`. No Supabase Storage, no DB schema changes, no new packages.
+
+### New Files
+
+#### `src/lib/drive/upload.ts`
+
+`import "server-only"`. Two exports + one constant:
+
+- `MAX_UPLOAD_BYTES = 25 * 1024 * 1024` (25 MB)
+- `isAllowedUploadMimeType(mime)` — accepts `image/*`, `video/*`, `audio/*`, `application/pdf`, and common Office MIME types
+- `uploadBufferToCanonicalDriveFolder({ buffer, name, mimeType })`:
+  - Loads config (env-var validation)
+  - Builds OAuth Drive client via `createGoogleDriveClient()`
+  - Converts Buffer → Node Readable via `Readable.from(buffer)`
+  - Calls `drive.files.create({ requestBody: { name, parents: [folderId], mimeType }, media: { mimeType, body }, fields })`
+  - Returns same `DriveFolderFile` shape as `getDriveFileMetadata` so the existing `mapDriveFileToAssetInput` mapping can be reused
+- Stable error codes: `missing_google_drive_env`, `google_drive_client_failed`, `google_drive_upload_failed` (with `status`), `google_drive_invalid_response`
+- Never logs file content; never returns credentials
+
+#### `src/app/admin/media/upload/route.ts`
+
+`POST /admin/media/upload` — accepts `multipart/form-data`:
+- `file` (required) — the binary
+- `name` (optional) — display-name override (defaults to `file.name`)
+
+Flow:
+1. Parse FormData; reject if no file or empty file → `invalid_upload_file`
+2. Size check → `upload_too_large` (HTTP 413)
+3. MIME allowlist via `isAllowedUploadMimeType` → `unsupported_upload_mime_type` (HTTP 415)
+4. Convert to Buffer, call `uploadBufferToCanonicalDriveFolder`
+5. On success → `mapDriveFileToAssetInput` → `createMediaAsset` (siteSlug hardcoded `"local-site"`)
+6. If DB step fails after Drive succeeds → return `drive_uploaded_db_failed` with `driveFileId` so admin can re-register/sync. **Drive file is NEVER deleted from this route.**
+
+Never returns access token, refresh token, client secret, or folder ID.
+
+#### `src/components/admin/media/DriveUploadForm.tsx`
+
+`"use client"`. Green-themed form with `<input type="file">` + optional name field. POSTs FormData (no Supabase, no Drive imports). The File Blob lives in FormData, not React state. Shows loading/success/error with code-to-Hebrew mapping. `router.refresh()` on success. Mentions 25 MB limit and allowed types in UI text.
+
+### Modified Files
+
+- `src/lib/i18n/he.ts` — added 13 upload strings under `admin.media`: `uploadTitle`, `uploadDescription`, `uploadFileLabel`, `uploadNameLabel`, `uploadNamePlaceholder`, `uploadSubmit`, `uploading`, `uploadSuccess`, `uploadFailed`, `uploadTooLarge`, `invalidUploadFile`, `uploadAllowedTypes`, `unsupportedUploadMimeType`, `driveUploadedDbFailed`
+- `src/app/admin/media/page.tsx` — imports + renders `DriveUploadForm` first in the order: Upload → Register → Sync → List. Updated stale "no upload" comment.
+
+### OAuth Scope Note
+
+`drive.files.create` requires a write-capable scope. If the configured `GOOGLE_DRIVE_REFRESH_TOKEN` was issued with `drive.readonly` only, Google returns HTTP 403 and the route surfaces `google_drive_upload_failed` with `httpStatus: 403`. The token must be regenerated with `drive.file` (or another write scope) — no client-side bypass is provided.
+
+### Validation
+
+- `npx next typegen` — ✓
+- `npx tsc --noEmit` — ✓ (zero errors)
+- `npm run build` — ✓; `/admin/media/upload` appears as dynamic route
+- Hebrew scan: only `src/lib/i18n/he.ts`
+- RGL scan: only `GridVisualSectionEditor.tsx`
+- Supabase Storage scan: only doc comments (zero usage)
+- Package diff: unchanged since Phase 4C (only `googleapis` from that phase)
+
+### Constraints Respected
+
+- No Supabase Storage
+- No DB schema changes
+- No widget schema changes
+- No public renderer changes
+- No theme changes
+- No new packages
+- No Drive credentials in client components or responses
+- No implicit Drive file deletion on partial failure
+- Hebrew strings centralized in `he.ts`
+
+### Next Step
+
+**Drive Phase 4F** — end-to-end Drive media QA: upload, sync, manual registration, picker selection, public preview, OAuth scope-failure behavior, credential-exposure verification across all `/admin/media/*` routes.
+
+---
+
+## Session 85 — Drive Phase 4G: Full QA Pass
+
+### Goal
+
+End-to-end validation of the complete Drive media pipeline after the Phase 4F thumbnail proxy fix. Static analysis, boundary scans, code review, and one code bug fix.
+
+### Part A — Automated Checks (all passed)
+
+- `npx next typegen` — ✓ Types generated successfully
+- `npx tsc --noEmit` — ✓ Zero errors
+- `npm run build` — ✓ All routes compiled correctly
+- ESLint (thumbnail.ts, thumbnail route, WidgetRenderer, MediaAssetPickerModal) — ✓ Clean
+- Hebrew scan — ✓ No Hebrew outside `src/lib/i18n/he.ts`
+- RGL boundary scan — ✓ No RGL in renderer/preview/schema
+- RGL full presence scan — ✓ Only in `GridVisualSectionEditor.tsx`
+- Supabase Storage scan — ✓ Zero usage (only in doc comments)
+- Package diff — ✓ Only `googleapis` (added Phase 4C, intentional)
+- Credential exposure scan — ✓ No env var values returned in any route response
+
+### Bug Found and Fixed
+
+**Bug: `pickAssetUrl` used wrong URL for synced/uploaded image assets in public renderer**
+
+`WidgetRenderer.tsx` `pickAssetUrl()` had priority order `preview_url → thumbnail_url → download_url`. For synced and uploaded image assets, `preview_url` is set to `webViewLink` (e.g. `https://drive.google.com/file/d/XXX/view`) — the Drive HTML viewer page. This is not a valid `<img src>` URL; the browser would receive HTML and show a broken image icon.
+
+Fix: reordered to `thumbnail_url → download_url → preview_url`. The `thumbnail_url` (`https://drive.google.com/thumbnail?id=…&sz=w800`) is a proper image URL. `download_url` (`webContentLink`) is a direct binary download URL. `preview_url` (`webViewLink`) is now a last-resort fallback only (e.g. for document assets with no thumbnail).
+
+This bug affected only synced and uploaded image assets used in Image/Hero widgets on published pages. Manually registered assets were unaffected (`preview_url = null` for them, so fallback to `thumbnail_url` already worked).
+
+### Files Changed
+
+- `src/lib/grid-cms/renderer/WidgetRenderer.tsx` — fixed `pickAssetUrl` priority order + updated doc comment
+
+### Manual QA Scope (performed as code review, no live Drive creds in this environment)
+
+Parts B–I reviewed at code level:
+- **B (drive-status):** Returns only non-secret metadata (expiresIn, tokenType, scope). No access_token, refresh_token, client_secret, client_id, folder_id in response. ✓
+- **C (drive-folder):** Returns safe file metadata only. Folder ID never in response. ✓
+- **D (drive-sync):** Upserts on `(site_id, drive_file_id)` — idempotent; second run updates same row. Folders skipped via `mapDriveFileToAssetInput` null return. No stale deletion. ✓
+- **E (upload):** File Blob never logged. 25MB enforced server-side. MIME allowlist. No Drive delete on DB failure (returns `drive_uploaded_db_failed` + `driveFileId`). ✓
+- **F (register):** Double-parses Drive ID (route + createMediaAsset) — redundant but safe. ✓
+- **G (thumbnail proxy):** Returns bytes with `Content-Type` + `Cache-Control: private, max-age=300`. Non-image → 415. Drive not configured → 200+JSON (shows broken img icon, no crash). No credentials in response. ✓
+- **H (delete):** Metadata-only; Drive file untouched. router.refresh() re-renders list. Absent asset ID → 404. ✓
+- **I (picker/public preview):** Picker fetches from `/admin/media/picker` (no Supabase in client). After bug fix, public renderer uses `thumbnail_url` first. Raw URL fallback intact. ✓
+
+### Known Limitations (not bugs)
+
+- Picker modal does not auto-refresh after upload/sync while open; user must close and reopen. (UI limitation, not a broken code path)
+- Public renderer requires Drive files to have "Anyone with the link" sharing for thumbnails to load in browsers. By design (drive-auth-model.md §7).
+- Sync is one-page-per-click (no recursive, no auto-pagination). Phase 4D limitation.
+- Upload is single-file-at-a-time. Phase 4E limitation.
+
+### Constraints Respected
+
+- No Supabase Storage
+- No DB schema changes
+- No widget schema changes
+- No theme changes
+- No new packages
+- No Drive credentials in client components or route responses
+- Hebrew strings unchanged in `he.ts`
+
+---
+
+## Session 86 — Content Engine Phase 1: Architecture Plan
+
+### Goal
+
+Document the future Content Engine architecture before any code is written. Capture the core editor-first decision so subsequent implementation phases cannot drift back into a classic admin-schema-first workflow.
+
+### Files Created
+
+- `docs/content-engine-plan.md` — 16-section architecture plan covering purpose, core principle, data vs UX distinction, core concepts (content types, fields, entries, field values, bindings, templates, rendering context), proposed DB model (5 tables), initial field-type allowlist, widget binding model (recommends external binding table over in-layout bindings), editor-first creation flow, templates/reusable elements discussion, runtime rendering model, migration strategy from current page system, non-goals, 7-phase implementation roadmap, 10 open questions for the project owner, and a final recommendation.
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` — concise update only:
+  - header line bumped to session 86
+  - new "Content Engine" section with link to `content-engine-plan.md` and core decision wording
+  - next-step section updated to recommend Content Engine Phase 2 (type-only foundation)
+
+### Core Decision Recorded (verbatim)
+
+> "The content engine should be editor-first, not admin-schema-first."
+
+Concretely:
+- The classic CPT-first flow (define type → define fields → create entries → map widgets/templates) is rejected as the primary UX.
+- Desired flow: visual editing → add a dynamic field / widget binding → system asks to choose or create the content type and field contextually → structured records are created behind the scenes.
+- The data model remains normalized; only the user-facing path becomes progressive.
+
+### Widget Binding Recommendation
+
+Bindings live in a separate `content_template_bindings` table — **not** inside widget props or the layout JSONB. This:
+- keeps `WidgetInstance`/`WidgetPropsByType` schemas unchanged
+- preserves literal props as the canonical default/fallback/preview layer (mirrors how `mediaAssetId` was added in Phase 3A)
+- avoids coupling the content model to the visual layout shape
+- lets the renderer resolve bindings server-side without touching widget data
+
+### Implementation Phases Proposed
+
+| Phase | Scope |
+|-------|-------|
+| 1 | Architecture plan (this document) — **complete** |
+| 2 | Type-only foundation — pure TS types, no DB, no UI |
+| 3 | DB migration: `content_types` + `content_fields` only |
+| 4 | Minimal admin CRUD (optional, low-priority backup path) |
+| 5 | Editor binding prototype — one widget prop binding (e.g. Hero.heading → text field) |
+| 6 | Single template prototype — entries, field values, dynamic route |
+| 7 | UX redesign / integration |
+
+### Non-goals Confirmed for Next Phase
+
+- No full CPT builder UI
+- No template builder UI
+- No relation/repeater/gallery fields
+- No archive/listing rendering
+- No dynamic content routing
+- No DB migrations beyond what each sub-phase explicitly approves
+- No new packages
+- No UX redesign
+- No changes to widget schema, media_assets, theme, or Drive integration
+
+### Constraints Respected
+
+- No code changed
+- No migrations
+- No routes
+- No UI
+- No widget schema changes
+- No DB schema changes
+- No Drive/media/theme touches
+- No new packages
+- Hebrew strings unchanged in `he.ts`
+
+### Validation
+
+Docs-only change. No `tsc`/`build` required. `git diff` confirmed only three docs files changed: `docs/content-engine-plan.md` (new), `docs/state/PROJECT_STATE.md`, `docs/state/SESSION_ARCHIVE.md`.
+
+### Next Step
+
+**Content Engine Phase 2** — type-only foundation. Pure TS types and helpers in a new `src/lib/content-engine/` module. No DB, no UI, no routes. Awaiting explicit owner approval before starting.
+
+---
+
+## Session 87 — Content Engine Phase 2: Type-Only Foundation
+
+### Goal
+
+Implement a pure TypeScript module for the Content Engine. No DB, no UI, no routes, no React, no Supabase. Validate the conceptual model in code before any schema or UX decisions are locked.
+
+### Files Created
+
+- `src/lib/content-engine/types.ts` — All foundational types:
+  - `ContentTypeKey`, `ContentFieldKey` — ASCII snake_case string aliases
+  - `ContentEntryStatus` — `"draft" | "published" | "archived"`
+  - `MvpContentFieldType` — `text | textarea | richText | number | boolean | date | url | media`
+  - `ContentFieldType` — full set (extends MVP with `email | select | multiSelect | relation | repeater | gallery`)
+  - `ContentFieldOptions` — discriminated union by `fieldType`; covers all 14 field types
+  - `SelectChoice` — `{ value: string; label: string }`
+  - `ContentTypeDefinition` — `{ id?, siteId?, key, label, description? }`
+  - `ContentFieldDefinition` — `{ id?, siteId?, contentTypeId?, contentTypeKey?, key, label, fieldType, required?, options?, sortOrder? }`
+  - `ContentEntry` — `{ id?, siteId?, contentTypeId?, contentTypeKey?, slug?, title, status }`
+  - `MediaFieldValueRef`, `RelationFieldValueRef`, `RepeaterItem` — payload sub-shapes
+  - `ContentFieldValuePayload` — union: string | number | boolean | null | MediaFieldValueRef | RelationFieldValueRef | string[] | RepeaterItem[] | MediaFieldValueRef[]
+  - `ContentFieldValue` — `{ id?, siteId?, entryId?, fieldId?, fieldKey?, value }`
+  - `ContentFieldValueMap` — `Record<ContentFieldKey, ContentFieldValuePayload>`
+  - `BindingFallbackPolicy` — `"literal" | "hide"`
+  - `ContentFieldBinding` — `{ id?, siteId?, templateId?, pageId?, widgetId, propPath, contentTypeId?, contentTypeKey?, fieldId?, fieldKey?, fallbackPolicy? }`
+  - `ContentRenderingContext` — `{ contentType, entry, fieldValues: ContentFieldValueMap, bindings: Record<string, ContentFieldBinding> }`
+
+- `src/lib/content-engine/helpers.ts` — Pure helper functions:
+  - `isMvpContentFieldType(value)` — type predicate
+  - `isKnownContentFieldType(value)` — type predicate
+  - `normalizeContentKey(input)` — lowercase, trim, spaces/hyphens→underscore, strip unsafe chars, collapse underscores, trim leading/trailing underscores
+  - `isValidContentKey(input)` — matches `/^[a-z][a-z0-9_]*$/`
+  - `createContentFieldValuePayload(fieldType, rawValue)` — coerces raw values to typed payloads for all 8 MVP field types; NaN numbers → null; wrong media shape → null; exhaustiveness guard for future types
+  - `deriveFieldTypeFromWidgetProp(widgetType, propPath)` — widget-to-prop-to-field-type mapping for all 4 widget types (hero, richText, image, cta); returns `MvpContentFieldType | undefined`
+  - `buildBindingKey(binding)` — `"t:${templateId}:${widgetId}:${propPath}"` or `"p:${pageId}:${widgetId}:${propPath}"` or `"unknown:${widgetId}:${propPath}"`
+  - `resolveLiteralFallbackPolicy(binding)` — returns `binding.fallbackPolicy ?? "literal"`
+
+- `src/lib/content-engine/helpers.assertions.ts` — 99 no-framework assertions; run with `npx tsx`
+- `src/lib/content-engine/index.ts` — re-exports all types and helpers
+
+### Widget Prop Mapping Encoded in `deriveFieldTypeFromWidgetProp`
+
+| Widget | Prop | Inferred Field Type |
+|--------|------|---------------------|
+| hero | heading | text |
+| hero | subheading | textarea |
+| hero | ctaLabel | text |
+| hero | ctaHref | url |
+| hero | backgroundImageUrl | url |
+| hero | backgroundMediaAssetId | media |
+| hero | overlayOpacity | number |
+| richText | html | richText |
+| image | src | url |
+| image | alt | text |
+| image | caption | text |
+| image | mediaAssetId | media |
+| cta | heading | text |
+| cta | body | textarea |
+| cta | buttonLabel | text |
+| cta | buttonHref | url |
+
+### Validation
+
+```
+npx tsx src/lib/content-engine/helpers.assertions.ts
+→ All 99 content-engine helper assertions passed.
+
+npx next typegen
+→ ✓ Types generated successfully
+
+npx tsc --noEmit
+→ (no output — 0 errors)
+
+npm run build
+→ ✓ Compiled successfully; 23/23 pages generated
+```
+
+### Scans
+
+- Non-ASCII / Hebrew scan: em dashes in comment text only — no Hebrew outside `he.ts` ✓
+- RGL scan: 0 matches in `src/lib/content-engine/` ✓
+- Forbidden imports (server-only, React, Supabase): matches are only within comment strings, not actual import statements ✓
+
+### Constraints Respected
+
+- No DB migrations
+- No Supabase imports
+- No React imports
+- No server-only imports
+- No route handlers
+- No components
+- No widget schema changes
+- No renderer changes
+- No Drive / media / theme changes
+- No new packages
+- No Hebrew strings outside `src/lib/i18n/he.ts`
+- UTF-8 preserved
+
+### Next Step
+
+**Content Engine Phase 3** — DB migration for `content_types` and `content_fields` tables, plus server-only CRUD helpers. No entries table yet, no UI. Awaiting explicit owner approval before starting.
+
+---
+
+## Session 88 — Content Engine Phase 3: DB Foundation
+
+### Goal
+
+Add the database foundation for content types and content fields. No entries,
+no field values, no bindings, no UI, no routes. Pure DB + server-only CRUD helpers.
+
+### Files Created
+
+**Migration:**
+- `supabase/migrations/20260525120000_content_engine_foundation.sql`
+  - Drops the old placeholder `content_types` table (from initial_cms_schema) and its
+    dependents (`content_entries`, `content_entry_terms`) via CASCADE. The old table
+    used `name`/`singular_name`/`slug`/`schema jsonb` columns — incompatible with the
+    Phase 3 Content Engine model.
+  - Creates new `public.content_types` with columns: `id`, `site_id`, `key`, `label`,
+    `description`, `created_at`, `updated_at`. Constraints: `key ~ '^[a-z][a-z0-9_]*$'`,
+    `trim(label) <> ''`, `description is null or trim(description) <> ''`, unique
+    `(site_id, key)`. Indexes: `(site_id, key)`, `(site_id, created_at desc)`.
+    Trigger: `trg_content_types_updated_at` reusing `public.set_updated_at()`.
+  - Creates new `public.content_fields` with columns: `id`, `site_id`, `content_type_id`,
+    `key`, `label`, `field_type`, `required`, `options`, `sort_order`, `created_at`,
+    `updated_at`. `field_type` CHECK allows all 14 known ContentFieldType values (MVP
+    + later) so future types don't require a constraint migration. Constraints: key format
+    check, label non-empty check, `sort_order >= 0`, unique `(content_type_id, key)`.
+    Indexes: `(content_type_id, sort_order, created_at)`, `(site_id, content_type_id)`,
+    `(site_id, field_type)`. Trigger: `trg_content_fields_updated_at`.
+  - RLS enabled on both tables. No public-read policies — content engine metadata is
+    admin-internal; server helpers use service-role key which bypasses RLS.
+
+**Pure DB row types and mappers (no server-only):**
+- `src/lib/content-engine/db-types.ts`
+  - `ContentTypeRow` — mirrors `content_types` DB columns exactly
+  - `ContentFieldRow` — mirrors `content_fields` DB columns exactly
+  - `mapContentTypeRow(row) → ContentTypeDefinition` — `null` description → `undefined`
+  - `mapContentFieldRow(row) → ContentFieldDefinition` — empty `options {}` → `undefined`;
+    `field_type` cast to `ContentFieldType` (DB CHECK guarantees valid value)
+
+**Assertions:**
+- `src/lib/content-engine/db-types.assertions.ts` — 57 no-framework assertions covering:
+  - `mapContentTypeRow`: id, siteId, key, label, description null→undefined, non-null description, multi-word label preservation
+  - `mapContentFieldRow`: all fields, empty options → undefined, non-empty options → object, required flag, sortOrder, all 8 MVP types, all 6 later types
+  - Field type alignment: every value in the migration CHECK constraint is accepted by `isKnownContentFieldType`; unknown values are rejected
+
+**Server-only CRUD helpers:**
+- `src/lib/cms/content-engine.ts` — `import "server-only"`. Uses `createServerClient()` and `getActiveSiteBySlug()` following the `media-assets.ts` pattern. All results use `{ ok: true; ... } | { ok: false; error: string }` shape. Functions:
+  - `createContentType(input)` — resolve site, normalize+validate key via `normalizeContentKey`/`isValidContentKey`, validate label, upsert on `(site_id, key)`. Errors: `site_not_found`, `invalid_content_type_key`, `invalid_content_type_label`, `database_error`.
+  - `listContentTypes(siteSlug)` — resolve site, list ordered by `key` ascending. Errors: `site_not_found`, `database_error`.
+  - `getContentTypeByKey(siteSlug, rawKey)` — resolve site, normalize+validate key, fetch single via `.maybeSingle()`. Errors: `site_not_found`, `invalid_content_type_key`, `not_found`, `database_error`.
+  - `createContentField(input)` — resolve site, resolve content type by key, validate field key/label/fieldType (using `isKnownContentFieldType`), upsert on `(content_type_id, key)`. Errors: `site_not_found`, `content_type_not_found`, `invalid_content_field_key`, `invalid_content_field_label`, `invalid_content_field_type`, `database_error`.
+  - `listContentFields(input)` — resolve site + content type, list ordered by `sort_order` then `created_at` ascending. Errors: `site_not_found`, `content_type_not_found`, `database_error`.
+
+**index.ts updated:**
+- `src/lib/content-engine/index.ts` — added `ContentTypeRow`, `ContentFieldRow`, `mapContentTypeRow`, `mapContentFieldRow` exports from `./db-types`.
+
+### Design Decisions
+
+- **Drop old placeholder, not alter it.** The initial migration's `content_types` used `name`/`singular_name`/`slug`/`schema jsonb`/`editor_schema jsonb` — a different shape. Since no data existed in it, the cleanest path was `drop ... cascade` and recreate. `content_entries` and `content_entry_terms` were removed as dependents; they'll be recreated in a later phase with the Phase 3-aligned schema.
+- **All known field types in CHECK constraint.** Rather than locking the CHECK to MVP-only values and needing a future migration to add `select`, `relation`, etc., all 14 known ContentFieldType values are allowed immediately. The application validates field type at the helper layer (`isKnownContentFieldType`).
+- **No public RLS policies.** Content type and field metadata is admin-internal. Server helpers use service-role key (bypasses RLS). No public read needed at this phase — the renderer doesn't query these tables.
+- **options defaults to `{}`.** The `options` JSONB column defaults to `'{}'::jsonb`. The mapper returns `undefined` when the stored value is empty, so TypeScript consumers can use `?? undefined` safely.
+- **Upsert pattern.** Both `createContentType` and `createContentField` use upsert on their unique constraints (`(site_id, key)` and `(content_type_id, key)` respectively), matching the `createMediaAsset` pattern. Idempotent on repeated calls with the same key.
+
+### Validation
+
+```
+npx tsx src/lib/content-engine/helpers.assertions.ts  → All 99 passed (regression)
+npx tsx src/lib/content-engine/db-types.assertions.ts  → All 57 passed
+npx next typegen                                        → ✓ Types generated successfully
+npx tsc --noEmit                                        → 0 errors
+npm run build                                           → ✓ 23/23 pages, compiled clean
+```
+
+Scans:
+- Hebrew scan: 0 matches outside `he.ts` ✓  
+- RGL boundary scan: 0 matches in renderer/preview/schema ✓  
+- RGL full presence: matches only in `GridVisualSectionEditor.tsx` ✓  
+- Package diff: `googleapis` only (from Drive Phase 4C, not this session) ✓
+
+### Constraints Respected
+
+- No UI
+- No admin routes
+- No entries table
+- No content_field_values table
+- No content_template_bindings table
+- No content_templates table
+- No widget schema changes
+- No public renderer changes
+- No Drive/media/theme changes
+- No packages
+- No Supabase client in client components
+- No service-role exposure
+- No Hebrew outside `src/lib/i18n/he.ts`
+- UTF-8 preserved
+
+### Next Step
+
+**Content Engine Phase 4 planning** — decide whether to add a minimal server-only validation route for content type/field CRUD (smoke-test the DB layer without a full UI), or pause for owner review of the content flow before any admin UI is built. Awaiting explicit owner approval.

@@ -1,5 +1,7 @@
 import type { GridSectionSettings } from "@/lib/grid-cms/schema";
 
+type CssVariableStyle = Record<string, string>;
+
 const maxWidthClasses: Record<GridSectionSettings["maxWidth"], string> = {
   narrow: "max-w-3xl",
   normal: "max-w-5xl",
@@ -33,9 +35,25 @@ const paddingYClasses: Record<GridSectionSettings["paddingY"], string> = {
 
 const backgroundClasses: Record<GridSectionSettings["background"], string> = {
   default: "bg-transparent",
-  muted: "bg-neutral-50",
+  muted: "",
   dark: "bg-neutral-950 text-white",
-  brand: "bg-emerald-950 text-white",
+  brand: "text-white",
+};
+
+const backgroundStyles: Record<
+  GridSectionSettings["background"],
+  CssVariableStyle | undefined
+> = {
+  default: undefined,
+  muted: {
+    backgroundColor: "var(--cms-color-surface, #ffffff)",
+    color: "var(--cms-color-text, #0f172a)",
+  },
+  dark: undefined,
+  brand: {
+    backgroundColor: "var(--cms-color-secondary, #0f766e)",
+    color: "var(--cms-color-surface, #ffffff)",
+  },
 };
 
 export function getSectionMaxWidthClass(
@@ -60,4 +78,10 @@ export function getSectionBackgroundClass(
   background: GridSectionSettings["background"],
 ) {
   return backgroundClasses[background];
+}
+
+export function getSectionBackgroundStyle(
+  background: GridSectionSettings["background"],
+) {
+  return backgroundStyles[background];
 }

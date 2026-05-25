@@ -502,6 +502,7 @@ export function VisualPageEditorShell({
                   {t.widgetSettingsTitle}
                 </h4>
                 <WidgetPropsEditor
+                  key={selectedWidgetMatch.widget.id}
                   widget={selectedWidgetMatch.widget}
                   onChange={handleWidgetPropsChange}
                 />

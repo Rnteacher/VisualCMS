@@ -4,12 +4,23 @@ export function HeroWidget({ props }: { props: HeroWidgetProps }) {
   const hasBackground = Boolean(props.backgroundImageUrl);
   const overlayOpacity = Math.max(0, Math.min(1, props.overlayOpacity));
   const hasPrimaryLink = Boolean(props.ctaLabel && props.ctaHref);
+  const cardStyle = {
+    backgroundColor: "var(--cms-color-surface, #ffffff)",
+    borderColor: "var(--cms-color-border, #e5e5e5)",
+    color: "var(--cms-color-text, #0f172a)",
+  };
   const headingStyle = {
     fontFamily: "var(--cms-font-heading, 'Heebo', sans-serif)",
   };
+  const subheadingStyle = hasBackground
+    ? undefined
+    : { color: "var(--cms-color-muted-text, var(--cms-color-muted, #64748b))" };
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-neutral-200 bg-white text-neutral-950 shadow-sm">
+    <div
+      className="relative overflow-hidden rounded-lg border shadow-sm"
+      style={cardStyle}
+    >
       {hasBackground ? (
         <img
           src={props.backgroundImageUrl ?? undefined}
@@ -33,7 +44,10 @@ export function HeroWidget({ props }: { props: HeroWidgetProps }) {
           {props.heading}
         </h2>
         {props.subheading ? (
-          <p className="mt-4 max-w-2xl text-lg leading-8 opacity-85">
+          <p
+            className="mt-4 max-w-2xl text-lg leading-8 opacity-85"
+            style={subheadingStyle}
+          >
             {props.subheading}
           </p>
         ) : null}
