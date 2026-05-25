@@ -15,7 +15,15 @@ import { RichTextWidget } from "./widgets/RichTextWidget";
 // Media asset URL resolution helpers
 // ---------------------------------------------------------------------------
 
+function buildPublicMediaUrl(assetId: string) {
+  return `/media/${encodeURIComponent(assetId)}`;
+}
+
 /**
+ * Real DB-backed image assets resolve to the same-origin public media route
+ * instead of direct Drive URLs. Editor-only fake assets have no drive_file_id,
+ * so they keep using their supplied thumbnail_url/admin proxy value.
+ *
  * Returns the best usable URL from a resolved media asset for use as an
  * image source (`<img src>` or CSS `background-image`).
  *
@@ -34,6 +42,10 @@ import { RichTextWidget } from "./widgets/RichTextWidget";
  * Returns `null` when no URL is stored on the asset (all three are null).
  */
 function pickAssetUrl(asset: MediaAsset): string | null {
+  if (asset.drive_file_id && asset.mime_type.startsWith("image/")) {
+    return buildPublicMediaUrl(asset.id);
+  }
+
   return asset.thumbnail_url ?? asset.download_url ?? asset.preview_url;
 }
 

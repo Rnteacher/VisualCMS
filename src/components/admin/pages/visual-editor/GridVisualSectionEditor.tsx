@@ -14,6 +14,7 @@ import type {
   WidgetPlacement,
 } from "@/lib/grid-cms/schema";
 import { WidgetRenderer } from "@/lib/grid-cms/renderer/WidgetRenderer";
+import type { MediaAsset, MediaAssetMap } from "@/lib/media/media-assets";
 import {
   getSectionBackgroundClass,
   getSectionMaxWidthPx,
@@ -61,6 +62,49 @@ const MOBILE_MIN_WIDTH = 320;
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+function buildAdminMediaThumbnailUrl(assetId: string) {
+  return `/admin/media/${encodeURIComponent(assetId)}/thumbnail`;
+}
+
+function buildEditorThumbnailAsset(assetId: string): MediaAsset {
+  return {
+    id: assetId,
+    site_id: "",
+    drive_file_id: "",
+    name: "",
+    mime_type: "image/*",
+    kind: "image",
+    thumbnail_url: buildAdminMediaThumbnailUrl(assetId),
+    preview_url: null,
+    embed_url: null,
+    download_url: null,
+    width: null,
+    height: null,
+    duration_seconds: null,
+    created_at: "",
+    updated_at: "",
+  };
+}
+
+function buildEditorMediaAssetsForWidget(
+  widget: WidgetInstance,
+): MediaAssetMap | undefined {
+  const props = widget.props;
+  const mediaAssets: MediaAssetMap = {};
+
+  if (widget.type === "hero" && "backgroundMediaAssetId" in props) {
+    const assetId = props.backgroundMediaAssetId;
+    if (assetId) mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
+  }
+
+  if (widget.type === "image" && "mediaAssetId" in props) {
+    const assetId = props.mediaAssetId;
+    if (assetId) mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
+  }
+
+  return Object.keys(mediaAssets).length > 0 ? mediaAssets : undefined;
+}
 
 function arePlacementsEqual(
   first: WidgetPlacement[],
@@ -114,7 +158,8 @@ function getEditorPlaceholderType(widget: WidgetInstance) {
     return props.heading.trim() ||
       props.subheading.trim() ||
       props.ctaLabel.trim() ||
-      props.backgroundImageUrl
+      props.backgroundImageUrl ||
+      props.backgroundMediaAssetId
       ? null
       : widget.type;
   }
@@ -126,7 +171,7 @@ function getEditorPlaceholderType(widget: WidgetInstance) {
 
   if (widget.type === "image") {
     if (!("src" in props)) return null;
-    return props.src.trim() ? null : widget.type;
+    return props.src.trim() || props.mediaAssetId ? null : widget.type;
   }
 
   if (widget.type === "cta") {
@@ -474,7 +519,10 @@ export function GridVisualSectionEditor({
                           {widgetLabels[editorPlaceholderType]}
                         </div>
                       ) : (
-                        <WidgetRenderer widget={widget} />
+                        <WidgetRenderer
+                          widget={widget}
+                          mediaAssets={buildEditorMediaAssetsForWidget(widget)}
+                        />
                       )}
                     </div>
                   </div>

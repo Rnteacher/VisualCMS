@@ -3785,3 +3785,225 @@ Scans:
 ### Next Step
 
 **Content Engine Phase 4 planning** — decide whether to add a minimal server-only validation route for content type/field CRUD (smoke-test the DB layer without a full UI), or pause for owner review of the content flow before any admin UI is built. Awaiting explicit owner approval.
+
+---
+
+## Session 89 — Content Engine Phase 4A: Protected Helper Smoke Route
+
+**Date:** 2026-05-25
+
+### Goal
+
+Add a minimal protected server-only smoke-test route for the Content Engine DB helpers. This verifies the existing content type/field CRUD layer against the local DB without adding UI, entries, values, bindings, template integration, editor integration, or renderer changes.
+
+### Implemented
+
+- Added `POST /admin/content-engine/smoke`.
+- Route is under `/admin/**`, so it is protected by the existing middleware.
+- Route hardcodes `siteSlug: "local-site"` server-side and accepts no client-provided site slug.
+- Route exercises the existing server-only helpers:
+  - `createContentType`
+  - `createContentField`
+  - `listContentTypes`
+  - `getContentTypeByKey`
+  - `listContentFields`
+- Smoke data is idempotent:
+  - content type `smoke_test`
+  - text field `title`
+  - media field `main_image`
+- Added safe GET response that explains the route is POST-only; it does not write to DB.
+
+### Response Shape
+
+Successful POST returns safe JSON only:
+
+- `ok`
+- `contentTypeKey`
+- `fieldCount`
+- `contentTypeCount`
+- `fields[]` with `key`, `type`, `required`, `sortOrder`
+
+Failures return `{ ok: false, step, error }` using the sanitized helper error codes. `database_error` returns HTTP 500; validation/site errors return HTTP 400. No raw DB messages or Supabase internals are exposed.
+
+### Manual QA
+
+Ran local protected-route QA with a temporary local Supabase auth session:
+
+- First `POST /admin/content-engine/smoke` returned HTTP 200 with `ok: true`, `contentTypeKey: "smoke_test"`, `fieldCount: 2`, and fields `title` / `main_image`.
+- Second POST returned the same shape and counts, confirming upsert idempotence.
+- Local DB was ready; no migration error occurred.
+
+### Files Changed
+
+- `src/app/admin/content-engine/smoke/route.ts`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Validation
+
+- `npx tsx src/lib/content-engine/helpers.assertions.ts` — 99 passed
+- `npx tsx src/lib/content-engine/db-types.assertions.ts` — 57 passed
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed; route listed as `ƒ /admin/content-engine/smoke`
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate paths
+- RGL full presence scan — passed; matches only in `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- Package diff check — passed; no package changes
+- Media/Drive diff check — passed; no media/Drive changes
+- Theme diff check — passed; no theme changes
+- Widget schema and migration diff check — passed; no widget schema or DB migration changes
+
+### Constraints Respected
+
+No UI, no client component, no entries, no field values, no bindings, no template bindings, no visual editor integration, no widget schema changes, no public renderer changes, no Drive/media/theme changes, no packages, and no Hebrew outside `he.ts`.
+
+### Next Step
+
+Content Engine Phase 4B — pause for owner review of the editor-first content flow before adding any admin UI, entries, values, bindings, or editor integration.
+
+---
+
+## Session 90 — Media Picker Rendering Bugfix
+
+**Date:** 2026-05-25
+
+### Goal
+
+Fix the visual editor bug where selecting a media asset for Image/Hero widgets saved the asset ID into widget props, but did not render the selected image reliably in the inspector preview, editor canvas, saved draft refresh, or published preview.
+
+### Root Cause
+
+- The media picker wrote `mediaAssetId` / `backgroundMediaAssetId` correctly.
+- The inspector preview still rendered only raw URL fields (`src` / `backgroundImageUrl`), so asset-backed widgets with empty raw URLs showed empty/error states.
+- The editor canvas called `WidgetRenderer` without a `MediaAssetMap`, so selected media asset IDs could not resolve to image URLs inside the visual editor.
+- Editor-only empty placeholder checks ignored selected media asset IDs, so asset-backed empty Image/Hero widgets could still be treated as visually empty.
+- Public preview already resolved media assets server-side and already used the image-safe URL priority (`thumbnail_url` → `download_url` → `preview_url`), so no public renderer architecture change was needed.
+
+### Fixed
+
+- Image inspector preview now prefers `/admin/media/[assetId]/thumbnail` when `mediaAssetId` is set, while leaving `props.src` unchanged.
+- Hero inspector preview now prefers `/admin/media/[assetId]/thumbnail` when `backgroundMediaAssetId` is set, while leaving `props.backgroundImageUrl` unchanged.
+- Visual editor canvas now builds a tiny editor-only `MediaAssetMap` for selected Image/Hero media asset IDs and passes it to `WidgetRenderer`.
+- Image/Hero editor-only placeholder detection now treats selected media asset IDs as visible content.
+- Public preview remains server-resolved through `resolveMediaAssets` and does not use admin thumbnail proxy URLs.
+
+### Files Changed
+
+- `src/components/admin/pages/WidgetPropsEditor.tsx`
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Manual QA
+
+Ran a focused browser QA pass on a temporary page:
+
+- Created a temporary page through the local admin route.
+- Added an Image widget, opened the media picker, selected an image asset, and confirmed inspector + canvas admin thumbnails rendered immediately.
+- Saved draft, refreshed editor, and confirmed the selected Image asset still rendered in the canvas.
+- Added a Hero widget, selected an image asset through the media picker, and confirmed inspector + canvas admin thumbnails rendered immediately.
+- Saved draft, refreshed editor, and confirmed Image + Hero selected media still rendered in the editor.
+- Published the page and opened `/preview/[slug]`.
+- Confirmed public preview rendered Drive thumbnail URLs for the selected Image/Hero assets and did not leak `/admin/media/.../thumbnail` URLs.
+
+Raw URL fallback and clear-selected-asset behavior were not changed.
+
+### Validation
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate paths
+- RGL full presence scan — passed; matches only in `GridVisualSectionEditor.tsx`
+- Theme/design RGL scan — passed
+- Editor first-section-only scan — passed
+- Package diff check — passed; no package changes
+- Media/Drive diff check — passed; no Drive/media helper, route, upload, or sync semantic changes
+- Theme diff check — passed; no theme changes
+- Widget schema diff check — passed; no widget schema changes
+
+### Constraints Respected
+
+No UI redesign, no widgets added, no DB/schema changes, no widget schema changes, no Drive upload/sync semantic changes, no theme changes, no packages, no client Supabase changes, no credential exposure, and public renderer remains RGL-free.
+
+### Next Step
+
+Design System Phase 7A — audit `/admin/design` and decide which displayed branding/theme values should be editable, hidden, or derived before implementing more editors.
+
+---
+
+## Session 91 — Public Media Delivery Bugfix
+
+**Date:** 2026-05-25
+
+### Goal
+
+Fix public preview/live rendering for selected Image/Hero media assets. Admin inspector and editor canvas rendering already worked through `/admin/media/[assetId]/thumbnail`, but public pages still used direct Drive URLs from `media_assets`, which were unreliable in browser `<img>` contexts.
+
+### Root Cause
+
+- Saved and published layouts contained `mediaAssetId` / `backgroundMediaAssetId`.
+- `resolveMediaAssets()` fetched the referenced `media_assets` rows and passed them through `GridPageRenderer` → `SectionRenderer` → `WidgetRenderer`.
+- `WidgetRenderer` resolved selected assets to stored direct Drive URLs (`thumbnail_url`, `download_url`, `preview_url`).
+- Direct Drive URLs can fail in public image contexts even when the server-side admin Drive proxy succeeds.
+
+### Fixed
+
+- Added public route `GET /media/[assetId]`.
+- The route:
+  - works without admin auth
+  - loads the media asset by ID through existing server-only helper
+  - serves only `image/*` assets
+  - streams image bytes via `fetchDriveImageBytes()`
+  - returns `Content-Type`, `Content-Length`, and `Cache-Control: public, max-age=300, stale-while-revalidate=86400`
+  - returns safe JSON errors without exposing Drive credentials, tokens, file IDs, or raw Google error bodies
+- Updated `WidgetRenderer` so real DB-backed image assets resolve to `/media/[assetId]`.
+- Editor-only fake media assets still use their provided `thumbnail_url`, so the visual editor continues to use `/admin/media/[assetId]/thumbnail`.
+- Raw URL fallback remains unchanged when no selected asset exists or the asset row is missing.
+
+### Files Changed
+
+- `src/app/media/[assetId]/route.ts`
+- `src/lib/grid-cms/renderer/WidgetRenderer.tsx`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Manual QA
+
+Ran focused local QA:
+
+- Confirmed a published page layout contains Image `mediaAssetId` and Hero `backgroundMediaAssetId`.
+- Opened `GET /media/[assetId]` directly and confirmed HTTP 200, `Content-Type: image/png`, public cache header, and image bytes.
+- Opened an unknown `/media/[assetId]` and confirmed safe HTTP 404 JSON.
+- Opened public `/preview/[slug]` for an asset-backed page:
+  - selected Image/Hero rendered through `/media/[assetId]`
+  - no `/admin/media/...` URLs leaked into public preview
+  - no direct `drive.google.com` URLs remained for selected media rendering
+  - rendered images completed with non-zero natural width
+- Confirmed admin/editor rendering still uses `/admin/media/[assetId]/thumbnail` and renders.
+- Confirmed raw URL-only Image/Hero widgets still render their raw `src`/background URL unchanged. The existing Hero renderer uses an absolutely positioned `<img>` for the background, not CSS `background-image`.
+- No non-image media asset existed in the local DB, so non-image route behavior was verified by code path rather than a live row.
+
+### Validation
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate paths
+- RGL full presence scan — passed; matches only in `GridVisualSectionEditor.tsx`
+- Package diff check — passed; no package changes
+- Media/Drive diff check — passed; no upload/sync semantic changes
+- Theme diff check — passed; no theme changes
+- Widget schema diff check — passed; no widget schema changes
+- Credential exposure scan — passed; no Drive credentials or tokens added/exposed
+
+### Constraints Respected
+
+No UI redesign, no widgets added, no DB/schema changes, no widget schema changes, no Drive upload/sync semantic changes, no theme changes, no packages, no client Supabase changes, and no credential exposure. Public renderer remains RGL-free and admin proxy behavior is unchanged.
+
+### Next Step
+
+Design System Phase 7A — audit `/admin/design` and decide which displayed branding/theme values should be editable, hidden, or derived before implementing more editors.

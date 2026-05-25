@@ -70,7 +70,22 @@ const textareaClass = inputClass + " min-h-[5rem] resize-y";
 
 type WidgetPreviewStatus = "empty" | "loading" | "loaded" | "error";
 
-function getInspectorPreviewSrc(rawUrl: string, thumbnailSize: number) {
+function buildAdminMediaThumbnailUrl(assetId: string) {
+  return `/admin/media/${encodeURIComponent(assetId)}/thumbnail`;
+}
+
+function getInspectorPreviewSrc(
+  rawUrl: string,
+  thumbnailSize: number,
+  mediaAssetId?: string | null,
+) {
+  if (mediaAssetId) {
+    return {
+      driveFileId: null,
+      previewSrc: buildAdminMediaThumbnailUrl(mediaAssetId),
+    };
+  }
+
   const driveFileId = parseDriveFileId(rawUrl);
   return {
     driveFileId,
@@ -193,19 +208,24 @@ function HeroForm({
 }) {
   const heroT = t.hero;
   const backgroundRawUrl = props.backgroundImageUrl ?? "";
-  const backgroundPreview = getInspectorPreviewSrc(backgroundRawUrl, 1200);
+  const backgroundPreview = getInspectorPreviewSrc(
+    backgroundRawUrl,
+    1200,
+    props.backgroundMediaAssetId,
+  );
+  const backgroundPreviewSrc = backgroundPreview.previewSrc;
 
-  // Preview state — reset whenever the background URL changes.
+  // Preview state — reset whenever the effective preview source changes.
   const [previewStatus, setPreviewStatus] = useState<WidgetPreviewStatus>(
-    backgroundRawUrl ? "loading" : "empty",
+    backgroundPreviewSrc ? "loading" : "empty",
   );
 
   // Picker open/close state.
   const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
-    setPreviewStatus(backgroundRawUrl ? "loading" : "empty");
-  }, [backgroundRawUrl]);
+    setPreviewStatus(backgroundPreviewSrc ? "loading" : "empty");
+  }, [backgroundPreviewSrc]);
 
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -323,9 +343,9 @@ function HeroForm({
           dir="ltr"
           className="relative mt-2 h-[140px] overflow-hidden rounded border border-zinc-200 bg-zinc-100"
         >
-          {backgroundRawUrl ? (
+          {backgroundPreviewSrc ? (
             <img
-              src={backgroundPreview.previewSrc}
+              src={backgroundPreviewSrc}
               alt={heroT.backgroundPreviewAlt}
               onLoad={() => setPreviewStatus("loaded")}
               onError={() => setPreviewStatus("error")}
@@ -343,7 +363,7 @@ function HeroForm({
 
           {/* Status text — painted above overlay by DOM order */}
           <div className="relative flex h-full items-center justify-center">
-            {!backgroundRawUrl ? (
+            {!backgroundPreviewSrc ? (
               <span className="text-xs text-zinc-300">
                 {heroT.backgroundPreviewEmpty}
               </span>
@@ -485,7 +505,12 @@ function ImageForm({
   const imgT = t.image;
   const arOptions = imgT.aspectRatioOptions;
   const ofOptions = imgT.objectFitOptions;
-  const imagePreview = getInspectorPreviewSrc(props.src, 800);
+  const imagePreview = getInspectorPreviewSrc(
+    props.src,
+    800,
+    props.mediaAssetId,
+  );
+  const imagePreviewSrc = imagePreview.previewSrc;
 
   const aspectRatioValues: ImageWidgetProps["aspectRatio"][] = [
     "auto",
@@ -495,17 +520,17 @@ function ImageForm({
     "3/2",
   ];
 
-  // Preview state — reset whenever the src URL changes.
+  // Preview state — reset whenever the effective preview source changes.
   const [previewStatus, setPreviewStatus] = useState<WidgetPreviewStatus>(
-    props.src ? "loading" : "empty",
+    imagePreviewSrc ? "loading" : "empty",
   );
 
   // Picker open/close state.
   const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
-    setPreviewStatus(props.src ? "loading" : "empty");
-  }, [props.src]);
+    setPreviewStatus(imagePreviewSrc ? "loading" : "empty");
+  }, [imagePreviewSrc]);
 
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -560,12 +585,12 @@ function ImageForm({
         {imagePreview.driveFileId ? <DriveDetectedHint /> : null}
 
         {/* Inline preview — inspector only, never affects the public renderer. */}
-        {props.src ? (
+        {imagePreviewSrc ? (
           <div className="relative mt-2 flex h-[120px] items-center justify-center overflow-hidden rounded border border-zinc-200 bg-zinc-50">
             {/* The img is always mounted while src is non-empty so onLoad/onError
                 fire correctly. Hidden until loaded to avoid showing a broken icon. */}
             <img
-              src={imagePreview.previewSrc}
+              src={imagePreviewSrc}
               alt={imgT.previewAlt}
               onLoad={() => setPreviewStatus("loaded")}
               onError={() => setPreviewStatus("error")}

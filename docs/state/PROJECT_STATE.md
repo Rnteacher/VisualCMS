@@ -2,7 +2,7 @@
 
 > This document is intentionally concise. Historical session details live in [SESSION_ARCHIVE.md](SESSION_ARCHIVE.md). Recovery procedures and OAuth setup live in [RECOVERY_NOTES.md](RECOVERY_NOTES.md). Reusable validation commands live in [VALIDATION_COMMANDS.md](VALIDATION_COMMANDS.md).
 
-Updated: 2026-05-25 (session 88 / Content Engine Phase 3: DB foundation — migration for `content_types` + `content_fields`, server-only CRUD helpers in `src/lib/cms/content-engine.ts`, pure DB row mappers in `src/lib/content-engine/db-types.ts`, 57 new assertions. No UI, no routes, no entries)
+Updated: 2026-05-25 (session 91 / public media delivery bugfix: selected Image/Hero media assets render in public preview through `/media/[assetId]`)
 
 ---
 
@@ -16,9 +16,9 @@ The full-screen editor tracks dirty local changes, warns before leaving via a gu
 
 The public renderer reads canonical breakpoint placements with CSS-only responsive wrappers (4 cols mobile, 8 cols tablet `md`, 12 cols desktop `lg`). No raw RGL `x/y/w/h` is ever persisted. Theme is stored in `site_settings.theme`. `ThemeVariables` injects CSS custom properties server-side. Approved Hebrew Google Fonts are statically loaded through `next/font/google`; typography tokens resolve to loaded CSS variable font stacks. Public preview and widgets consume background, surface, text, muted text, border, secondary, accent, grid gap, heading/body font, and button style/radius/primary tokens conservatively without changing layout schema. Editable theme tokens have route-level validation and stored-value normalization fallbacks.
 
-Image and Hero widgets now carry optional media asset reference fields (`mediaAssetId`, `backgroundMediaAssetId`). The preview page resolves referenced assets from `media_assets` in a single DB query and passes a `MediaAssetMap` to `GridPageRenderer`. The renderer prefers asset URLs (preview → thumbnail → download) over raw URL fields. Existing layouts with raw URLs are unchanged.
+Image and Hero widgets now carry optional media asset reference fields (`mediaAssetId`, `backgroundMediaAssetId`). The preview page resolves referenced assets from `media_assets` in a single DB query and passes a `MediaAssetMap` to `GridPageRenderer`. The renderer prefers image-safe asset URLs (`thumbnail_url` → `download_url` → `preview_url`) over raw URL fields. Existing layouts with raw URLs are unchanged.
 
-The Image and Hero inspector panels now include a "choose from library" button that opens a `MediaAssetPickerModal`. The modal fetches `/admin/media/picker` (GET, JSON, kind-filtered), displays a thumbnail grid, and writes `mediaAssetId` / `backgroundMediaAssetId` into widget props on selection. A "clear" button resets the reference. No Supabase client, no service-role key, and no Drive API is used in the client component.
+The Image and Hero inspector panels now include a "choose from library" button that opens a `MediaAssetPickerModal`. The modal fetches `/admin/media/picker` (GET, JSON, kind-filtered), displays a thumbnail grid, and writes `mediaAssetId` / `backgroundMediaAssetId` into widget props on selection. Inspector previews and the visual editor canvas use the protected admin thumbnail proxy (`/admin/media/[assetId]/thumbnail`) for selected assets; public preview uses the public same-origin media route (`/media/[assetId]`) for selected image assets. A "clear" button resets the reference. No Supabase client, no service-role key, and no Drive API is used in the client component.
 
 ---
 
@@ -78,6 +78,7 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 |-------|------|---------|
 | `/admin` | Static/protected | Admin dashboard |
 | `/admin/login` | Dynamic | Google OAuth login |
+| `/admin/content-engine/smoke` | Dynamic POST | Protected server-only Content Engine helper smoke test |
 | `/admin/pages` | Dynamic | Page list + create form |
 | `/admin/pages/[pageId]` | Dynamic | Page settings / metadata |
 | `/admin/pages/[pageId]/editor` | Dynamic | Full-screen visual editor |
@@ -96,6 +97,7 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 | `/admin/media/register` | Dynamic POST | Register Drive file as media asset |
 | `/admin/media/[assetId]/delete` | Dynamic POST | Metadata-only delete (Drive file untouched) |
 | `/admin/media/[assetId]/thumbnail` | Dynamic GET | Server-side thumbnail proxy — fetches image bytes from Drive via OAuth, returns `Content-Type` + `Cache-Control: private, max-age=300`; image/* only |
+| `/media/[assetId]` | Dynamic GET | Public image delivery route for published media assets; streams image bytes from Drive server-side with public cache headers |
 | `/admin/design` | Dynamic | Theme/branding admin |
 | `/admin/design/theme/grid-gap` | Dynamic POST | Edit spacing.gridGap |
 | `/admin/design/theme/primary-color` | Dynamic POST | Edit colors.primary |
@@ -228,9 +230,9 @@ Drive Phase 4A–4B are complete. The server-only Drive config scaffold is in pl
 - `src/lib/drive/oauth.ts` — `exchangeGoogleDriveRefreshToken()` exchanges the refresh token for an access token (native `fetch`, no `googleapis`)
 - `GET /admin/media/drive-status` — protected smoke-test route; returns config/token metadata only, never exposes credentials
 
-Drive Phases 4A–4G are complete (Drive media MVP functionally done). Content Engine Phases 1–3 are complete — see [`../content-engine-plan.md`](../content-engine-plan.md). Core decision recorded: **the content engine should be editor-first, not admin-schema-first**. Type foundation in `src/lib/content-engine/`; DB foundation in `supabase/migrations/20260525120000_content_engine_foundation.sql`; CRUD helpers in `src/lib/cms/content-engine.ts`.
+Drive Phases 4A–4G are complete (Drive media MVP functionally done). Content Engine Phases 1–4A are complete — see [`../content-engine-plan.md`](../content-engine-plan.md). Core decision recorded: **the content engine should be editor-first, not admin-schema-first**. Type foundation in `src/lib/content-engine/`; DB foundation in `supabase/migrations/20260525120000_content_engine_foundation.sql`; CRUD helpers in `src/lib/cms/content-engine.ts`; protected smoke route at `POST /admin/content-engine/smoke`.
 
-Next recommended step: **Content Engine Phase 4 planning** — decide whether to add a minimal server-only validation route for content type/field CRUD (useful for smoke-testing the DB layer without a full UI), or pause here for owner review of the content flow before any admin UI is built. Do not start without explicit owner approval.
+Next recommended step: **Design System Phase 7A** — audit `/admin/design` and decide which displayed branding/theme values should be editable, hidden, or derived before implementing more editors.
 
 UX redesign and full CPT/template builders remain explicitly deferred — see `content-engine-plan.md` §12.
 
@@ -245,8 +247,9 @@ Core decision: **the content engine should be editor-first, not admin-schema-fir
 Status:
 - Phase 1 — Architecture plan: **complete** (this document set)
 - Phase 2 — Type-only foundation: **complete** — `src/lib/content-engine/` (`types.ts`, `helpers.ts`, `helpers.assertions.ts`, `index.ts`). 99 assertions pass. `tsc --noEmit` clean. Build clean.
-- Phase 3 — DB foundation: **complete** — migration `20260525120000_content_engine_foundation.sql` (drops old placeholder `content_types`, adds Phase 3 `content_types` + new `content_fields`). Server-only CRUD helpers in `src/lib/cms/content-engine.ts`. Pure DB row mappers in `src/lib/content-engine/db-types.ts`. 57 mapper/alignment assertions pass. No UI, no routes, no entries, no values, no bindings.
-- Phases 4–7 — minimal admin CRUD (optional), editor binding prototype, single template, UX integration: deferred
+- Phase 3 — DB foundation: **complete** — migration `20260525120000_content_engine_foundation.sql` (drops old placeholder `content_types`, adds Phase 3 `content_types` + new `content_fields`). Server-only CRUD helpers in `src/lib/cms/content-engine.ts`. Pure DB row mappers in `src/lib/content-engine/db-types.ts`. 57 mapper/alignment assertions pass.
+- Phase 4A — protected server-only smoke route: **complete** — `POST /admin/content-engine/smoke` hardcodes `local-site`, upserts `smoke_test` plus `title`/`main_image` fields, lists/gets through existing helpers, and returns safe JSON. No UI, no entries, no values, no bindings.
+- Phases 4B–7 — owner review, editor binding prototype, single template, UX integration: deferred
 
 ---
 
