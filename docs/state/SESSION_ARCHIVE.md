@@ -4007,3 +4007,731 @@ No UI redesign, no widgets added, no DB/schema changes, no widget schema changes
 ### Next Step
 
 Design System Phase 7A — audit `/admin/design` and decide which displayed branding/theme values should be editable, hidden, or derived before implementing more editors.
+
+---
+
+## Session 92 — Design System Phase 7A: `/admin/design` Audit
+
+### Goal
+
+Audit the current `/admin/design` surface, document every displayed value, and
+produce a clear implementation plan for completing the design/branding settings
+before adding more editors.
+
+### Files Created
+
+- `docs/design-system-audit.md` — full audit with 10 sections:
+  1. Purpose
+  2. Current `/admin/design` inventory (all sections, every token)
+  3. Decision rule (editable / derived / hidden)
+  4. Recommended visible/editable tokens per group
+  5. Hidden/read-only recommendations (13 items to remove in Phase 7B)
+  6. Branding model recommendation (`site_settings.branding` JSONB shape)
+  7. Future logo flow (reuses MediaAssetPickerModal + `/media/[assetId]`)
+  8. Implementation roadmap (Phases 7B–7F)
+  9. Risks / cautions
+  10. Open questions for owner (10 questions)
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` — updated header line to session 92; updated
+  next recommended step to Design System Phase 7B.
+
+### No Code Changed
+
+This was a docs-only pass. No `tsc`, no build required.
+
+### Key Findings
+
+**What the current page shows (and should not):**
+
+| Item | Problem |
+|---|---|
+| Amber warning box ("editing not available") | Stale — editing IS available. Remove. |
+| Stat card: active theme `local-site` | Shows site slug, not a theme name; not actionable. Remove. |
+| Stat card: version `1` | Always `1`. Remove. |
+| Radii section (6 token rows) | All internal scale values; only button radius is user-relevant. Hide entire section. |
+| Shadows section (2 token rows) | Not consumed by any public widget; no editor planned immediately. Hide entire section. |
+| Typography TokenTable: heading/body font rows | Duplicate of the font editor directly above. Remove rows. |
+| Typography TokenTable: baseFontSizeRem / headingScale | Emitted as CSS vars but not consumed by widgets. Hide or collapse as "technical". |
+| Spacing TokenTable: all 3 rows | `gridGap` duplicates the editor; `sectionPadding` / `cardPadding` not consumed. Remove entire table. |
+| Buttons TokenTable: style + radius rows | Duplicate of ButtonTokensEditor. Remove. |
+| `danger` / `success` color swatches | Not consumed by any current widget. Hide from main view. |
+
+**What should remain after Phase 7B cleanup:**
+
+1. Page header (title + description, no amber box)
+2. Live preview card
+3. Colors — 3 editable editors (primary, secondary, accent) + 5 upcoming-editable swatches (background, surface, text, mutedText, border)
+4. Typography — font editors only
+5. Spacing — grid gap editor only
+6. Buttons — style + radius editor only
+
+**Tokens that are emitted as CSS vars but not currently consumed by any widget:**
+`baseFontSizeRem`, `headingScale`, `sectionPaddingDefault`, `cardPaddingDefault`,
+`radii.none/sm/md/xl/full`, `shadows.floating`, `danger`, `success`.
+
+**Branding recommendation:**
+- Keep branding assets in `site_settings.branding` (already exists as JSONB column)
+- Proposed shape: `{ logoMediaAssetId, faviconMediaAssetId, socialImageMediaAssetId, siteName, tagline }`
+- Logo flow reuses `MediaAssetPickerModal` + `/media/[assetId]` — no new file infrastructure needed
+
+**Roadmap proposed:**
+- Phase 7B — Cleanup (remove clutter)
+- Phase 7C — 5 remaining editable color tokens (background, surface, text, mutedText, border)
+- Phase 7D — Radius/shadow decision (hide or constrained preset editor)
+- Phase 7E — Branding assets (logo, favicon, social image via Drive/media pipeline)
+- Phase 7F — Design QA pass
+
+### Next Step
+
+**Design System Phase 7B** — implement the cleanup items identified in the audit.
+Remove stale warning box, non-actionable stat cards, and duplicate/unused token
+tables from `/admin/design`. No new editors in this phase.
+
+---
+
+## Session 93 — Design System Phase 7B: `/admin/design` Cleanup
+
+### Goal
+
+Clean up `/admin/design` based on `docs/design-system-audit.md` without adding
+new editors, routes, schema fields, or UI redesign.
+
+### Files Changed
+
+- `src/app/admin/design/page.tsx`
+- `src/lib/i18n/he.ts`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Removed
+
+- Stale amber warning that said editing was unavailable
+- Non-actionable stat cards for active theme `local-site` and theme version
+- Duplicate/internal token tables:
+  - typography duplicate rows plus `baseFontSizeRem` / `headingScale`
+  - spacing token table
+  - button token table
+  - full radii section
+  - full shadows section
+- `danger` and `success` swatches from the visible color list
+- Unused local `TokenTable` / token-row helpers
+
+### Still Visible
+
+- Page header and live theme preview
+- Editable controls for:
+  - `colors.primary`
+  - `colors.secondary`
+  - `colors.accent`
+  - `spacing.gridGap`
+  - `typography.headingFontFamily`
+  - `typography.bodyFontFamily`
+  - `buttons.style`
+  - `buttons.radius`
+- Upcoming-editable swatches for:
+  - `background`
+  - `surface`
+  - `text`
+  - `mutedText`
+  - `border`
+
+### Manual QA
+
+Ran focused browser QA against local `/admin/design`:
+
+- Confirmed the page no longer redirects to login with the existing local auth cookies.
+- Confirmed visible sections are only preview, colors, typography, spacing, and buttons.
+- Confirmed stale `local-site` stat text is gone.
+- Confirmed the upcoming swatch list contains only `background`, `surface`, `text`, `mutedText`, and `border`.
+- Confirmed `danger` and `success` are not displayed.
+- Submitted all six existing editor forms with their current values and confirmed saved states with no error messages.
+- Refreshed `/admin/design` and confirmed all six editor forms still render.
+- Opened `/preview/home` and confirmed HTTP 200.
+
+### Validation
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no Hebrew outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no public renderer/preview/schema/defaults/validate matches
+- RGL full presence scan — passed; matches remain limited to editor-only `GridVisualSectionEditor.tsx`
+- Package diff check — passed; no package changes
+- Media/Drive diff check — passed; no media/Drive changes
+- Theme/design diff check — expected `/admin/design` cleanup only; no theme schema/helper changes
+- Widget schema diff check — passed; no widget schema changes
+- Content Engine diff check — passed; no content engine changes
+
+### Constraints Respected
+
+No new editors, no new routes, no DB/schema changes, no theme schema changes, no
+media/Drive changes, no widget schema changes, no Content Engine changes, no
+packages, and no UI redesign.
+
+### Next Step
+
+Design System Phase 7C — add editors for remaining consumed color tokens:
+`background`, `surface`, `text`, `mutedText`, and `border`, following the
+existing `ColorTokenEditor` pattern.
+
+---
+
+## Session 94 — Design System Phase 7C: Remaining Color Token Editors
+
+### Goal
+
+Add editors for the remaining consumed color tokens on `/admin/design` without
+changing theme schema, DB schema, public renderer logic, media/Drive behavior,
+widget schema, Content Engine code, or packages.
+
+### Files Changed
+
+- `src/lib/cms/site-theme-actions.ts`
+- `src/app/admin/design/page.tsx`
+- `src/lib/theme/normalize-theme.assertions.ts`
+- `src/lib/i18n/he.ts`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Files Added
+
+- `src/app/admin/design/theme/background-color/route.ts`
+- `src/app/admin/design/theme/surface-color/route.ts`
+- `src/app/admin/design/theme/text-color/route.ts`
+- `src/app/admin/design/theme/muted-text-color/route.ts`
+- `src/app/admin/design/theme/border-color/route.ts`
+- `src/components/admin/design/BackgroundColorEditor.tsx`
+- `src/components/admin/design/SurfaceColorEditor.tsx`
+- `src/components/admin/design/TextColorEditor.tsx`
+- `src/components/admin/design/MutedTextColorEditor.tsx`
+- `src/components/admin/design/BorderColorEditor.tsx`
+
+### Implementation
+
+- Added fixed server helpers for:
+  - `updateSiteBackgroundColor`
+  - `updateSiteSurfaceColor`
+  - `updateSiteTextColor`
+  - `updateSiteMutedTextColor`
+  - `updateSiteBorderColor`
+- Added five protected, token-specific POST routes under `/admin/design/theme/*`.
+- Each route hardcodes `local-site`, accepts only its own request body key, and
+  returns the existing `{ ok, error }` JSON pattern.
+- Added five thin `ColorTokenEditor` wrappers matching the existing
+  primary/secondary/accent editor style.
+- Replaced the Phase 7B upcoming-editable swatches with the new editors.
+- Added Hebrew labels/descriptions/errors/success messages in `he.ts`.
+- Added normalization assertions covering invalid fallback and lowercase
+  preservation for `background`, `surface`, `text`, `mutedText`, and `border`.
+
+### Manual QA
+
+Ran focused browser QA against local `/admin/design`:
+
+- Confirmed all 8 color editors render:
+  - primary
+  - secondary
+  - accent
+  - background
+  - surface
+  - text
+  - mutedText
+  - border
+- Changed the five new colors to valid hex values and saved through the UI.
+- Refreshed `/admin/design` and confirmed the saved values persisted.
+- Confirmed the live preview CSS variables reflected the saved values.
+- Opened `/preview/home` and confirmed HTTP 200 plus the same public CSS variable
+  values while the test values were saved.
+- Tested invalid payloads against the new routes:
+  - `red`
+  - `var(--x)`
+  - `url(...)`
+  - `#12`
+  - semicolon injection
+- Confirmed each invalid payload returned HTTP 400 with the expected
+  token-specific error.
+- Restored the original local color values after QA.
+
+### Validation
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- `npx tsx src/lib/theme/normalize-theme.assertions.ts` — passed
+- Hebrew scan — passed; no Hebrew outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no public renderer/preview/schema/defaults/validate matches
+- RGL full presence scan — passed; matches remain limited to editor-only `GridVisualSectionEditor.tsx`
+- Theme/design RGL scan — passed
+- Package diff check — passed; no package changes
+- Media/Drive diff check — passed; no media/Drive changes
+- Widget schema diff check — passed; no widget schema changes
+- Content Engine diff check — passed; no content-engine changes
+
+### Constraints Respected
+
+No schema changes, no DB changes, no media/Drive changes, no widget schema
+changes, no Content Engine changes, no packages, no public renderer changes, no
+generic arbitrary token editor, and no UI redesign.
+
+### Next Step
+
+Design System Phase 7D — decide radius/shadow strategy: keep shadows hidden and
+defer, or add a constrained preset-based shadow editor only with owner approval.
+
+---
+
+## Session 95 — Design System Phase 7D: Radius/Shadow Strategy Decision
+
+### Status
+
+Docs-only session. No application code was created or modified. Produced the
+radius/shadow strategy decision document at `docs/design-radius-shadow-decision.md`.
+
+### Key Finding
+
+All six `radii.*` scale tokens (`--cms-radius-none/sm/md/lg/xl/full`) and both
+shadow tokens (`--cms-shadow-card`, `--cms-shadow-floating`) are emitted by
+`buildCssVars()` but are **not consumed by any public widget**. Hero, CTA, and
+Image widgets use hardcoded Tailwind classes (`rounded-lg`, `shadow-sm`) instead
+of the CSS vars. The only radius CSS var consumed by public widgets is
+`--cms-btn-radius`, already editable via the button tokens section.
+
+### Decision
+
+- `buttons.radius` — remains the only user-facing radius token (no change).
+- `radii.*` scale (6 tokens) — keep hidden. No editor until widgets consume a
+  named radius CSS var.
+- `shadows.card` / `shadows.floating` — keep hidden. No raw CSS string editor.
+  Future option: constrained preset model (none/subtle/card/elevated/hard) that
+  stores a preset key rather than a raw CSS string, once widgets consume the vars.
+
+### Files Created
+
+- `docs/design-radius-shadow-decision.md` — 8-section decision document:
+  purpose, current state tables, radius decision, shadow decision, why not now,
+  future implementation option (preset model + single surface radius token),
+  recommendation summary, and open questions for owner.
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` — bumped to session 95; added Phase 7D
+  completion note with link to decision doc; updated next step to Phase 7E.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Constraints Respected
+
+No schema changes, no DB changes, no media/Drive changes, no widget schema
+changes, no Content Engine changes, no packages, no UI changes, no Hebrew string
+changes.
+
+### Next Step
+
+Design System Phase 7E — branding assets: site logo stored in
+`site_settings.branding` using the existing Drive/media infrastructure;
+`getSiteBranding()` + `updateSiteBranding()` helpers; `LogoBrandingEditor` using
+`MediaAssetPickerModal`; `POST /admin/design/branding/logo` route.
+
+---
+
+## Session 96 — Design System Phase 7E: Site Logo Branding Support
+
+### Goal
+
+Add minimal site logo branding support on `/admin/design` using
+`site_settings.branding.logoMediaAssetId`, existing image media assets, the
+existing media picker, and the public `/media/[assetId]` image route.
+
+### Files Added
+
+- `src/lib/branding/site-branding.ts`
+- `src/lib/branding/site-branding.assertions.ts`
+- `src/lib/cms/site-branding.ts`
+- `src/app/admin/design/branding/logo/route.ts`
+- `src/components/admin/design/LogoBrandingEditor.tsx`
+
+### Files Updated
+
+- `src/app/admin/design/page.tsx`
+- `src/lib/i18n/he.ts`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Implementation
+
+- Added pure branding normalization for known keys:
+  - `siteName`
+  - `tagline`
+  - `logoMediaAssetId`
+  - `faviconMediaAssetId`
+  - `socialImageMediaAssetId`
+- Normalization safely handles `null`, `{}`, and legacy `{ logo: null }`, and
+  preserves unknown branding JSON keys.
+- Added server-only `getSiteBranding(siteSlug)` that reads
+  `site_settings.branding` and returns a normalized safe object.
+- Added server-only `updateSiteLogoMediaAsset({ siteSlug, logoMediaAssetId })`
+  that:
+  - resolves the active site
+  - validates non-null media asset IDs via `getMediaAssetById`
+  - rejects missing or cross-site assets as `media_asset_not_found`
+  - rejects non-image assets as `media_asset_not_image`
+  - updates only `branding.logoMediaAssetId`
+  - preserves existing branding keys and leaves `theme` untouched
+- Added `POST /admin/design/branding/logo`, hardcoded to `local-site`, accepting
+  only `{ logoMediaAssetId: string | null }`.
+- Added `LogoBrandingEditor` client component:
+  - shows current logo via `/media/[assetId]`
+  - opens `MediaAssetPickerModal` filtered to `kind="image"`
+  - saves selected image assets immediately
+  - supports clearing the logo
+  - does not import Supabase or call Drive APIs from the client
+- Integrated a small Branding section into `/admin/design` after the live
+  preview. No public header wiring was added.
+
+### Manual QA
+
+Ran focused browser QA against local `/admin/design`:
+
+- Confirmed the Branding section appears between Preview and Colors.
+- Confirmed the no-logo placeholder appears when no logo is selected.
+- Clicked the logo button and confirmed the media picker modal opens.
+- Confirmed `GET /admin/media/picker?kind=image` returns image assets only.
+- Selected an existing image asset by saving it through the logo route.
+- Refreshed `/admin/design` and confirmed the logo displays as
+  `/media/[assetId]`.
+- Opened `/media/[assetId]` for the selected logo and confirmed HTTP 200.
+- Cleared the logo and confirmed the no-logo placeholder returns after refresh.
+- Tested a missing asset ID and confirmed safe HTTP 400
+  `media_asset_not_found`.
+- No non-image local asset was available, so non-image rejection was verified by
+  code path rather than a live DB row.
+- Confirmed existing theme editor forms still render.
+- Confirmed `/preview/home` still returns HTTP 200.
+- Credential scan found no Drive credential names/tokens in the new branding
+  route/component/helper paths.
+
+### Validation
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- `npx tsx src/lib/branding/site-branding.assertions.ts` — passed
+- Hebrew scan — passed; no Hebrew outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no public renderer/preview/schema/defaults/validate matches
+- RGL full presence scan — passed; matches remain limited to editor-only `GridVisualSectionEditor.tsx`
+- Package diff check — passed; no package changes
+- Media/Drive diff check — passed; no upload/sync semantic changes
+- Theme/design diff check — expected design page/component/route changes only; no theme schema changes
+- Widget schema diff check — passed; no widget schema changes
+- Content Engine diff check — passed; no content-engine changes
+- Credential exposure scan — passed for new branding/design paths
+
+### Constraints Respected
+
+No DB/schema changes, no theme schema changes, no widget schema changes, no
+media upload/sync semantic changes, no Content Engine changes, no packages, no
+favicon/social image work, no public renderer/header wiring, and no UI redesign.
+
+### Next Step
+
+Design System Phase 7F — design/branding QA pass: theme token persistence, logo
+select/clear persistence, media route rendering, public preview sanity, and
+credential exposure checks.
+
+---
+
+## Session 97 — Design System Phase 7F: Design/Branding QA Pass
+
+### Goal
+
+Run a full QA pass after the site logo branding support work and fix only
+small/medium bugs found.
+
+### Automated Validation
+
+Passed:
+
+- `npx tsx src/lib/branding/site-branding.assertions.ts`
+- `npx tsx src/lib/theme/normalize-theme.assertions.ts`
+- `npx next typegen`
+- `npx tsc --noEmit`
+- `npm run build`
+
+Scans passed:
+
+- Hebrew scan — no Hebrew outside `src/lib/i18n/he.ts`
+- RGL boundary scan — no RGL in public renderer/preview/schema/defaults/validate
+- RGL full presence scan — RGL remains limited to editor-only
+  `GridVisualSectionEditor.tsx`
+- Package diff check — no package changes
+- Media/Drive diff check — no upload/sync semantic changes
+- Widget schema diff check — no widget schema changes
+- Content Engine diff check — no content-engine changes
+- Credential exposure scan for branding/design paths — no credential-like fields
+
+### Code Audit
+
+Reviewed the Phase 7E branding implementation:
+
+- `normalizeSiteBranding()` handles `null`, empty objects, legacy keys, and
+  trims known string values while preserving unknown branding keys.
+- `getSiteBranding()` reads `site_settings.branding` and returns a safe
+  normalized fallback when settings are missing.
+- `updateSiteLogoMediaAsset()` preserves `theme`, preserves existing branding
+  keys, validates same-site media assets, and rejects missing/non-image assets
+  with stable errors.
+- `POST /admin/design/branding/logo` hardcodes `local-site`, accepts only
+  `{ logoMediaAssetId: string | null }`, and returns safe JSON.
+- `LogoBrandingEditor` imports no Supabase or Drive APIs, uses the existing
+  image-filtered media picker, displays the selected logo via `/media/[assetId]`,
+  and uses Hebrew labels from `he.ts`.
+- `/admin/design` renders the Branding section without reintroducing stale
+  warning/stat cards, radii/shadows, or duplicate token tables.
+
+### Manual / Browser QA
+
+Browser automation was run against local `/admin/design` using the temporary
+Playwright runtime. The pass verified:
+
+- `/admin/design` loads with the expected 11 editor forms.
+- Removed Phase 7B clutter remains absent by token scan.
+- All 8 color editors save and reload valid values:
+  `primary`, `secondary`, `accent`, `background`, `surface`, `text`,
+  `mutedText`, `border`.
+- Invalid color route payloads (`red`, `var(...)`, `url(...)`, `#12`,
+  bad hex, semicolon injection) return safe HTTP 400 responses.
+- Typography heading/body fonts save and reload.
+- Grid gap saves and reloads.
+- Button style/radius save and reload, and the preview `data-cms-button-style`
+  attribute updates.
+
+The local browser session was accidentally logged out while narrowing a logo
+picker selector, so the remaining authenticated UI checks could not be driven
+through the browser in that same session. Follow-up DB/server-route checks were
+run instead:
+
+- Restored the local theme to default values after the QA edits.
+- Set and cleared `site_settings.branding.logoMediaAssetId` against an existing
+  local image media asset.
+- Confirmed logo persistence and clearing in `site_settings.branding`.
+- Confirmed `/media/[assetId]` returns HTTP 200 image bytes for the selected
+  asset.
+- Confirmed response headers did not expose credential-like fields.
+
+The Image/Hero inspector media picker regression was not fully re-driven in the
+browser during this pass after the admin session was invalidated. The relevant
+editor files were audited and no related code changes were made.
+
+### Bugs Found / Fixed
+
+No implementation bugs were found. No code bugfixes were required.
+
+One QA-script issue was found: the first generic `button` selector on
+`/admin/design` targeted the admin shell logout button instead of the logo
+chooser. This affected only the QA session, not application code.
+
+### Files Changed
+
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+No application source changes were made in Session 97.
+
+### Constraints Respected
+
+No packages, no DB/schema changes, no theme schema changes, no widget schema
+changes, no Content Engine changes, no media upload/sync semantic changes, no
+new branding features, no favicon/social image, and no UI redesign.
+
+### Next Step
+
+Pause for owner decision:
+
+1. Continue Design System with favicon/social image.
+2. Return to Content Engine binding planning.
+3. Start UX architecture planning based on the Claude Design mockups.
+
+---
+
+## Session 98 — Editor UX Architecture Plan
+
+### Goal
+
+Docs-only session. Translate the Claude Design handoff archives (two zip files)
+into an implementation-agnostic UX architecture plan for the future visual editor.
+No application code was created or modified.
+
+### Archives Inspected
+
+**Archive 1 — `Visual CMS-handoff.zip`:**
+- `editor.jsx` — full editor composition (5-region layout)
+- `editor-chrome.jsx` — `TopToolbar` + `WidgetsPanel` components
+- `editor-panels.jsx` — `PropertiesPanel` (3-tab inspector) + `SectionsDock`
+- `editor-data.jsx` — widget category catalog + page/section data
+- `school-canvas.jsx` — live school site preview with hover/select overlays
+- `design-canvas.jsx` — Figma-like pan/zoom artboard canvas (prototype tooling)
+- `app.jsx` — three editor theme variants (light, pro, soft)
+
+**Archive 2 — `Visual CMS-handoff (1).zip`:**
+- `home.jsx` — Canva-like project dashboard (separate from editor)
+- `home-data.jsx` — create-tile catalog (12 types) + projects/teams/designs data
+
+### Key UX Patterns Extracted
+
+- **Five editor regions**: top app bar, right widget panel, center canvas,
+  left inspector, bottom sections dock.
+- **Top bar**: logo, page breadcrumb, undo/redo, device toggle, zoom, collaborator
+  avatars, preview, publish, auto-save indicator.
+- **Widget library**: 6 categories (Basic, Media, General, Forms, Social,
+  Advanced), searchable, accordion, drag-to-canvas model.
+- **Pro variant icon rail**: Widgets / Layers / Media / Pages / Settings.
+- **Inspector**: 3 tabs — Content (text/tag/link/align), Design (font/size/color),
+  Advanced (padding/margin/responsive/animation/custom CSS).
+- **Sections dock**: horizontal thumbnail strip, draggable to reorder, section
+  count, "New Section" button.
+- **Dashboard** (Archive 2): Canva-style project library, separate surface from
+  the editor; 12 create-tile types.
+
+### Files Created
+
+- `docs/editor-ux-architecture-plan.md` — 19-section plan covering:
+  1. Purpose
+  2. Source material reviewed
+  3. Core UX direction
+  4. Non-negotiable architecture constraints
+  5. Proposed future editor regions (7 named regions)
+  6. Canvas model
+  7. RGL strategy and escape hatches
+  8. Nested layouts / grid inside grid
+  9. Layers / overlap / z-index
+  10. Sticky/fixed behavior
+  11. Animations
+  12. Inspector model
+  13. Navigator/layers model
+  14. Content Engine integration
+  15. Media/theme/branding integration
+  16. Implementation roadmap (7 UX phases)
+  17. Non-goals
+  18. Open questions for owner (10 questions)
+  19. Recommendation
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` — bumped to session 98, added Phase 1 completion
+  note with doc link, updated next step to UX Phase 2 or Content Engine Phase 4B.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Key Architectural Recommendations
+
+- **Do not implement the redesign immediately.** Extract editor state and split
+  component boundaries first (Phases 2–3) so Phase 6 (visual redesign) becomes
+  a shell swap rather than an architectural overhaul.
+- **Keep RGL as the current adapter.** It is containable; the adapter pattern
+  works. Replacing it before boundaries are cleaner would be a distraction.
+- **Schema-first for all advanced features.** Overlay, sticky, animation, and
+  nested layouts must be modeled in `schema.ts` before any editor UI is added.
+- **Inspector must become modular.** Three tabs (content/design/advanced) with
+  per-widget-type content editors, stable prop-mutation callbacks, and Hebrew
+  labels centralized.
+- **Content Engine binding appears in inspector Advanced tab,** not as a
+  separate admin CPT screen.
+
+### Constraints Respected
+
+No schema changes, no DB changes, no media/Drive changes, no widget schema
+changes, no Content Engine changes, no packages, no UI changes, no Hebrew string
+changes.
+
+### Next Step
+
+UX Phase 2 — component boundary map: identify which current editor components
+are safely replaceable (UI-only) vs. which contain core logic. Produce
+`docs/editor-component-boundary-map.md`. No code changes in that phase.
+
+Alternatively: Content Engine Phase 4B — editor binding prototype (pending
+owner decision on content entry vs. template editing UX model).
+
+---
+
+## Session 99 — Editor UX Phase 2: Component Boundary Map
+
+### Goal
+
+Docs-only session. Classify every editor-related source file by its replaceability
+boundary to guide future refactoring and the eventual UX redesign. No application
+code was created or modified.
+
+### Files Read (not modified)
+
+`src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx`,
+`src/components/admin/pages/visual-editor/GridVisualEditor.tsx`,
+`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`,
+`src/components/admin/pages/WidgetPropsEditor.tsx`,
+`src/lib/grid-cms/editor-utils.ts`,
+`src/lib/grid-cms/adapters/rgl-adapter.ts`,
+`src/lib/grid-cms/adapters/rgl-types.ts`,
+`src/app/admin/pages/[pageId]/editor/page.tsx`,
+`src/app/admin/pages/[pageId]/layout/route.ts`
+
+### Files Created
+
+- `docs/editor-component-boundary-map.md` — 13-section boundary classification for
+  all editor-related files; classification legend, full component inventory table,
+  detailed analysis of the three hybrid components, proposed `usePageEditorState`
+  API, and critical invariants.
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` — bumped to session 99, added Phase 2 completion
+  note with doc link, updated next step to UX Phase 3.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Classification Summary
+
+| Category | Examples |
+|----------|---------|
+| 🎨 UI-only/replaceable | `GridPageRenderer`, `SectionRenderer`, `WidgetRenderer`, `GridVisualEditor` panel UI |
+| 🔒 Core logic/preserve | `editor-utils.ts`, `schema.ts`, `defaults.ts`, `widgets.ts`, `validate.ts`, `he.ts` |
+| ⚠️ Hybrid/must split | `VisualPageEditorShell.tsx`, `GridVisualSectionEditor.tsx`, `WidgetPropsEditor.tsx` |
+| 🔌 Adapter/isolate | `rgl-adapter.ts`, `rgl-types.ts`, `rgl-adapter.assertions.ts` |
+| 🌐 Server boundary | `editor/page.tsx`, layout/publish/archive/duplicate routes |
+
+### Key Findings
+
+- **`VisualPageEditorShell.tsx` has 9 mixed responsibilities**: page chrome, widget
+  library panel, inspector orchestration, canvas area, selection state, breakpoint/zoom
+  state, dirty guard, save request, and all layout mutation callbacks. Must be split
+  into `usePageEditorState.ts` (hook) + one presenter + 4 region components before
+  the redesign.
+- **`GridVisualSectionEditor.tsx`**: RGL import and CSS import must stay here only;
+  `onLayoutChange` must call `applyRglLayoutToSection` before propagating (never
+  store raw `x/y/w/h`); `arePlacementsEqual` guard must not be removed.
+  `clampPlacementsToColumns` duplicates `clampPlacementToColumnCount` from
+  `editor-utils.ts` — consolidate in Phase 3.
+- **`WidgetPropsEditor.tsx`**: `pickerOpen` and `previewStatus` states belong inside
+  per-widget form components; do not add Content Engine binding UI before the split.
+- **Duplicate save path in `GridVisualEditor.tsx`**: a second independent `handleSave`
+  exists in the panel variant. Must be removed before extracting `usePageEditorState`.
+
+### Proposed `usePageEditorState` API (Phase 3 target)
+
+Single hook returning typed state + actions including `layout`, `selectedSectionId`,
+`selectedWidgetId`, `activeBreakpoint`, `zoom`, `isDirty`, `saveStatus`, and mutation
+actions (`addWidget`, `deleteWidget`, `updateWidgetProps`, `addSection`,
+`removeSection`, `updateSectionSettings`, `copyBreakpointLayout`, `saveDraft`,
+`canLeave`). All layout mutations delegate to `editor-utils.ts`.
+
+### Constraints Respected
+
+No schema changes, no DB changes, no media/Drive changes, no widget schema changes,
+no Content Engine changes, no packages, no UI changes, no Hebrew string changes,
+no code modified.
+
+### Next Step
+
+**UX Phase 3** — create `src/components/admin/pages/visual-editor/usePageEditorState.ts`;
+refactor `VisualPageEditorShell.tsx` to consume the hook; remove duplicate
+`handleSave` from `GridVisualEditor.tsx`; verify dirty/save behavior unchanged. No
+visual redesign.
+

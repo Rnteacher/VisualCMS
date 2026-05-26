@@ -1,58 +1,22 @@
 import type { CSSProperties, ReactNode } from "react";
 import { connection } from "next/server";
 import { AccentColorEditor } from "@/components/admin/design/AccentColorEditor";
+import { BackgroundColorEditor } from "@/components/admin/design/BackgroundColorEditor";
+import { BorderColorEditor } from "@/components/admin/design/BorderColorEditor";
 import { ButtonTokensEditor } from "@/components/admin/design/ButtonTokensEditor";
 import { GridGapEditor } from "@/components/admin/design/GridGapEditor";
+import { LogoBrandingEditor } from "@/components/admin/design/LogoBrandingEditor";
+import { MutedTextColorEditor } from "@/components/admin/design/MutedTextColorEditor";
 import { PrimaryColorEditor } from "@/components/admin/design/PrimaryColorEditor";
 import { SecondaryColorEditor } from "@/components/admin/design/SecondaryColorEditor";
+import { SurfaceColorEditor } from "@/components/admin/design/SurfaceColorEditor";
+import { TextColorEditor } from "@/components/admin/design/TextColorEditor";
 import { TypographyFontsEditor } from "@/components/admin/design/TypographyFontsEditor";
 import { ThemeVariables } from "@/components/theme/ThemeVariables";
+import { getSiteBranding } from "@/lib/cms/site-branding";
 import { getSiteTheme } from "@/lib/cms/site-theme";
 import { he } from "@/lib/i18n/he";
 import type { ButtonStyle, SiteTheme } from "@/lib/theme";
-
-type TokenRow = {
-  token: string;
-  value: string | number;
-};
-
-function tokenRows(tokens: object): TokenRow[] {
-  return Object.entries(tokens).map(([token, value]) => ({
-    token,
-    value: String(value),
-  }));
-}
-
-function TokenTable({
-  rows,
-}: {
-  rows: TokenRow[];
-}) {
-  return (
-    <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-      <table className="w-full text-right text-sm">
-        <thead className="bg-zinc-50 text-xs font-semibold text-zinc-500">
-          <tr>
-            <th className="px-4 py-3">{he.admin.design.token}</th>
-            <th className="px-4 py-3">{he.admin.design.value}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-100">
-          {rows.map((row) => (
-            <tr key={row.token}>
-              <td className="px-4 py-3 font-mono text-xs text-zinc-700">
-                {row.token}
-              </td>
-              <td className="px-4 py-3 font-mono text-xs text-zinc-950">
-                {row.value}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 function Section({
   children,
@@ -66,41 +30,6 @@ function Section({
       <h2 className="text-xl font-semibold text-zinc-950">{title}</h2>
       {children}
     </section>
-  );
-}
-
-const READ_ONLY_COLOR_TOKENS = [
-  "background",
-  "surface",
-  "text",
-  "mutedText",
-  "border",
-  "danger",
-  "success",
-] as const;
-
-function ReadOnlyColorTokens({ colors }: { colors: SiteTheme["colors"] }) {
-  return (
-    <div className="grid gap-3 md:grid-cols-2">
-      {READ_ONLY_COLOR_TOKENS.map((token) => (
-        <div
-          className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-4"
-          key={token}
-        >
-          <div className="min-w-0">
-            <p className="font-mono text-xs text-zinc-500">{token}</p>
-            <p className="mt-1 font-mono text-sm text-zinc-950">
-              {colors[token]}
-            </p>
-          </div>
-          <div
-            className="h-10 w-10 shrink-0 rounded-md border border-zinc-200"
-            style={{ backgroundColor: colors[token] }}
-            title={colors[token]}
-          />
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -188,26 +117,10 @@ function ThemePreview({ theme }: { theme: SiteTheme }) {
 export default async function AdminDesignPage() {
   await connection();
 
-  const theme = await getSiteTheme("local-site");
-
-  const typographyRows = [
-    {
-      token: he.admin.design.labels.headingFontFamily,
-      value: theme.typography.headingFontFamily,
-    },
-    {
-      token: he.admin.design.labels.bodyFontFamily,
-      value: theme.typography.bodyFontFamily,
-    },
-    {
-      token: he.admin.design.labels.baseFontSizeRem,
-      value: theme.typography.baseFontSizeRem,
-    },
-    {
-      token: he.admin.design.labels.headingScale,
-      value: theme.typography.headingScale,
-    },
-  ];
+  const [theme, branding] = await Promise.all([
+    getSiteTheme("local-site"),
+    getSiteBranding("local-site"),
+  ]);
 
   return (
     <div className="space-y-10" dir="rtl">
@@ -221,32 +134,16 @@ export default async function AdminDesignPage() {
         <p className="mt-4 text-sm leading-7 text-zinc-600">
           {he.admin.design.description}
         </p>
-        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-900">
-          {he.admin.design.readOnlyNote} {he.admin.design.noEditingYet}
-        </p>
       </div>
-
-      <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-lg border border-zinc-200 bg-white p-4">
-          <p className="text-xs font-semibold text-zinc-500">
-            {he.admin.design.activeTheme}
-          </p>
-          <p className="mt-2 text-lg font-semibold text-zinc-950">
-            local-site
-          </p>
-        </div>
-        <div className="rounded-lg border border-zinc-200 bg-white p-4">
-          <p className="text-xs font-semibold text-zinc-500">
-            {he.admin.design.version}
-          </p>
-          <p className="mt-2 text-lg font-semibold text-zinc-950">
-            {theme.version}
-          </p>
-        </div>
-      </section>
 
       <Section title={he.admin.design.preview}>
         <ThemePreview theme={theme} />
+      </Section>
+
+      <Section title={he.admin.design.branding}>
+        <LogoBrandingEditor
+          initialLogoMediaAssetId={branding.logoMediaAssetId}
+        />
       </Section>
 
       <Section title={he.admin.design.colors}>
@@ -259,12 +156,15 @@ export default async function AdminDesignPage() {
             initialSecondaryColor={theme.colors.secondary}
           />
           <AccentColorEditor initialAccentColor={theme.colors.accent} />
-        </div>
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-zinc-600">
-            {he.admin.design.readOnlyColors}
-          </h3>
-          <ReadOnlyColorTokens colors={theme.colors} />
+          <BackgroundColorEditor
+            initialBackgroundColor={theme.colors.background}
+          />
+          <SurfaceColorEditor initialSurfaceColor={theme.colors.surface} />
+          <TextColorEditor initialTextColor={theme.colors.text} />
+          <MutedTextColorEditor
+            initialMutedTextColor={theme.colors.mutedText}
+          />
+          <BorderColorEditor initialBorderColor={theme.colors.border} />
         </div>
       </Section>
 
@@ -273,20 +173,10 @@ export default async function AdminDesignPage() {
           initialHeadingFontFamily={theme.typography.headingFontFamily}
           initialBodyFontFamily={theme.typography.bodyFontFamily}
         />
-        <TokenTable rows={typographyRows} />
-      </Section>
-
-      <Section title={he.admin.design.radii}>
-        <TokenTable rows={tokenRows(theme.radii)} />
       </Section>
 
       <Section title={he.admin.design.spacing}>
         <GridGapEditor initialGridGap={theme.spacing.gridGap} />
-        <TokenTable rows={tokenRows(theme.spacing)} />
-      </Section>
-
-      <Section title={he.admin.design.shadows}>
-        <TokenTable rows={tokenRows(theme.shadows)} />
       </Section>
 
       <Section title={he.admin.design.buttons}>
@@ -294,7 +184,6 @@ export default async function AdminDesignPage() {
           initialButtonStyle={theme.buttons.style}
           initialButtonRadius={theme.buttons.radius}
         />
-        <TokenTable rows={tokenRows(theme.buttons)} />
       </Section>
     </div>
   );

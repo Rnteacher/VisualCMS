@@ -29,6 +29,31 @@ type UpdateSiteAccentColorInput = {
   accentColor: string;
 };
 
+type UpdateSiteBackgroundColorInput = {
+  siteSlug: string;
+  backgroundColor: string;
+};
+
+type UpdateSiteSurfaceColorInput = {
+  siteSlug: string;
+  surfaceColor: string;
+};
+
+type UpdateSiteTextColorInput = {
+  siteSlug: string;
+  textColor: string;
+};
+
+type UpdateSiteMutedTextColorInput = {
+  siteSlug: string;
+  mutedTextColor: string;
+};
+
+type UpdateSiteBorderColorInput = {
+  siteSlug: string;
+  borderColor: string;
+};
+
 export type UpdateSiteGridGapResult =
   | { ok: true }
   | { ok: false; error: string };
@@ -42,6 +67,26 @@ export type UpdateSiteSecondaryColorResult =
   | { ok: false; error: string };
 
 export type UpdateSiteAccentColorResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export type UpdateSiteBackgroundColorResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export type UpdateSiteSurfaceColorResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export type UpdateSiteTextColorResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export type UpdateSiteMutedTextColorResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export type UpdateSiteBorderColorResult =
   | { ok: true }
   | { ok: false; error: string };
 
@@ -105,6 +150,26 @@ function normalizeSecondaryColorInput(value: unknown): string | null {
 }
 
 function normalizeAccentColorInput(value: unknown): string | null {
+  return normalizePrimaryColorInput(value);
+}
+
+function normalizeBackgroundColorInput(value: unknown): string | null {
+  return normalizePrimaryColorInput(value);
+}
+
+function normalizeSurfaceColorInput(value: unknown): string | null {
+  return normalizePrimaryColorInput(value);
+}
+
+function normalizeTextColorInput(value: unknown): string | null {
+  return normalizePrimaryColorInput(value);
+}
+
+function normalizeMutedTextColorInput(value: unknown): string | null {
+  return normalizePrimaryColorInput(value);
+}
+
+function normalizeBorderColorInput(value: unknown): string | null {
   return normalizePrimaryColorInput(value);
 }
 
@@ -262,6 +327,113 @@ export async function updateSiteAccentColor({
       colors: {
         ...theme.colors,
         accent: normalizedAccentColor,
+      },
+    }),
+  });
+}
+
+export async function updateSiteBackgroundColor({
+  siteSlug,
+  backgroundColor,
+}: UpdateSiteBackgroundColorInput): Promise<UpdateSiteBackgroundColorResult> {
+  const normalizedBackgroundColor =
+    normalizeBackgroundColorInput(backgroundColor);
+  if (!normalizedBackgroundColor) {
+    return { ok: false, error: "invalid_background_color" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      colors: {
+        ...theme.colors,
+        background: normalizedBackgroundColor,
+      },
+    }),
+  });
+}
+
+export async function updateSiteSurfaceColor({
+  siteSlug,
+  surfaceColor,
+}: UpdateSiteSurfaceColorInput): Promise<UpdateSiteSurfaceColorResult> {
+  const normalizedSurfaceColor = normalizeSurfaceColorInput(surfaceColor);
+  if (!normalizedSurfaceColor) {
+    return { ok: false, error: "invalid_surface_color" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      colors: {
+        ...theme.colors,
+        surface: normalizedSurfaceColor,
+      },
+    }),
+  });
+}
+
+export async function updateSiteTextColor({
+  siteSlug,
+  textColor,
+}: UpdateSiteTextColorInput): Promise<UpdateSiteTextColorResult> {
+  const normalizedTextColor = normalizeTextColorInput(textColor);
+  if (!normalizedTextColor) {
+    return { ok: false, error: "invalid_text_color" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      colors: {
+        ...theme.colors,
+        text: normalizedTextColor,
+      },
+    }),
+  });
+}
+
+export async function updateSiteMutedTextColor({
+  siteSlug,
+  mutedTextColor,
+}: UpdateSiteMutedTextColorInput): Promise<UpdateSiteMutedTextColorResult> {
+  const normalizedMutedTextColor =
+    normalizeMutedTextColorInput(mutedTextColor);
+  if (!normalizedMutedTextColor) {
+    return { ok: false, error: "invalid_muted_text_color" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      colors: {
+        ...theme.colors,
+        mutedText: normalizedMutedTextColor,
+      },
+    }),
+  });
+}
+
+export async function updateSiteBorderColor({
+  siteSlug,
+  borderColor,
+}: UpdateSiteBorderColorInput): Promise<UpdateSiteBorderColorResult> {
+  const normalizedBorderColor = normalizeBorderColorInput(borderColor);
+  if (!normalizedBorderColor) {
+    return { ok: false, error: "invalid_border_color" };
+  }
+
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      colors: {
+        ...theme.colors,
+        border: normalizedBorderColor,
       },
     }),
   });

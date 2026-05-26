@@ -75,6 +75,64 @@ function assertNotEqual<T>(label: string, actual: T, rejected: T): void {
 {
   const theme = normalizeSiteTheme({
     version: 1,
+    colors: {
+      background: "var(--cms-color-background)",
+      surface: "url(https://example.test/surface)",
+      text: "red",
+      mutedText: "#12",
+      border: "#123456; color: red",
+    },
+  });
+
+  assertEqual(
+    "invalid background color falls back",
+    theme.colors.background,
+    DEFAULT_THEME.colors.background,
+  );
+  assertEqual(
+    "invalid surface color falls back",
+    theme.colors.surface,
+    DEFAULT_THEME.colors.surface,
+  );
+  assertEqual(
+    "invalid text color falls back",
+    theme.colors.text,
+    DEFAULT_THEME.colors.text,
+  );
+  assertEqual(
+    "invalid muted text color falls back",
+    theme.colors.mutedText,
+    DEFAULT_THEME.colors.mutedText,
+  );
+  assertEqual(
+    "invalid border color falls back",
+    theme.colors.border,
+    DEFAULT_THEME.colors.border,
+  );
+}
+
+{
+  const theme = normalizeSiteTheme({
+    version: 1,
+    colors: {
+      background: "#ABC",
+      surface: "#DEFDEF",
+      text: "#123",
+      mutedText: "#456789",
+      border: "#C0B",
+    },
+  });
+
+  assertEqual("background color lowercases", theme.colors.background, "#abc");
+  assertEqual("surface color lowercases", theme.colors.surface, "#defdef");
+  assertEqual("text color lowercases", theme.colors.text, "#123");
+  assertEqual("muted text color lowercases", theme.colors.mutedText, "#456789");
+  assertEqual("border color lowercases", theme.colors.border, "#c0b");
+}
+
+{
+  const theme = normalizeSiteTheme({
+    version: 1,
     typography: {
       headingFontFamily: "Comic Sans MS",
       bodyFontFamily: "'Rubik', sans-serif",

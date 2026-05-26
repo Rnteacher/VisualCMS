@@ -2,7 +2,7 @@
 
 > This document is intentionally concise. Historical session details live in [SESSION_ARCHIVE.md](SESSION_ARCHIVE.md). Recovery procedures and OAuth setup live in [RECOVERY_NOTES.md](RECOVERY_NOTES.md). Reusable validation commands live in [VALIDATION_COMMANDS.md](VALIDATION_COMMANDS.md).
 
-Updated: 2026-05-25 (session 91 / public media delivery bugfix: selected Image/Hero media assets render in public preview through `/media/[assetId]`)
+Updated: 2026-05-26 (session 99 / Editor UX Phase 2: docs/editor-component-boundary-map.md created)
 
 ---
 
@@ -99,10 +99,16 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 | `/admin/media/[assetId]/thumbnail` | Dynamic GET | Server-side thumbnail proxy — fetches image bytes from Drive via OAuth, returns `Content-Type` + `Cache-Control: private, max-age=300`; image/* only |
 | `/media/[assetId]` | Dynamic GET | Public image delivery route for published media assets; streams image bytes from Drive server-side with public cache headers |
 | `/admin/design` | Dynamic | Theme/branding admin |
+| `/admin/design/branding/logo` | Dynamic POST | Edit `site_settings.branding.logoMediaAssetId` |
 | `/admin/design/theme/grid-gap` | Dynamic POST | Edit spacing.gridGap |
 | `/admin/design/theme/primary-color` | Dynamic POST | Edit colors.primary |
 | `/admin/design/theme/secondary-color` | Dynamic POST | Edit colors.secondary |
 | `/admin/design/theme/accent-color` | Dynamic POST | Edit colors.accent |
+| `/admin/design/theme/background-color` | Dynamic POST | Edit colors.background |
+| `/admin/design/theme/surface-color` | Dynamic POST | Edit colors.surface |
+| `/admin/design/theme/text-color` | Dynamic POST | Edit colors.text |
+| `/admin/design/theme/muted-text-color` | Dynamic POST | Edit colors.mutedText |
+| `/admin/design/theme/border-color` | Dynamic POST | Edit colors.border |
 | `/admin/design/theme/typography-fonts` | Dynamic POST | Edit heading/body font-family |
 | `/admin/design/theme/button-tokens` | Dynamic POST | Edit buttons.style and buttons.radius |
 | `/preview/[slug]` | Dynamic | Public page preview (published only) |
@@ -112,8 +118,9 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 ### Theme / Branding Status
 
 - Theme stored in `site_settings.theme` (JSONB) for `local-site`
+- Branding stored separately in `site_settings.branding` (JSONB); `/admin/design` can select/clear a site logo via `logoMediaAssetId` using the existing media picker and `/media/[assetId]`
 - `ThemeVariables` server component (`src/components/theme/ThemeVariables.tsx`) injects `--cms-*` CSS custom properties and `data-cms-button-style` attribute
-- Editable tokens: `colors.primary`, `colors.secondary`, `colors.accent`, `spacing.gridGap`, `typography.headingFontFamily`, `typography.bodyFontFamily`, `buttons.style`, `buttons.radius`
+- Editable tokens: `colors.primary`, `colors.secondary`, `colors.accent`, `colors.background`, `colors.surface`, `colors.text`, `colors.mutedText`, `colors.border`, `spacing.gridGap`, `typography.headingFontFamily`, `typography.bodyFontFamily`, `buttons.style`, `buttons.radius`
 - Font-family allowlist: `'Heebo'`, `'Assistant'`, `'Rubik'`, `'Varela Round'`, `'Secular One'`, `'Alef'`, `'Noto Sans Hebrew'` — all Hebrew-compatible
 - Approved font allowlist is statically loaded with `next/font/google`; `--cms-font-heading` and `--cms-font-body` map stored tokens to loaded font variable stacks with safe fallbacks
 - Public preview and widgets consume theme background/surface/text/muted/border tokens where the existing UI already had equivalent hard-coded roles
@@ -232,7 +239,13 @@ Drive Phase 4A–4B are complete. The server-only Drive config scaffold is in pl
 
 Drive Phases 4A–4G are complete (Drive media MVP functionally done). Content Engine Phases 1–4A are complete — see [`../content-engine-plan.md`](../content-engine-plan.md). Core decision recorded: **the content engine should be editor-first, not admin-schema-first**. Type foundation in `src/lib/content-engine/`; DB foundation in `supabase/migrations/20260525120000_content_engine_foundation.sql`; CRUD helpers in `src/lib/cms/content-engine.ts`; protected smoke route at `POST /admin/content-engine/smoke`.
 
-Next recommended step: **Design System Phase 7A** — audit `/admin/design` and decide which displayed branding/theme values should be editable, hidden, or derived before implementing more editors.
+Design System Phase 7A (audit) is complete — see `docs/design-system-audit.md` for the full inventory, decision rule, and recommended roadmap for Phases 7B–7F. Design System Phase 7B cleanup is complete. Design System Phase 7C is complete: `/admin/design` now edits all consumed color tokens (`primary`, `secondary`, `accent`, `background`, `surface`, `text`, `mutedText`, `border`) through fixed token-specific routes. Design System Phase 7D is complete: radius/shadow strategy decided — see `docs/design-radius-shadow-decision.md`. Design System Phase 7E is complete: `site_settings.branding.logoMediaAssetId` can be selected/cleared from existing image media assets on `/admin/design`. Design System Phase 7F QA is complete: automated validation/scans passed, token save/reload and logo media route checks passed, and no implementation bugfixes were required.
+
+Editor UX Architecture Plan (Phase 1) is complete — see `docs/editor-ux-architecture-plan.md`. The plan translates the Claude Design handoff archives into a 19-section implementation-agnostic architecture covering editor regions, canvas model, RGL strategy, nested layouts, overlay/layers, sticky/fixed, animations, inspector model, navigator, Content Engine integration, and a 7-phase implementation roadmap.
+
+Editor UX Phase 2 is complete — see `docs/editor-component-boundary-map.md`. Every editor-related source file is classified as 🎨 UI-only/replaceable, 🔒 core logic/preserve, ⚠️ hybrid/must split, 🔌 adapter/isolate, or 🌐 server boundary. The three hybrid components requiring a split before any redesign are `VisualPageEditorShell.tsx` (9 mixed responsibilities), `GridVisualSectionEditor.tsx` (RGL+layout logic mixed with canvas chrome), and `WidgetPropsEditor.tsx` (media URL resolution and picker state mixed with form fields). A duplicate save path in `GridVisualEditor.tsx` was identified and must be removed before the state abstraction.
+
+Next recommended step: **UX Phase 3** — extract `usePageEditorState` hook from `VisualPageEditorShell.tsx`; remove the duplicate `handleSave` from `GridVisualEditor.tsx`; no visual redesign. Alternatively: **Content Engine Phase 4B** — editor binding prototype (owner decision needed on content entry vs. template editing UX).
 
 UX redesign and full CPT/template builders remain explicitly deferred — see `content-engine-plan.md` §12.
 
