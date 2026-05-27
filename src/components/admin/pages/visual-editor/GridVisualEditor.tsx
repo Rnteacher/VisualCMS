@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { getBreakpointColumnCount } from "@/lib/grid-cms/editor-utils";
-import type { BreakpointName, GridPageLayout, GridSection } from "@/lib/grid-cms/schema";
+import type {
+  BreakpointName,
+  GridPageLayout,
+  GridSection,
+} from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
 import { GridVisualSectionEditor } from "./GridVisualSectionEditor";
 
@@ -14,10 +17,7 @@ const BREAKPOINT_MAX_WIDTH_PX: Record<BreakpointName, number | null> = {
   mobile: 390,
 };
 
-type SaveStatus = "idle" | "saving" | "success" | "error";
-
 type Props = {
-  pageId: string;
   initialLayout: GridPageLayout;
   layout?: GridPageLayout;
   onLayoutChange?: (nextLayout: GridPageLayout) => void;
@@ -28,11 +28,9 @@ type Props = {
   activeBreakpoint?: BreakpointName;
   zoom?: 100 | 75 | 50;
   variant?: "panel" | "canvas";
-  hideSaveControls?: boolean;
 };
 
 export function GridVisualEditor({
-  pageId,
   initialLayout,
   layout: controlledLayout,
   onLayoutChange,
@@ -43,12 +41,9 @@ export function GridVisualEditor({
   activeBreakpoint = "desktop",
   zoom = 100,
   variant = "panel",
-  hideSaveControls = false,
 }: Props) {
-  const router = useRouter();
   const [localLayout, setLocalLayout] =
     useState<GridPageLayout>(initialLayout);
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const t = he.admin.pages.detail.visualEditor;
   const fullT = he.admin.pages.detail.fullScreenEditor;
   const breakpointT = fullT.breakpointSwitcher;
@@ -64,7 +59,6 @@ export function GridVisualEditor({
 
   useEffect(() => {
     setLocalLayout(initialLayout);
-    setSaveStatus("idle");
   }, [initialLayout]);
 
   function handleSectionChange(sectionId: string, nextSection: GridSection) {
@@ -80,36 +74,14 @@ export function GridVisualEditor({
     } else {
       setLocalLayout(updateLayout);
     }
-
-    setSaveStatus("idle");
-  }
-
-  async function handleSave() {
-    setSaveStatus("saving");
-
-    try {
-      const response = await fetch(`/admin/pages/${pageId}/layout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ layout }),
-      });
-      const result = (await response.json()) as { ok?: boolean };
-
-      if (!response.ok || !result.ok) {
-        setSaveStatus("error");
-        return;
-      }
-
-      setSaveStatus("success");
-      router.refresh();
-    } catch {
-      setSaveStatus("error");
-    }
   }
 
   // Device frame label for canvas variant.
   const deviceFrameLabel = (() => {
-    const parts: string[] = [breakpointT[activeBreakpoint], `${cols} ${canvasPreviewT.columnsLabel}`];
+    const parts: string[] = [
+      breakpointT[activeBreakpoint],
+      `${cols} ${canvasPreviewT.columnsLabel}`,
+    ];
     if (maxWidthPx !== null) parts.push(`${maxWidthPx}px`);
     return parts.join(" · ");
   })();
@@ -166,29 +138,6 @@ export function GridVisualEditor({
               {totalWidgets}
             </p>
           </div>
-
-          {!hideSaveControls ? (
-            <div className="flex shrink-0 flex-col items-end gap-2">
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saveStatus === "saving"}
-                className="rounded-md border border-sky-700 bg-sky-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-sky-600 disabled:cursor-not-allowed disabled:border-zinc-300 disabled:bg-zinc-300"
-              >
-                {saveStatus === "saving" ? t.saving : t.saveDraft}
-              </button>
-              {saveStatus === "success" ? (
-                <p className="text-sm font-medium text-emerald-700">
-                  {t.saved}
-                </p>
-              ) : null}
-              {saveStatus === "error" ? (
-                <p className="text-sm font-medium text-red-700">
-                  {t.saveFailed}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
         </div>
       ) : null}
 
@@ -196,7 +145,9 @@ export function GridVisualEditor({
         <>
           {/* Device frame label */}
           <div className="mb-3 flex items-center gap-1.5 text-xs" dir="rtl">
-            <span className="font-semibold text-zinc-800">{deviceFrameLabel}</span>
+            <span className="font-semibold text-zinc-800">
+              {deviceFrameLabel}
+            </span>
             {zoom < 100 ? (
               <>
                 <span className="text-zinc-300">·</span>

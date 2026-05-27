@@ -80,7 +80,7 @@ export function PageLayoutEditorTabs({ pageId, initialLayout }: Props) {
       {mode === "structured" ? (
         <StructuredLayoutEditor pageId={pageId} initialLayout={initialLayout} />
       ) : (
-        <GridVisualEditor pageId={pageId} initialLayout={initialLayout} />
+        <GridVisualEditor initialLayout={initialLayout} />
       )}
     </section>
   );

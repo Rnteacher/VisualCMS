@@ -2,7 +2,7 @@
 
 > This document is intentionally concise. Historical session details live in [SESSION_ARCHIVE.md](SESSION_ARCHIVE.md). Recovery procedures and OAuth setup live in [RECOVERY_NOTES.md](RECOVERY_NOTES.md). Reusable validation commands live in [VALIDATION_COMMANDS.md](VALIDATION_COMMANDS.md).
 
-Updated: 2026-05-26 (session 99 / Editor UX Phase 2: docs/editor-component-boundary-map.md created)
+Updated: 2026-05-27 (session 105 / Editor UX Phase 6C: content binding storage foundation)
 
 ---
 
@@ -136,7 +136,8 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 - Canvas: `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx` (imports RGL CSS here only)
 - Click-to-add widget library sidebar: hero, richText, image, cta
 - Selected-section state; section management (add, remove with confirmation, settings in inspector)
-- Inspector: widget props (`WidgetPropsEditor`), section settings, duplicate/delete selected widget
+- Read-only navigator/layers prototype lists sections and widgets, syncs with existing section/widget selection state, and does not mutate layout
+- Inspector: widget props (`WidgetPropsEditor` compatibility wrapper over modular content editors), section settings, duplicate/delete selected widget
 - Editor-only empty-state placeholders keep cleared Hero/RichText/Image/CTA widgets visible and selectable without changing public rendering
 - Dirty-state guard: guarded back button + `beforeunload` listener
 - 3-button breakpoint switcher; per-breakpoint `WidgetPlacement[]` in `layouts.desktop/tablet/mobile`
@@ -243,9 +244,21 @@ Design System Phase 7A (audit) is complete — see `docs/design-system-audit.md`
 
 Editor UX Architecture Plan (Phase 1) is complete — see `docs/editor-ux-architecture-plan.md`. The plan translates the Claude Design handoff archives into a 19-section implementation-agnostic architecture covering editor regions, canvas model, RGL strategy, nested layouts, overlay/layers, sticky/fixed, animations, inspector model, navigator, Content Engine integration, and a 7-phase implementation roadmap.
 
-Editor UX Phase 2 is complete — see `docs/editor-component-boundary-map.md`. Every editor-related source file is classified as 🎨 UI-only/replaceable, 🔒 core logic/preserve, ⚠️ hybrid/must split, 🔌 adapter/isolate, or 🌐 server boundary. The three hybrid components requiring a split before any redesign are `VisualPageEditorShell.tsx` (9 mixed responsibilities), `GridVisualSectionEditor.tsx` (RGL+layout logic mixed with canvas chrome), and `WidgetPropsEditor.tsx` (media URL resolution and picker state mixed with form fields). A duplicate save path in `GridVisualEditor.tsx` was identified and must be removed before the state abstraction.
+Editor UX Phase 2 is complete — see `docs/editor-component-boundary-map.md`. Every editor-related source file is classified as 🎨 UI-only/replaceable, 🔒 core logic/preserve, ⚠️ hybrid/must split, 🔌 adapter/isolate, or 🌐 server boundary. The three hybrid components requiring a split before any redesign are `VisualPageEditorShell.tsx` (9 mixed responsibilities), `GridVisualSectionEditor.tsx` (RGL+layout logic mixed with canvas chrome), and `WidgetPropsEditor.tsx` (media URL resolution and picker state mixed with form fields).
 
-Next recommended step: **UX Phase 3** — extract `usePageEditorState` hook from `VisualPageEditorShell.tsx`; remove the duplicate `handleSave` from `GridVisualEditor.tsx`; no visual redesign. Alternatively: **Content Engine Phase 4B** — editor binding prototype (owner decision needed on content entry vs. template editing UX).
+Editor UX Phase 3 is complete: `VisualPageEditorShell.tsx` now consumes `usePageEditorState`, which owns editor layout state, selection, breakpoint/zoom state, dirty guard, layout mutations, and the canonical draft save action. The duplicate panel save path in `GridVisualEditor.tsx` was removed.
+
+Editor UX Phase 4 is complete: `EditorNavigatorPanel` adds a read-only section/widget tree to the existing editor sidebar and syncs with the existing hook selection state. No drag reorder, visibility/lock state, nested layouts, overlay/z-index, or schema changes were added.
+
+Editor UX Phase 5 is complete: `WidgetPropsEditor` remains as the public compatibility entry, while the inspector implementation is split into widget-specific content editor components and shared helpers under `src/components/admin/pages/inspector/`. No tab UI, schema fields, or behavior changes were added.
+
+Editor UX Phase 6A is complete: `InspectorTabs` component added at `src/components/admin/pages/inspector/InspectorTabs.tsx`. The `inspector/WidgetPropsEditor.tsx` now wraps the existing content editor in the tab shell. Content tab is active by default and renders all existing controls unchanged. Design and Advanced tabs show a concise placeholder message. No schema, widget, public renderer, media, theme, or content-engine changes.
+
+Editor UX Phase 6B is complete: `docs/content-binding-ux-plan.md` created. The plan defines how widget-prop-to-content-field binding works inside the inspector, recommends the hybrid binding location (field-level bound-state indicator in the Content tab + Advanced tab binding management), identifies `hero.heading → text` as the first implementation target, and proposes a 4-step phased implementation (6C: storage decision, 6D: picker routes, 6E: one-prop inspector UI, 6F: runtime resolver). No code changes.
+
+Editor UX Phase 6C is complete: binding storage uses the external `content_template_bindings` table, with pure row mappers/assertions in `src/lib/content-engine/` and server-only page binding helpers in `src/lib/cms/content-bindings.ts`. Bindings are not stored in layout JSON, widget props are unchanged, and no UI/routes/runtime resolver were added.
+
+Next recommended step: **UX Phase 6D** — add protected content type/field picker JSON routes for the inspector: `GET /admin/content-engine/types`, `GET /admin/content-engine/types/[key]/fields`, `POST /admin/content-engine/types`, and `POST /admin/content-engine/types/[key]/fields`. No binding UI yet.
 
 UX redesign and full CPT/template builders remain explicitly deferred — see `content-engine-plan.md` §12.
 
@@ -262,6 +275,7 @@ Status:
 - Phase 2 — Type-only foundation: **complete** — `src/lib/content-engine/` (`types.ts`, `helpers.ts`, `helpers.assertions.ts`, `index.ts`). 99 assertions pass. `tsc --noEmit` clean. Build clean.
 - Phase 3 — DB foundation: **complete** — migration `20260525120000_content_engine_foundation.sql` (drops old placeholder `content_types`, adds Phase 3 `content_types` + new `content_fields`). Server-only CRUD helpers in `src/lib/cms/content-engine.ts`. Pure DB row mappers in `src/lib/content-engine/db-types.ts`. 57 mapper/alignment assertions pass.
 - Phase 4A — protected server-only smoke route: **complete** — `POST /admin/content-engine/smoke` hardcodes `local-site`, upserts `smoke_test` plus `title`/`main_image` fields, lists/gets through existing helpers, and returns safe JSON. No UI, no entries, no values, no bindings.
+- UX Phase 6C — binding storage foundation: **complete** — migration `20260527130000_content_template_bindings.sql` adds external page/template binding storage; pure mappers/assertions in `src/lib/content-engine/binding-db-types.ts`; server-only page binding helpers in `src/lib/cms/content-bindings.ts`. No UI, no routes, no entries/values, no runtime resolver.
 - Phases 4B–7 — owner review, editor binding prototype, single template, UX integration: deferred
 
 ---

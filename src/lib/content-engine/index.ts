@@ -79,3 +79,8 @@ export {
 // DB row types and mappers (pure — no server-only)
 export type { ContentTypeRow, ContentFieldRow } from "./db-types";
 export { mapContentTypeRow, mapContentFieldRow } from "./db-types";
+export type { ContentTemplateBindingRow } from "./binding-db-types";
+export {
+  mapBindingFallbackPolicy,
+  mapContentTemplateBindingRow,
+} from "./binding-db-types";

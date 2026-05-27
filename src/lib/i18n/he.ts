@@ -593,6 +593,13 @@ export const he = {
           cannotRemoveLastSection: "אי אפשר להסיר את הסעיף האחרון בעמוד.",
           widgetAdded: "הווידג'ט נוסף.",
           inspector: "הגדרות",
+          inspectorTabs: {
+            content: "תוכן",
+            design: "עיצוב",
+            advanced: "מתקדם",
+            designPlaceholder: "פאנל עיצוב — יתווסף בשלב הבא.",
+            advancedPlaceholder: "פאנל מתקדם — יתווסף בשלב הבא.",
+          },
           chooseWidgetPlaceholder: "בחרו ווידג'ט כדי לערוך הגדרות.",
           selectedWidget: "ווידג'ט נבחר",
           widgetActions: "פעולות ווידג'ט",
@@ -618,6 +625,13 @@ export const he = {
           saveFailedWhileDirty:
             "שמירת הטיוטה נכשלה. השינויים עדיין לא נשמרו.",
           saveFailed: "שמירת הטיוטה נכשלה.",
+          navigator: {
+            title: "נווט שכבות",
+            noSections: "אין סעיפים בעמוד.",
+            noWidgets: "אין ווידג'טים בסעיף הזה.",
+            widgetsCountSuffix: "ווידג'טים",
+            widgetIdPrefix: "#",
+          },
           breakpointSwitcher: {
             label: "מצב תצוגה",
             desktop: "מחשב",

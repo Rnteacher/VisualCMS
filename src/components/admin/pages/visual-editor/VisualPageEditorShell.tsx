@@ -1,30 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { WidgetPropsEditor } from "@/components/admin/pages/WidgetPropsEditor";
-import {
-  addSection,
-  addWidgetToTargetSection,
-  copyBreakpointLayout,
-  duplicateWidgetInLayout,
-  findWidgetById,
-  removeSection,
-  removeWidgetFromLayout,
-  updateSectionSettings,
-  updateWidgetProps,
-  type WidgetPartialProps,
-} from "@/lib/grid-cms/editor-utils";
 import type {
-  BreakpointName,
   GridPageLayout,
   GridSectionSettings,
   WidgetType,
 } from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
+import { EditorNavigatorPanel } from "./EditorNavigatorPanel";
 import { GridVisualEditor } from "./GridVisualEditor";
-
-type SaveStatus = "idle" | "saving" | "success" | "error";
+import { usePageEditorState } from "./usePageEditorState";
 
 type Props = {
   pageId: string;
@@ -68,17 +53,6 @@ export function VisualPageEditorShell({
   slug,
   status,
 }: Props) {
-  const router = useRouter();
-  const [layout, setLayout] = useState<GridPageLayout>(initialLayout);
-  const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null);
-  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
-    null,
-  );
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-  const [isDirty, setIsDirty] = useState(false);
-  const [activeBreakpoint, setActiveBreakpoint] =
-    useState<BreakpointName>("desktop");
-  const [zoom, setZoom] = useState<100 | 75 | 50>(100);
   const t = he.admin.pages.detail.fullScreenEditor;
   const breakpointT = t.breakpointSwitcher;
   const responsiveToolsT = t.responsiveTools;
@@ -87,181 +61,42 @@ export function VisualPageEditorShell({
   const sectionSettingsT =
     he.admin.pages.detail.structuredEditor.sectionSettings;
   const widgetLabels = he.admin.pages.detail.structuredEditor.widgetLabels;
-  const selectedWidgetMatch = selectedWidgetId
-    ? findWidgetById(layout, selectedWidgetId)
-    : null;
-  const selectedSection = selectedSectionId
-    ? layout.sections.find((section) => section.id === selectedSectionId) ??
-      null
-    : null;
-  const selectedSectionIndex = selectedSectionId
-    ? layout.sections.findIndex((section) => section.id === selectedSectionId)
-    : -1;
-
-  useEffect(() => {
-    setLayout(initialLayout);
-    setSelectedWidgetId(null);
-    setSelectedSectionId(null);
-    setSaveStatus("idle");
-    setIsDirty(false);
-  }, [initialLayout]);
-
-  useEffect(() => {
-    if (!isDirty) return;
-
-    function handleBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isDirty]);
-
-  function markDirty() {
-    setIsDirty(true);
-    setSaveStatus("idle");
-  }
-
-  function handleLayoutChange(nextLayout: GridPageLayout) {
-    setLayout(nextLayout);
-    markDirty();
-  }
-
-  function handleSelectWidget(widgetId: string) {
-    const match = findWidgetById(layout, widgetId);
-    setSelectedWidgetId(widgetId);
-    setSelectedSectionId(match?.sectionId ?? null);
-  }
-
-  function handleSelectSection(sectionId: string) {
-    setSelectedSectionId(sectionId);
-    setSelectedWidgetId(null);
-  }
-
-  function handleAddWidget(widgetType: WidgetType) {
-    const result = addWidgetToTargetSection(
-      layout,
-      selectedSectionId,
-      widgetType,
-    );
-
-    setLayout(result.layout);
-    setSelectedSectionId(result.sectionId);
-    setSelectedWidgetId(result.widgetId);
-    markDirty();
-  }
-
-  function handleAddSection() {
-    const nextLayout = addSection(layout);
-    const newSection = nextLayout.sections[nextLayout.sections.length - 1];
-
-    setLayout(nextLayout);
-    setSelectedSectionId(newSection?.id ?? null);
-    setSelectedWidgetId(null);
-    markDirty();
-  }
-
-  function handleSectionSettingsChange(
-    nextSettings: Partial<GridSectionSettings>,
-  ) {
-    if (!selectedSectionId) return;
-
-    setLayout((current) =>
-      updateSectionSettings(current, selectedSectionId, nextSettings),
-    );
-    markDirty();
-  }
-
-  function handleRemoveSelectedSection() {
-    if (!selectedSectionId || layout.sections.length <= 1) return;
-    if (!window.confirm(t.removeSectionConfirmation)) return;
-
-    const remainingSections = layout.sections.filter(
-      (section) => section.id !== selectedSectionId,
-    );
-    const nextLayout = removeSection(layout, selectedSectionId);
-
-    setLayout(nextLayout);
-    setSelectedSectionId(remainingSections[0]?.id ?? null);
-    setSelectedWidgetId(null);
-    markDirty();
-  }
-
-  function handleCopyBreakpointLayout(from: BreakpointName, to: BreakpointName) {
-    if (!window.confirm(responsiveToolsT.copyConfirm)) return;
-
-    const nextLayout = copyBreakpointLayout({ layout, from, to });
-    setLayout(nextLayout);
-    setActiveBreakpoint(to);
-    markDirty();
-  }
-
-  function handleWidgetPropsChange(nextProps: WidgetPartialProps) {
-    if (!selectedWidgetId) return;
-
-    setLayout((current) =>
-      updateWidgetProps(current, selectedWidgetId, nextProps),
-    );
-    markDirty();
-  }
-
-  function handleDuplicateSelectedWidget() {
-    if (!selectedWidgetId) return;
-
-    const result = duplicateWidgetInLayout(layout, selectedWidgetId);
-    if (!result) return;
-
-    setLayout(result.layout);
-    setSelectedSectionId(result.sectionId);
-    setSelectedWidgetId(result.widgetId);
-    markDirty();
-  }
-
-  function handleDeleteSelectedWidget() {
-    if (!selectedWidgetId) return;
-    const match = findWidgetById(layout, selectedWidgetId);
-    if (!match) {
-      setSelectedWidgetId(null);
-      return;
-    }
-    if (!window.confirm(t.deleteWidgetConfirmation)) return;
-
-    setLayout(removeWidgetFromLayout(layout, selectedWidgetId));
-    setSelectedSectionId(match.sectionId);
-    setSelectedWidgetId(null);
-    markDirty();
-  }
-
-  function handleBackToSettings() {
-    if (!isDirty || window.confirm(t.leaveWithoutSavingConfirmation)) {
-      router.push(`/admin/pages/${pageId}`);
-    }
-  }
-
-  async function handleSave() {
-    setSaveStatus("saving");
-
-    try {
-      const response = await fetch(`/admin/pages/${pageId}/layout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ layout }),
-      });
-      const result = (await response.json()) as { ok?: boolean };
-
-      if (!response.ok || !result.ok) {
-        setSaveStatus("error");
-        return;
-      }
-
-      setSaveStatus("success");
-      setIsDirty(false);
-      router.refresh();
-    } catch {
-      setSaveStatus("error");
-    }
-  }
+  const {
+    activeBreakpoint,
+    addSection: handleAddSection,
+    addWidget: handleAddWidget,
+    backToSettings: handleBackToSettings,
+    copyBreakpointLayout: handleCopyBreakpointLayout,
+    deleteSelectedWidget: handleDeleteSelectedWidget,
+    duplicateSelectedWidget: handleDuplicateSelectedWidget,
+    isDirty,
+    layout,
+    removeSelectedSection: handleRemoveSelectedSection,
+    saveDraft: handleSave,
+    saveStatus,
+    selectedSection,
+    selectedSectionId,
+    selectedSectionIndex,
+    selectedWidgetId,
+    selectedWidgetMatch,
+    selectSection: handleSelectSection,
+    selectWidget: handleSelectWidget,
+    setActiveBreakpoint,
+    setZoom,
+    updateLayout: handleLayoutChange,
+    updateSelectedSectionSettings: handleSectionSettingsChange,
+    updateSelectedWidgetProps: handleWidgetPropsChange,
+    zoom,
+  } = usePageEditorState({
+    pageId,
+    initialLayout,
+    confirmMessages: {
+      deleteWidget: t.deleteWidgetConfirmation,
+      leaveWithoutSaving: t.leaveWithoutSavingConfirmation,
+      removeSection: t.removeSectionConfirmation,
+      responsiveCopy: responsiveToolsT.copyConfirm,
+    },
+  });
 
   return (
     <div
@@ -412,6 +247,19 @@ export function VisualPageEditorShell({
             ))}
           </div>
 
+          <div className="mt-6">
+            <EditorNavigatorPanel
+              sections={layout.sections}
+              selectedSectionId={selectedSectionId}
+              selectedWidgetId={selectedWidgetId}
+              onSelectSection={handleSelectSection}
+              onSelectWidget={(sectionId, widgetId) => {
+                handleSelectSection(sectionId);
+                handleSelectWidget(widgetId);
+              }}
+            />
+          </div>
+
           <div className="mt-6 border-t border-zinc-200 pt-4">
             <h2 className="text-sm font-semibold text-zinc-950">
               {responsiveToolsT.title}
@@ -447,7 +295,6 @@ export function VisualPageEditorShell({
 
         <main className="min-h-0 overflow-hidden">
           <GridVisualEditor
-            pageId={pageId}
             initialLayout={initialLayout}
             layout={layout}
             onLayoutChange={handleLayoutChange}
@@ -458,7 +305,6 @@ export function VisualPageEditorShell({
             activeBreakpoint={activeBreakpoint}
             zoom={zoom}
             variant="canvas"
-            hideSaveControls
           />
         </main>
 

@@ -4735,3 +4735,570 @@ refactor `VisualPageEditorShell.tsx` to consume the hook; remove duplicate
 `handleSave` from `GridVisualEditor.tsx`; verify dirty/save behavior unchanged. No
 visual redesign.
 
+---
+
+## Session 100 — Editor UX Phase 3: Editor State Hook Extraction
+
+### Goal
+
+Refactor-only session. Extract editor state/actions from
+`VisualPageEditorShell.tsx` into a dedicated hook while preserving the current
+visual editor UI and behavior. Remove the duplicate draft-save path from
+`GridVisualEditor.tsx`.
+
+### Files Created
+
+- `src/components/admin/pages/visual-editor/usePageEditorState.ts`
+
+### Files Updated
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx`
+- `src/components/admin/pages/visual-editor/GridVisualEditor.tsx`
+- `src/components/admin/pages/PageLayoutEditorTabs.tsx`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Hook Extracted
+
+`usePageEditorState` now owns:
+
+- local `GridPageLayout` state
+- selected section/widget state and derived selected records
+- active breakpoint and zoom state
+- dirty state, save status, and `beforeunload` guard
+- widget add/update/duplicate/delete actions
+- section add/update/remove/select actions
+- breakpoint layout copy action
+- guarded back-to-settings action
+- canonical `saveDraft()` POST to `/admin/pages/[pageId]/layout`
+
+All layout mutations continue to delegate to existing `editor-utils.ts` helpers.
+
+### Duplicate Save Path Outcome
+
+The obsolete panel save handler in `GridVisualEditor.tsx` was removed. The single
+canonical draft save path is now `usePageEditorState().saveDraft()`, called by the
+full-screen editor shell. The canvas/RGL editing path remains unchanged.
+
+### Manual QA
+
+Browser QA was not completed because the local browser session redirected protected
+admin routes to `/admin/login`; no valid admin auth session was available in the
+current environment.
+
+Expected follow-up checks:
+
+- load `/admin/pages/[pageId]/editor`
+- add/select/edit/duplicate/delete widgets
+- add/select/update/remove sections
+- switch desktop/tablet/mobile and use responsive copy
+- change zoom
+- save draft, refresh, and confirm persisted layout
+- verify guarded back and `beforeunload` dirty behavior
+- verify Image/Hero media picker selected media still renders in inspector/canvas
+- verify public preview still loads
+
+### Validation
+
+Passed:
+
+- `npx tsx src/lib/grid-cms/editor-utils.assertions.ts`
+- `npx tsx src/lib/grid-cms/adapters/rgl-adapter.assertions.ts`
+- `npx next typegen`
+- `npx tsc --noEmit` (rerun sequentially after build)
+- `npm run build`
+- Hebrew scan
+- RGL boundary scan
+- RGL full presence scan
+- package diff check
+- media/Drive diff check
+- theme/design diff check
+- widget schema diff check
+- content-engine diff check
+
+One parallel validation run produced a transient `.next/types/validator.ts`
+missing `routes.js` error while `next typegen`/build were running at the same
+time; the final sequential `npx tsc --noEmit` pass was clean.
+
+### Constraints Respected
+
+No visual redesign, no DB/schema changes, no widget schema changes, no public
+renderer changes, no Drive/media changes, no theme/branding changes, no Content
+Engine changes, no package changes, and no Hebrew string changes.
+
+### Next Step
+
+UX Phase 4 — add a read-only navigator/layers panel prototype that syncs with
+existing selection state, without drag reorder and without visual redesign.
+
+---
+
+## Session 101 — Editor UX Phase 4: Read-Only Navigator Panel
+
+### Goal
+
+Add a small read-only navigator/layers prototype to the existing visual editor
+sidebar. The panel lists sections and widgets, syncs with the existing
+`usePageEditorState` selection state, and avoids any drag reorder, visibility,
+lock, nested layout, overlay, schema, or renderer changes.
+
+### Files Created
+
+- `src/components/admin/pages/visual-editor/EditorNavigatorPanel.tsx`
+
+### Files Updated
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx`
+- `src/lib/i18n/he.ts`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Navigator Behavior
+
+- Renders the current `GridPageLayout.sections` as a compact section/widget tree.
+- Section rows show section index and widget count.
+- Widget rows show widget type label plus a short widget id suffix.
+- Clicking a section calls the existing section selection action.
+- Clicking a widget selects its section and then the widget through the existing
+  hook-backed selection actions.
+- Selected section rows are highlighted; selected widget rows are highlighted more
+  strongly.
+- The tree is derived from layout state, so add/delete widget and add/remove
+  section operations update it automatically.
+- Breakpoint changes do not affect the tree because it tracks section/widget
+  existence, not breakpoint placement.
+
+### Manual QA
+
+Browser QA was not completed because protected admin routes redirected to
+`/admin/login`; no valid admin auth session was available in the current browser
+environment.
+
+Expected follow-up checks:
+
+- open `/admin/pages/[pageId]/editor`
+- confirm navigator appears in the existing left sidebar
+- click a section in the navigator and confirm the inspector shows section
+  settings
+- click a widget in the navigator and confirm canvas/inspector widget selection
+  updates
+- click a widget on canvas and confirm navigator highlight updates
+- add/delete widgets and add/remove sections and confirm the tree updates
+- switch desktop/tablet/mobile and confirm the tree remains stable
+- save/refresh and confirm persisted structure still appears
+- confirm no visual redesign occurred
+
+### Validation
+
+Passed:
+
+- `npx tsx src/lib/grid-cms/editor-utils.assertions.ts`
+- `npx tsx src/lib/grid-cms/adapters/rgl-adapter.assertions.ts`
+- `npx next typegen`
+- `npx tsc --noEmit`
+- `npm run build`
+- Hebrew scan
+- RGL boundary scan
+- RGL full presence scan
+- package diff check
+- media/Drive diff check
+- theme/design diff check
+- widget schema diff check
+- content-engine diff check
+
+### Constraints Respected
+
+No drag reorder, no visibility/lock toggles, no nested layouts, no overlay/z-index,
+no Content Engine binding UI, no visual redesign, no DB/schema changes, no widget
+schema changes, no public renderer changes, no Drive/media changes, no theme or
+branding changes, and no package changes.
+
+### Next Step
+
+UX Phase 5 — inspector modularization planning or implementation: split
+`WidgetPropsEditor` into tab-ready content editor components without adding new
+schema or visual redesign.
+
+---
+
+## Session 102 — Editor UX Phase 5: Inspector Modularization
+
+### Goal
+
+Refactor-only session. Split the monolithic widget inspector into a stable public
+entry component, widget-specific content editors, and shared helpers so future
+Content / Design / Advanced tabs can be added without changing widget behavior or
+schema.
+
+### Files Created
+
+- `src/components/admin/pages/inspector/WidgetPropsEditor.tsx`
+- `src/components/admin/pages/inspector/Field.tsx`
+- `src/components/admin/pages/inspector/DriveDetectedHint.tsx`
+- `src/components/admin/pages/inspector/HrefPrefixButtons.tsx`
+- `src/components/admin/pages/inspector/WidgetPreviewStatus.ts`
+- `src/components/admin/pages/inspector/field-styles.ts`
+- `src/components/admin/pages/inspector/inspector-helpers.ts`
+- `src/components/admin/pages/inspector/widget-editors/HeroContentEditor.tsx`
+- `src/components/admin/pages/inspector/widget-editors/ImageContentEditor.tsx`
+- `src/components/admin/pages/inspector/widget-editors/RichTextContentEditor.tsx`
+- `src/components/admin/pages/inspector/widget-editors/CtaContentEditor.tsx`
+
+### Files Updated
+
+- `src/components/admin/pages/WidgetPropsEditor.tsx`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### New Inspector Structure
+
+- `src/components/admin/pages/WidgetPropsEditor.tsx` remains the existing import
+  path and now re-exports the modular inspector entry.
+- `src/components/admin/pages/inspector/WidgetPropsEditor.tsx` is the switcher for
+  the four current widget types.
+- `HeroContentEditor`, `ImageContentEditor`, `RichTextContentEditor`, and
+  `CtaContentEditor` own the same content form behavior previously embedded in
+  the old file.
+- Shared field styling, the `Field` wrapper, href prefix helpers, Drive detection
+  hint, preview URL resolver, and preview status type now live under
+  `src/components/admin/pages/inspector/`.
+
+### Behavior Preserved
+
+- Hero fields, href warning/prefix buttons, media picker select/clear, Drive/raw
+  preview behavior, and overlay opacity preview remain unchanged.
+- Image fields, media picker select/clear, raw/Drive/media preview behavior,
+  aspect ratio, and object fit controls remain unchanged.
+- RichText toolbar snippet insertion and cursor restoration remain unchanged.
+- CTA fields, href warning/prefix buttons, alignment select, and inline
+  `.cms-themed-button` preview remain unchanged.
+- `onChange` payload shapes are unchanged.
+- The old `WidgetPropsEditor` import path still works for both the full-screen
+  visual editor and older structured editor callers.
+
+### Manual QA
+
+Browser QA was not completed because protected admin routes redirected to
+`/admin/login`; no valid admin auth session was available in the current browser
+environment.
+
+Expected follow-up checks:
+
+- select each widget type in `/admin/pages/[pageId]/editor`
+- Hero: edit all fields, media picker select/clear, href helpers, overlay preview
+- Image: raw URL preview, media picker select/clear, aspect ratio, object fit
+- RichText: insert every toolbar snippet at cursor
+- CTA: href helpers, alignment select, inline preview
+- save draft, refresh editor, confirm values persist
+- publish/open preview and confirm public rendering still works
+
+### Validation
+
+Passed:
+
+- `npx tsx src/lib/grid-cms/editor-utils.assertions.ts`
+- `npx tsx src/lib/grid-cms/adapters/rgl-adapter.assertions.ts`
+- `npx next typegen`
+- `npx tsc --noEmit`
+- `npm run build`
+- Hebrew scan
+- RGL boundary scan
+- RGL full presence scan
+- package diff check
+- media/Drive diff check
+- theme/design diff check
+- widget schema diff check
+- content-engine diff check
+
+### Constraints Respected
+
+No visual redesign, no new tab UI, no Design/Advanced controls, no Content Engine
+bindings, no DB/schema changes, no widget schema changes, no public renderer
+changes, no Drive/media changes, no theme/branding changes, and no package
+changes.
+
+### Next Step
+
+UX Phase 6 planning — decide whether to implement a no-op inspector tab shell
+(Content tab only) or start Content Engine binding UX planning before adding
+Design/Advanced tabs.
+
+---
+
+## Session 103 — Editor UX Phase 6A: Inspector Tab Shell
+
+### Goal
+
+Add a minimal inspector tab shell around the modular widget inspector. Structural
+UI preparation only — no new Design controls, no Advanced controls, no schema
+changes, no public renderer changes.
+
+### Files Created
+
+- `src/components/admin/pages/inspector/InspectorTabs.tsx` — Client component.
+  Three tabs: Content / Design / Advanced. Content tab active by default, renders
+  `children`. Design and Advanced tabs show a concise Hebrew placeholder message.
+  Tab state resets to Content on widget selection change because
+  `VisualPageEditorShell` already passes `key={widget.id}` to `WidgetPropsEditor`.
+
+### Files Updated
+
+- `src/components/admin/pages/inspector/WidgetPropsEditor.tsx` — Resolves the
+  widget-specific content editor via a type switch (unchanged logic), then wraps
+  the result in `<InspectorTabs>` as its `children`. Public props API unchanged.
+- `src/lib/i18n/he.ts` — Added `inspectorTabs` object under
+  `admin.pages.detail.fullScreenEditor`:
+  - `content: "תוכן"`
+  - `design: "עיצוב"`
+  - `advanced: "מתקדם"`
+  - `designPlaceholder: "פאנל עיצוב — יתווסף בשלב הבא."`
+  - `advancedPlaceholder: "פאנל מתקדם — יתווסף בשלב הבא."`
+- `docs/state/PROJECT_STATE.md` — bumped to session 103, added Phase 6A
+  completion note, updated next step to UX Phase 6B planning.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Files Not Changed
+
+- `src/components/admin/pages/WidgetPropsEditor.tsx` — compatibility re-export
+  unchanged.
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` — no
+  import or usage changes required.
+- All widget-specific content editors — behavior and props API unchanged.
+- Public renderer, schema, Drive/media, theme/branding, content engine — untouched.
+
+### Behavior
+
+- Inspector inspector right panel now shows a Content / Design / Advanced tab bar
+  above the existing widget editor fields.
+- Content tab is active by default; all existing Hero, Image, RichText, and CTA
+  fields, pickers, previews, and href utilities are present and fully functional.
+- Design tab shows "פאנל עיצוב — יתווסף בשלב הבא." — no real controls.
+- Advanced tab shows "פאנל מתקדם — יתווסף בשלב הבא." — no real controls.
+- Switching widgets resets the active tab to Content (via key-based remount).
+- No `onChange` shape change; media asset IDs still written as before.
+
+### Validation
+
+- `npx next typegen` — ✓ Types generated successfully
+- `npx tsc --noEmit` — ✓ 0 errors
+- `npm run build` — ✓ Build succeeded, 41 routes, all clean
+- `npx tsx src/lib/grid-cms/editor-utils.assertions.ts` — ✓ passed (no output)
+- `npx tsx src/lib/grid-cms/adapters/rgl-adapter.assertions.ts` — ✓ passed (no output)
+- Hebrew scan — ✓ no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — ✓ no matches in renderer/preview/schema/defaults/validate
+- RGL full presence scan — ✓ matches only in `GridVisualSectionEditor.tsx`
+- Package diff — ✓ no changes
+- Media/Drive/theme diff — ✓ no changes
+- Widget schema diff — ✓ no changes
+- Content engine diff — ✓ no changes
+
+### Manual QA
+
+Browser QA was not run (no browser access in this session). Expected checks:
+
+1. Open `/admin/pages/[pageId]/editor`, select each widget type.
+2. Confirm Content tab is active by default and all existing controls render.
+3. Confirm fields still update props and save correctly.
+4. Click Design tab → confirm placeholder message, no real controls, no data change.
+5. Click Advanced tab → confirm placeholder message, no real controls, no data change.
+6. Return to Content tab → confirm controls still work.
+7. Switch to a different widget → confirm tab resets to Content.
+8. Save draft, refresh, confirm persisted values.
+9. Open public preview → confirm renderer unchanged.
+
+### Constraints Respected
+
+No schema changes, no DB changes, no widget schema changes, no media/Drive changes,
+no theme/branding changes, no Content Engine changes, no packages, no public renderer
+changes, no Hebrew outside `he.ts`, no redesign.
+
+### Next Step
+
+**UX Phase 6B planning** — decide whether the next inspector work should be:
+(1) Content Engine binding UX planning, (2) Design tab read-only theme token
+reference, or (3) Advanced tab placeholder structure for future animation/responsive
+controls. Alternatively: **Content Engine Phase 4B** — editor binding prototype
+(owner decision needed on content entry vs. template editing UX).
+
+---
+
+## Session 104 — Editor UX Phase 6B: Content Binding UX Plan
+
+### Goal
+
+Docs-only session. Define the UX model for widget-prop-to-content-field
+binding inside the visual editor inspector. No code changes.
+
+### File Created
+
+- `docs/content-binding-ux-plan.md` — 17-section plan covering:
+  1. Purpose — planning only; preserve editor-first model
+  2. Core principle — editor-first, data model stays normalized
+  3. Current technical foundation — what exists, what is missing
+  4. Binding location — three options compared; hybrid (Option C) recommended
+  5. First binding candidates — `hero.heading` as the initial target
+  6. User flow: binding an existing field
+  7. User flow: creating type/field from inspector (the editor-first path)
+  8. Compatibility and fallback model
+  9. Binding storage options — external table recommended; layout-JSON only for temporary prototype
+  10. Runtime rendering implications
+  11. Inspector UI states (7 states defined)
+  12. Validation and type compatibility (`deriveFieldTypeFromWidgetProp` as source of truth)
+  13. Future API/route needs
+  14. Phased implementation (6C: storage, 6D: picker routes, 6E: one-prop UI, 6F: resolver)
+  15. Non-goals
+  16. Open questions for owner (7 questions)
+  17. Recommendation
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` — bumped to session 104, added Phase 6B
+  completion note, updated next step to Phase 6C pending owner answers.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Key Decisions in the Plan
+
+**Binding location:** Hybrid (Option C) — field-level bound-state indicator
+in the Content tab (so authors see which props are bound without switching
+tabs), with binding creation and management in the Advanced tab. This keeps
+the Content tab uncluttered while ensuring bound props are never invisible.
+
+**First target:** `hero.heading` → `text` field. One content type, one field,
+one binding, one widget. Proves the end-to-end editor-first flow before
+broadening scope.
+
+**Storage:** External `content_template_bindings` table (existing design from
+`content-engine-plan.md §5`). A temporary layout-JSON binding map is acceptable
+only for the prototype phase and only with explicit owner approval — not as a
+long-term model.
+
+**Fallback:** `BindingFallbackPolicy = "literal"` only at MVP. When a binding
+exists but the entry has no value, the literal widget prop is used silently.
+
+**Renderer:** Public renderer unchanged. Binding resolution is server-side,
+upstream of `GridPageRenderer`. Widgets receive already-resolved effective
+props with the same type as today.
+
+### Source Files Read
+
+`src/lib/content-engine/types.ts`, `src/lib/content-engine/helpers.ts`,
+`src/lib/content-engine/db-types.ts`, `src/lib/cms/content-engine.ts`,
+`src/components/admin/pages/inspector/InspectorTabs.tsx`,
+`src/components/admin/pages/inspector/WidgetPropsEditor.tsx`,
+all four widget content editors, `src/components/admin/pages/visual-editor/usePageEditorState.ts`,
+`src/lib/grid-cms/schema.ts`, `src/lib/i18n/he.ts`,
+`docs/content-engine-plan.md`, `docs/editor-ux-architecture-plan.md`,
+`docs/editor-component-boundary-map.md`.
+
+### Constraints Respected
+
+No schema changes, no DB changes, no widget schema changes, no media/Drive
+changes, no theme/branding changes, no Content Engine code changes, no
+packages, no UI changes, no Hebrew changes, no code modified.
+
+### Next Step
+
+**UX Phase 6C** — binding storage decision. Owner reviews the seven open
+questions in `docs/content-binding-ux-plan.md §16`. Once approved: DB
+migration for `content_template_bindings` (or temporary JSON binding map);
+server-only helpers for binding CRUD. No inspector UI yet, no routes yet.
+
+---
+
+## Session 105 — Editor UX Phase 6C: Content Binding Storage Foundation
+
+### Goal
+
+Add the DB/server foundation for Content Engine widget-prop bindings using an
+external `content_template_bindings` table. No inspector UI, routes, entries,
+field values, runtime resolver, widget schema changes, or public renderer
+changes.
+
+### Files Created
+
+- `supabase/migrations/20260527130000_content_template_bindings.sql`
+  - Adds `public.content_template_bindings`.
+  - Adds page/template target columns, widget/prop identifiers, content type and
+    field references, `fallback_policy`, timestamps, constraints, indexes, RLS,
+    and `updated_at` trigger.
+  - Enforces exactly one of `page_id` / `template_id`.
+  - Adds partial unique indexes for `(page_id, widget_id, prop_path)` and
+    `(template_id, widget_id, prop_path)`.
+- `src/lib/content-engine/binding-db-types.ts`
+  - Adds `ContentTemplateBindingRow`.
+  - Adds `mapBindingFallbackPolicy`.
+  - Adds `mapContentTemplateBindingRow`.
+- `src/lib/content-engine/binding-db-types.assertions.ts`
+  - Covers row-to-binding mapping, `literal` / `hide` fallback policy mapping,
+    nullable page/template target handling, defensive invalid-policy fallback,
+    and no row mutation.
+- `src/lib/cms/content-bindings.ts`
+  - Adds server-only page binding helpers:
+    - `createPageContentBinding`
+    - `listPageContentBindings`
+    - `deletePageContentBinding`
+    - `getPageContentBindingByProp`
+
+### Files Updated
+
+- `src/lib/content-engine/index.ts` — exports the new pure binding row types and
+  mappers.
+- `docs/state/PROJECT_STATE.md` — bumped to Session 105, recorded Phase 6C
+  completion, and updated the next recommended step to UX Phase 6D.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Helper Behavior
+
+- Binding helpers resolve `siteSlug` through the existing active-site helper.
+- Page bindings validate that the page belongs to the resolved site.
+- Content types can be resolved by ID or machine key.
+- Content fields can be resolved by ID or machine key and must belong to the
+  resolved content type and site.
+- `widgetId` and `propPath` must be non-empty after trimming.
+- `fallbackPolicy` must be `literal` or `hide`; default is `literal`.
+- `createPageContentBinding` uses update-then-insert because Supabase upsert
+  cannot reliably target partial unique indexes.
+- `deletePageContentBinding` is idempotent after site/page validation.
+- Widget-type compatibility is intentionally deferred; future routes/UI can
+  validate `deriveFieldTypeFromWidgetProp(widget.type, propPath)` once the
+  selected widget type is available.
+
+### Validation
+
+- `npx tsx src/lib/content-engine/binding-db-types.assertions.ts` — passed
+  (17 assertions)
+- `npx tsx src/lib/content-engine/helpers.assertions.ts` — passed
+  (99 assertions)
+- `npx tsx src/lib/content-engine/db-types.assertions.ts` — passed
+  (57 assertions)
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate
+- RGL full presence scan — passed; matches remain only in
+  `GridVisualSectionEditor.tsx`
+- Package diff — passed; no package changes
+- Media/Drive diff — passed; no changes
+- Theme/design diff — passed; no changes
+- Widget schema diff — passed; no changes
+
+### Local DB Migration Status
+
+The migration file was created but not applied locally in this session. No remote
+Supabase commands were run, and `supabase db push` was not run.
+
+### Constraints Respected
+
+No UI/components, no routes, no content entries, no field values, no templates,
+no runtime binding resolver, no widget schema changes, no public renderer
+changes, no Drive/media changes, no theme/branding changes, no package changes,
+and no raw binding data stored in `GridPageLayout` JSON.
+
+### Next Step
+
+**UX Phase 6D** — add protected content type/field picker JSON routes for the
+inspector: `GET /admin/content-engine/types`,
+`GET /admin/content-engine/types/[key]/fields`,
+`POST /admin/content-engine/types`, and
+`POST /admin/content-engine/types/[key]/fields`. No binding UI yet.
