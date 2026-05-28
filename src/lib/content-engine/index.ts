@@ -84,3 +84,5 @@ export {
   mapBindingFallbackPolicy,
   mapContentTemplateBindingRow,
 } from "./binding-db-types";
+export type { ContentEntryRow, ContentFieldValueRow } from "./entry-db-types";
+export { mapContentEntryRow, mapContentFieldValueRow } from "./entry-db-types";

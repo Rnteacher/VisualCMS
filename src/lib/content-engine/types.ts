@@ -290,6 +290,10 @@ export interface ContentEntry {
   title: string;
   /** Publication state of the entry. */
   status: ContentEntryStatus;
+  /** ISO timestamp from the stored row. Optional for in-memory draft objects. */
+  createdAt?: string;
+  /** ISO timestamp from the stored row. Optional for in-memory draft objects. */
+  updatedAt?: string;
 }
 
 // ---------------------------------------------------------------------------

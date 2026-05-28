@@ -90,6 +90,22 @@ export type GetPageContentBindingByPropResult =
   | { ok: true; binding: ContentFieldBinding | null }
   | { ok: false; error: ContentBindingError };
 
+/**
+ * `ContentFieldBinding` extended with denormalized content type and field
+ * labels for display in the inspector UI.
+ *
+ * `contentTypeKey` and `fieldKey` are already optional on `ContentFieldBinding`
+ * and are populated here. `contentTypeLabel` and `fieldLabel` are additions.
+ */
+export type BindingWithDetails = ContentFieldBinding & {
+  contentTypeLabel?: string;
+  fieldLabel?: string;
+};
+
+export type ListPageContentBindingsEnrichedResult =
+  | { ok: true; bindings: BindingWithDetails[] }
+  | { ok: false; error: ContentBindingError };
+
 type ResolvedSite = { id: string };
 type ResolvedPage = { id: string };
 
@@ -321,6 +337,85 @@ export async function getPageContentBindingByProp(
       ? mapContentTemplateBindingRow(data as ContentTemplateBindingRow)
       : null,
   };
+}
+
+/**
+ * Lists all page-scoped bindings, enriched with denormalized content type and
+ * field keys/labels fetched in two additional batch queries.
+ *
+ * In Phase 6E the inspector typically has 0–1 bindings per widget prop, so the
+ * extra queries are negligible. The enrichment avoids a round-trip from the
+ * client component to fetch type/field metadata separately.
+ */
+export async function listPageContentBindingsEnriched(
+  input: ListPageContentBindingsInput,
+): Promise<ListPageContentBindingsEnrichedResult> {
+  const listResult = await listPageContentBindings(input);
+  if (!listResult.ok) return listResult;
+
+  const { bindings } = listResult;
+  if (bindings.length === 0) return { ok: true, bindings: [] };
+
+  const supabase = createServerClient();
+
+  // Collect unique UUIDs to batch-fetch.
+  const contentTypeIds = [
+    ...new Set(
+      bindings
+        .map((b) => b.contentTypeId)
+        .filter((id): id is string => typeof id === "string"),
+    ),
+  ];
+  const fieldIds = [
+    ...new Set(
+      bindings
+        .map((b) => b.fieldId)
+        .filter((id): id is string => typeof id === "string"),
+    ),
+  ];
+
+  type RowWithKeyLabel = { id: string; key: string; label: string };
+
+  // Batch-fetch content type metadata.
+  const contentTypeMap: Record<string, { key: string; label: string }> = {};
+  if (contentTypeIds.length > 0) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: ctRows } = await (supabase as any)
+      .from("content_types")
+      .select("id, key, label")
+      .in("id", contentTypeIds);
+    for (const row of (ctRows ?? []) as RowWithKeyLabel[]) {
+      contentTypeMap[row.id] = { key: row.key, label: row.label };
+    }
+  }
+
+  // Batch-fetch field metadata.
+  const fieldMap: Record<string, { key: string; label: string }> = {};
+  if (fieldIds.length > 0) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: fieldRows } = await (supabase as any)
+      .from("content_fields")
+      .select("id, key, label")
+      .in("id", fieldIds);
+    for (const row of (fieldRows ?? []) as RowWithKeyLabel[]) {
+      fieldMap[row.id] = { key: row.key, label: row.label };
+    }
+  }
+
+  const enrichedBindings: BindingWithDetails[] = bindings.map((b) => {
+    const ct = b.contentTypeId ? contentTypeMap[b.contentTypeId] : undefined;
+    const f = b.fieldId ? fieldMap[b.fieldId] : undefined;
+    return {
+      ...b,
+      // contentTypeKey and fieldKey are already optional on ContentFieldBinding.
+      contentTypeKey: ct?.key ?? b.contentTypeKey,
+      contentTypeLabel: ct?.label,
+      fieldKey: f?.key ?? b.fieldKey,
+      fieldLabel: f?.label,
+    };
+  });
+
+  return { ok: true, bindings: enrichedBindings };
 }
 
 function isValidFallbackPolicy(

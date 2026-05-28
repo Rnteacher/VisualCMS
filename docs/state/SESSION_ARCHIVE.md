@@ -5302,3 +5302,1042 @@ inspector: `GET /admin/content-engine/types`,
 `GET /admin/content-engine/types/[key]/fields`,
 `POST /admin/content-engine/types`, and
 `POST /admin/content-engine/types/[key]/fields`. No binding UI yet.
+
+---
+
+## Session 106 — Editor UX Phase 6D: Content Picker JSON Routes
+
+### Goal
+
+Add protected JSON routes for the future inspector binding picker. No inspector
+UI, binding UI, binding routes, entries, field values, runtime resolver, widget
+schema changes, public renderer changes, media/Drive changes, theme/branding
+changes, or packages.
+
+### Files Created
+
+- `src/app/admin/content-engine/types/route.ts`
+  - `GET /admin/content-engine/types`
+  - `POST /admin/content-engine/types`
+- `src/app/admin/content-engine/types/[key]/fields/route.ts`
+  - `GET /admin/content-engine/types/[key]/fields`
+  - `POST /admin/content-engine/types/[key]/fields`
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` — bumped to Session 106, added the two active
+  route entries, recorded Phase 6D completion, and updated the next recommended
+  step.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Route Behavior
+
+- All routes hardcode `siteSlug = "local-site"` inside the handler.
+- No route accepts `siteSlug` or arbitrary token paths from the client.
+- `GET /admin/content-engine/types` returns:
+  - `{ ok: true, types: [{ id, key, label, description }] }`
+- `POST /admin/content-engine/types` accepts:
+  - `{ key, label, description? }`
+  - calls `createContentType`
+  - returns `{ ok: true, contentType }`
+- `GET /admin/content-engine/types/[key]/fields` returns:
+  - `{ ok: true, fields: [{ id, key, label, fieldType, required, sortOrder }] }`
+  - supports optional `?fieldType=` exact filtering after validation through
+    `isKnownContentFieldType`
+- `POST /admin/content-engine/types/[key]/fields` accepts:
+  - `{ key, label, fieldType, required?, options?, sortOrder? }`
+  - takes `contentTypeKey` from route params only
+  - validates `fieldType` through `isKnownContentFieldType`
+  - calls `createContentField`
+  - returns `{ ok: true, field }`
+- Error responses are stable safe JSON and do not expose Supabase internals.
+
+### Manual / Local QA
+
+Manual route QA was not run because no valid local admin auth session was
+available in this environment. Expected checks:
+
+1. `GET /admin/content-engine/types` returns existing picker-safe type rows.
+2. `POST /admin/content-engine/types` can create/upsert `project`.
+3. `GET /admin/content-engine/types/project/fields` returns picker-safe fields.
+4. `POST /admin/content-engine/types/project/fields` can create/upsert `title`.
+5. `GET /admin/content-engine/types/project/fields?fieldType=text` returns only
+   text fields.
+6. `GET /admin/content-engine/types/project/fields?fieldType=not_a_type`
+   returns safe HTTP 400 with `invalid_content_field_type`.
+
+### Validation
+
+- `npx tsx src/lib/content-engine/helpers.assertions.ts` — passed
+  (99 assertions)
+- `npx tsx src/lib/content-engine/db-types.assertions.ts` — passed
+  (57 assertions)
+- `npx tsx src/lib/content-engine/binding-db-types.assertions.ts` — passed
+  (17 assertions)
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed; new routes appear in the build output
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate
+- RGL full presence scan — passed; matches remain only in
+  `GridVisualSectionEditor.tsx`
+- Package diff — passed; no package changes
+- Media/Drive diff — passed; no changes
+- Theme/design diff — passed; no changes
+- Widget schema diff — passed; no changes
+
+### Constraints Respected
+
+No UI/components, no binding routes/UI, no DB/schema changes, no entries, no
+field values, no runtime binding resolver, no widget schema changes, no public
+renderer changes, no Drive/media changes, no theme/branding changes, and no
+package changes.
+
+### Next Step
+
+**UX Phase 6E planning/implementation decision**:
+
+- Recommended Option A first: add protected page binding CRUD routes, still no UI.
+- Option B: implement one-prop inspector binding UI for `hero.heading`, using
+  the type/field picker routes.
+
+---
+
+## Session 107 — Editor UX Phase 6E Option A: Page Binding CRUD Routes
+
+### Goal
+
+Expose the existing page binding server helpers through protected admin JSON
+routes. No inspector UI, binding UI, runtime binding resolution, entries, field
+values, widget schema changes, public renderer changes, media/Drive changes,
+theme/branding changes, DB/schema changes, or packages.
+
+### Files Created
+
+- `src/app/admin/pages/[pageId]/bindings/route.ts`
+  - `GET /admin/pages/[pageId]/bindings`
+  - `POST /admin/pages/[pageId]/bindings`
+- `src/app/admin/pages/[pageId]/bindings/[bindingId]/route.ts`
+  - `DELETE /admin/pages/[pageId]/bindings/[bindingId]`
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` — bumped to Session 107, added the two active
+  route entries, recorded Phase 6E Option A completion, and updated the next
+  recommended step.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Route Behavior
+
+- All routes hardcode `siteSlug = "local-site"` inside the handler.
+- No route accepts `siteSlug` or `pageId` from the request body.
+- `GET /admin/pages/[pageId]/bindings` returns:
+  - `{ ok: true, bindings: [{ id, pageId, templateId, widgetId, propPath, contentTypeId, fieldId, fallbackPolicy }] }`
+- `POST /admin/pages/[pageId]/bindings` accepts:
+  - `{ widgetId, propPath, contentTypeKey?, contentFieldKey?, contentTypeId?, fieldId?, fallbackPolicy? }`
+  - calls `createPageContentBinding`
+  - returns `{ ok: true, binding }`
+- `DELETE /admin/pages/[pageId]/bindings/[bindingId]` calls
+  `deletePageContentBinding` and returns `{ ok: true }`.
+- Error responses are stable safe JSON and do not expose Supabase internals.
+- The route layer does not mutate layout JSON or widget props; literal widget
+  props remain the fallback layer.
+
+### Manual / Local QA
+
+Manual route QA was not run because no valid local admin auth session was
+available in this environment. Expected checks:
+
+1. Create or verify a content type and text field with the 6D picker routes.
+2. `POST /admin/pages/[pageId]/bindings` with `widgetId`, `propPath: "heading"`,
+   `contentTypeKey`, `contentFieldKey`, and `fallbackPolicy: "literal"` returns
+   `{ ok: true, binding }`.
+3. `GET /admin/pages/[pageId]/bindings` returns the binding.
+4. Repeating the same POST updates/upserts the existing page/widget/prop binding.
+5. `DELETE /admin/pages/[pageId]/bindings/[bindingId]` returns `{ ok: true }`.
+6. Listing again shows the binding removed.
+7. Empty `widgetId`, empty `propPath`, invalid fallback policy, and missing
+   type/field produce safe 400/404 responses.
+
+### Validation
+
+- `npx tsx src/lib/content-engine/helpers.assertions.ts` — passed
+  (99 assertions)
+- `npx tsx src/lib/content-engine/db-types.assertions.ts` — passed
+  (57 assertions)
+- `npx tsx src/lib/content-engine/binding-db-types.assertions.ts` — passed
+  (17 assertions)
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed; new binding routes appear in the build output
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate
+- RGL full presence scan — passed; matches remain only in
+  `GridVisualSectionEditor.tsx`
+- Package diff — passed; no package changes
+- Media/Drive diff — passed; no changes
+- Theme/design diff — passed; no changes
+- Widget schema diff — passed; no changes
+
+### Constraints Respected
+
+No UI/components, no inspector changes, no binding UI, no runtime resolver, no
+entries, no field values, no DB/schema changes, no widget schema changes, no
+public renderer changes, no Drive/media changes, no theme/branding changes, and
+no package changes.
+
+### Next Step
+
+**UX Phase 6E Option B** — implement one-prop inspector binding UI for
+`hero.heading → text`, using the content type/field picker routes from 6D and
+the binding CRUD routes from 6E Option A. No runtime resolver yet; bound-state
+indicator only.
+
+---
+
+## Session 108 — Editor UX Phase 6E Option B: Hero Heading Binding UI
+
+### Goal
+
+Add the first one-prop inspector binding UI for `hero.heading → text`. Allows
+an editor user to see, create, and remove a content binding directly from the
+Hero widget inspector, using the picker routes from Phase 6D and the CRUD routes
+from Phase 6E Option A. No runtime resolver, no content entries, no field values.
+
+### Files Created
+
+- `src/components/admin/pages/inspector/widget-editors/HeadingBindingPanel.tsx`
+  — New client component. Fetches binding state from
+  `GET /admin/pages/[pageId]/bindings`, filters to `propPath === "heading"` for
+  the current widget. Unbound state shows a "קשר לשדה תוכן" button that opens
+  an inline content type → text field picker (two dropdowns). On confirm, POSTs
+  to `/admin/pages/[pageId]/bindings` with `{ widgetId, propPath: "heading",
+  contentTypeKey, contentFieldKey, fallbackPolicy: "literal" }`. Bound state
+  shows a chip with `contentTypeKey / fieldKey` and a "הסר קישור" button that
+  sends DELETE. Binding operations do not touch layout state — no dirty-flag
+  change on the editor.
+
+### Files Modified
+
+- `src/lib/i18n/he.ts`
+  — Added `contentBinding` namespace under `admin.pages.detail.fullScreenEditor`
+  with 15 Hebrew keys: `unbound`, `bound`, `bindButton`, `removeButton`,
+  `loading`, `loadError`, `saveError`, `removeError`, `noContentTypes`,
+  `chooseContentType`, `chooseField`, `noCompatibleFields`, `bindAction`,
+  `literalFallbackHint`, `cancel`.
+
+- `src/lib/cms/content-bindings.ts`
+  — Added `BindingWithDetails` type (`ContentFieldBinding & { contentTypeLabel?:
+  string; fieldLabel?: string }`), `ListPageContentBindingsEnrichedResult` type,
+  and `listPageContentBindingsEnriched` helper. The helper calls the existing
+  `listPageContentBindings`, then batch-fetches `content_types.key/label` and
+  `content_fields.key/label` for all unique IDs, and merges them into
+  `BindingWithDetails[]`. Two additional DB queries for 0–1 bindings; negligible
+  overhead at MVP scale.
+
+- `src/app/admin/pages/[pageId]/bindings/route.ts`
+  — GET handler now calls `listPageContentBindingsEnriched` instead of
+  `listPageContentBindings`. `toBindingResponse` updated to include
+  `contentTypeKey`, `contentTypeLabel`, `fieldKey`, `fieldLabel` in the JSON
+  response. POST response still uses the same function (optional label fields
+  default to null when absent from the plain `ContentFieldBinding`). The POST
+  handler client-side merges keys/labels from picker state for immediate display.
+
+- `src/components/admin/pages/inspector/widget-editors/HeroContentEditor.tsx`
+  — Added optional `pageId?: string` and `widgetId?: string` props. The heading
+  `<Field>` is wrapped in a `<div>` alongside `<HeadingBindingPanel>` so both
+  stay in the same grid cell. Existing heading input is unchanged; panel only
+  renders when `pageId && widgetId`.
+
+- `src/components/admin/pages/inspector/WidgetPropsEditor.tsx`
+  — Added optional `pageId?: string` prop. Passed `pageId={pageId}` and
+  `widgetId={widget.id}` through to `HeroContentEditor`. Other widget editors
+  (image, richText, cta) are unchanged.
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx`
+  — Passed `pageId={pageId}` to `<WidgetPropsEditor>`. Shell already receives
+  `pageId` from its own props.
+
+### Architecture Notes
+
+- **`pageId` propagation**: optional at every level; binding UI degrades
+  gracefully if `pageId` is absent (just doesn't render the panel).
+- **Layout dirty state**: binding CRUD is page-scoped but external to layout
+  JSON. The existing `saveDraft` flow is unaffected; binding save/remove does
+  NOT set `isDirty`. Users who bind a heading and then save draft are saving
+  only layout changes, not binding changes (bindings are already persisted
+  server-side immediately on click).
+- **Client-side key/label merge**: the POST response only returns IDs (no
+  enrichment query on write path). The panel merges the `selectedTypeKey` /
+  `selectedFieldKey` and labels from picker state into the local binding record
+  immediately after a successful POST, so the bound-state chip shows the correct
+  label without a re-fetch.
+- **Enriched GET**: on page reload / fresh inspector mount, the GET response
+  includes keys and labels from the enrichment query, so the bound chip still
+  shows meaningful text even after a full refresh.
+- **Public renderer unchanged**: zero changes to `GridPageRenderer`,
+  `SectionRenderer`, `WidgetRenderer`, or `preview/[slug]`.
+
+### Manual QA Notes
+
+No valid local admin session was available during this session. Expected manual
+QA steps:
+
+1. Open `/admin/pages/[pageId]/editor`.
+2. Select a Hero widget.
+3. Confirm heading input still works normally — edit the text and save draft.
+4. Confirm `HeadingBindingPanel` renders below the heading field showing
+   "לא מקושר לתוכן דינמי" and a "קשר לשדה תוכן" button.
+5. If no content types exist: click "קשר לשדה תוכן" → should show
+   "לא קיימים סוגי תוכן".
+6. Create a content type and text field via the smoke route or API calls:
+   - `POST /admin/content-engine/types` → `{ key: "project", label: "פרויקטים" }`
+   - `POST /admin/content-engine/types/project/fields` → `{ key: "title",
+     label: "כותרת", fieldType: "text" }`
+7. Click "קשר לשדה תוכן" again → should show content type dropdown with
+   "פרויקטים (project)".
+8. Select "פרויקטים (project)" → should fetch and show field dropdown with
+   "כותרת (title)".
+9. Select "כותרת (title)" → click "קשר" → bound chip appears:
+   "🔗 מקושר לשדה: project / title".
+10. Refresh the editor. Select same Hero. Confirm binding chip still shows.
+11. Click "הסר קישור" → panel returns to unbound state.
+12. Confirm layout dirty flag was NOT set by binding create/remove.
+13. Confirm public preview at `/preview/[slug]` still renders the literal
+    heading value (runtime resolver not implemented).
+
+### Validation
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed (0 errors)
+- `npm run build` — passed; all routes present including `[pageId]/bindings`
+  and `[pageId]/bindings/[bindingId]`
+- `npx tsx src/lib/content-engine/helpers.assertions.ts` — passed (99)
+- `npx tsx src/lib/content-engine/db-types.assertions.ts` — passed (57)
+- `npx tsx src/lib/content-engine/binding-db-types.assertions.ts` — passed (17)
+- `npx tsx src/lib/grid-cms/editor-utils.assertions.ts` — passed (exit 0)
+- `npx tsx src/lib/grid-cms/adapters/rgl-adapter.assertions.ts` — passed (exit 0)
+- Hebrew scan — passed; no Hebrew outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/validate
+- RGL full presence scan — passed; matches only in `GridVisualSectionEditor.tsx`
+- Package diff — passed; no package changes
+
+### Constraints Respected
+
+- No DB/schema changes (binding table was created in Phase 6C).
+- No widget schema changes (`WidgetInstance.props` unchanged).
+- No public renderer changes (`GridPageRenderer` / `SectionRenderer` /
+  `WidgetRenderer` unchanged).
+- No layout JSON changes (binding is external to `GridPageLayout`).
+- No runtime resolver implemented.
+- No content entries or field values added.
+- No Drive/media/theme/branding changes.
+- No packages added.
+- No Hebrew outside `src/lib/i18n/he.ts`.
+- No RGL imports added.
+
+### Next Step
+
+**UX Phase 6F** — runtime binding resolution prototype for `hero.heading`:
+minimal `content_entries` + `content_field_values` decision, `resolveBindings`
+server-side helper, and preview route integration so a bound Hero heading renders
+from a real entry value. Requires owner decision on entry editing surface
+(inline inspector vs separate form).
+
+---
+
+## Session 110 — Phase 6F Manual QA + Migration Bug Fix
+
+**Date:** 2026-05-27
+
+### Goal
+
+Manual QA for Phase 6F runtime binding resolution: apply migration, verify
+DB schema, run automated assertions, then test all preview URL scenarios.
+
+### Part A — DB Migration Bug Found and Fixed
+
+`supabase db push --local` failed for `20260527160000_content_entries_and_values.sql`
+with `ERROR: relation "content_entries" already exists`.
+
+**Root cause:** `DROP TABLE content_types CASCADE` in the Phase 3 migration
+(`20260525120000`) drops FK constraints on dependent tables but does NOT drop the
+dependent tables themselves. The old CPT-style `content_entries` and
+`content_entry_terms` from the initial migration (`20260521181553`) therefore
+survived with the wrong schema (had `theme_id`, `excerpt`, `data jsonb`,
+`layout jsonb`, required `slug NOT NULL` — completely different from Phase 6F's
+schema).
+
+**Fix:** Added explicit `DROP TABLE IF EXISTS` statements at the top of
+`20260527160000_content_entries_and_values.sql`:
+```sql
+drop table if exists public.content_entry_terms cascade;
+drop table if exists public.content_entries cascade;
+```
+
+After fix, migration applied cleanly. New schema verified:
+- `content_entries`: `id`, `site_id`, `content_type_id`, `content_type_key`,
+  `slug` (nullable), `title`, `status`, timestamps — correct.
+- `content_field_values`: created fresh.
+- `content_entry_terms`: gone.
+
+### Part B — Resolver Bug Found and Fixed
+
+`/preview/[slug]?contentType=project&entry=demo-project` still returned the
+literal heading after migration was fixed.
+
+**Root cause:** `content-binding-resolver.ts` called `listPageContentBindings`
+(raw mapper), which produces `ContentFieldBinding` objects with only `fieldId`
+set — no `fieldKey`. `applyHeroHeadingBindingsToLayout` filters to bindings
+where `b.fieldKey` is non-empty; since it was `undefined`, no binding ever
+matched and the layout was never patched.
+
+The DB table `content_template_bindings` stores `field_id` (UUID) but not
+`field_key`. The enriched helper `listPageContentBindingsEnriched` batch-fetches
+`field_key` from `content_fields`.
+
+**Fix:** Changed resolver to use `listPageContentBindingsEnriched` instead of
+`listPageContentBindings`. Comment added explaining why:
+```ts
+// Raw mapContentTemplateBindingRow does not include fieldKey because the
+// DB table stores only field_id.  The enriched helper batch-fetches the
+// key from content_fields so applyHeroHeadingBindingsToLayout can match
+// field values by key.
+const bindingsResult = await listPageContentBindingsEnriched({ ... });
+```
+
+### Part C — Manual QA Results
+
+Test data inserted via `npx supabase db query` (admin routes are auth-gated):
+- Site: `local-site` (id `329d7bc8-...`)
+- Page: `raw-url-qa-1779731383340` (id `2883a374-...`), literal Hero heading: `"Raw Hero"`
+- Hero widget id: `hero-raw`
+- Content type: `project` (id `84b12e36-...`)
+- Field: `title` / `text` (id `e78aeb8c-...`)
+- Binding: `hero-raw` / `heading` → `project.title`, `fallback_policy=literal`
+- Entry: `demo-project` (id `afabdb72-...`)
+- Field value: `"Runtime Bound Heading QA"` for `title`
+
+| Test | URL | Expected | Result |
+|------|-----|----------|--------|
+| 1. Literal without params | `/preview/raw-url-qa-1779731383340` | `Raw Hero` | ✅ Pass |
+| 2. Resolved by slug | `…?contentType=project&entry=demo-project` | `Runtime Bound Heading QA` | ✅ Pass |
+| 3. Resolved by UUID | `…?entryId=afabdb72-...` | `Runtime Bound Heading QA` | ✅ Pass |
+| 4. Binding removed → literal restored | `…?contentType=project&entry=demo-project` | `Raw Hero` | ✅ Pass |
+| 5. Bad/missing entry | `…?contentType=project&entry=missing-entry` | `Raw Hero` (no crash) | ✅ Pass |
+
+### Part D — Automated Validation
+
+All assertions passed:
+- `helpers.assertions.ts` — 99 passed
+- `db-types.assertions.ts` — 57 passed
+- `binding-db-types.assertions.ts` — 17 passed
+- `entry-db-types.assertions.ts` — 9 passed
+- `content-binding-resolver.assertions.ts` — 11 passed
+- `editor-utils.assertions.ts` — exit 0
+- `rgl-adapter.assertions.ts` — exit 0
+- `npx tsc --noEmit` — clean
+- `npm run build` — clean
+
+### Part E — Boundary Scans
+
+- Hebrew scan — passed; Hebrew only in `he.ts`
+- RGL boundary scan — passed; no RGL in renderer/preview
+- Package diff — passed; no changes
+
+### Files Modified
+
+- `supabase/migrations/20260527160000_content_entries_and_values.sql` — added
+  DROP TABLE for old tables before CREATE TABLE
+- `src/lib/cms/content-binding-resolver.ts` — switched from
+  `listPageContentBindings` to `listPageContentBindingsEnriched` so `fieldKey`
+  is populated on binding objects
+
+### Next Step
+
+Owner decision required:
+1. Add entry editing surface (inline inspector panel or separate form screen)
+   so content authors can create/edit entry field values without DB queries.
+2. Expand binding to another prop (e.g. `hero.subheading → textarea`).
+3. Pause Content Engine and return to editor UX / visual design work.
+
+---
+
+## Session 111 — Phase 6G: Content Entry Editing Surface Plan
+
+**Date:** 2026-05-27
+
+### Goal
+
+Create `docs/content-entry-editing-surface-plan.md` — a planning document (no code)
+that defines how authors will create, select, and edit content entries after Phase 6F.
+
+### Output
+
+`docs/content-entry-editing-surface-plan.md` created with 13 sections:
+
+1. **Purpose** — Phase 6F proved runtime resolution; authors need an authoring surface.
+2. **Current working loop** — entry helpers exist, no UI/routes for entries/values.
+3. **Product problem** — binding is wired but the authoring half is absent.
+4. **Candidate UX models:**
+   - **Model A — Inspector-Inline:** contextual but cramped; active-entry state unclear;
+     scales poorly as more props are added.
+   - **Model B — Separate Screen:** scalable and familiar; risks schema-first CPT admin
+     flow; requires most implementation work upfront.
+   - **Model C — Hybrid (recommended):** inspector handles binding + resolved-value hint
+     + "Edit entry" link; dedicated `/admin/content-engine/entries/[entryId]` screen
+     handles value editing; entry list at `/admin/content-engine/types/[key]/entries`.
+5. **Recommended first model** — Model C (Hybrid).
+6. **Entry context model** — query params remain the source of truth for preview in
+   Phase 6H; editor state not touched; entry selector deferred to Phase 6I.
+7. **Minimal Phase 6H target:**
+   - `GET/POST /admin/content-engine/types/[key]/entries`
+   - `GET /admin/content-engine/entries/[entryId]`
+   - `POST /admin/content-engine/entries/[entryId]/values`
+   - `DELETE /admin/content-engine/entries/[entryId]`
+   - List screen + edit screen (functional scaffolding)
+   - No new DB migrations or packages; uses existing `content-entries.ts` helpers.
+8. **Entry editing UI — later phases** — field type-aware editors, status management,
+   validation, unsaved-changes guard, pagination.
+9. **Inspector integration — later phases** — Phase 6I: entry selector dropdown,
+   resolved value hint, "Edit entry" link. Phase 6J: additional bound props.
+10. **Runtime preview implications** — resolver contract unchanged; "Previewing as"
+    bar deferred; template routing deferred.
+11. **Non-goals** — CPT builder, template rendering, archive UI, relations, rich text,
+    multi-site, versioning, bulk edit, public entry API, media bindings, new packages.
+12. **Open questions for owner** — 6 questions: sidebar nav location, slug requirement,
+    creation status, preview link destination, inspector selector phase, delete route.
+13. **Recommended phases** — 6H (routes + screens), 6I (inspector selector + resolved
+    value preview), 6J (additional bound props + textarea field type).
+
+### Files Modified
+
+- `docs/content-entry-editing-surface-plan.md` — **created**
+- `docs/state/PROJECT_STATE.md` — updated session ref, Phase 6G note, next step
+- `docs/state/SESSION_ARCHIVE.md` — this entry
+
+### No Code Changes
+
+No application source files, routes, migrations, or packages were added or modified.
+
+---
+
+## Session 112 — Phase 6H: Entry CRUD Routes + Admin Entry List/Edit Screens
+
+**Date:** 2026-05-27
+
+### Goal
+
+Implement the minimum admin surfaces that make content entry/value authoring possible
+without raw SQL or the smoke route: protected JSON routes + Server Component admin pages.
+
+### Architecture Note — Route/Page Conflict Resolution
+
+Next.js App Router does not allow a `route.ts` and `page.tsx` at the same path segment.
+The originally planned URLs were adjusted:
+
+| Originally planned | Actual implementation |
+|---|---|
+| `GET /admin/content-engine/types` (page) | Page moved to `/admin/content-engine` |
+| `POST /admin/content-engine/types/[key]/entries` | `POST .../entries/create` |
+| `GET /admin/content-engine/entries/[entryId]` (JSON) | Removed; page fetches server-side |
+
+### Part A — Server Helpers Added to `content-entries.ts`
+
+**`listContentEntries(input)`**
+- Resolves site + content type, queries `content_entries` ordered `updated_at DESC`.
+- Returns `{ ok, entries }` or `{ ok: false, error }`.
+
+**`getContentEntryWithValues(input)`**
+- Combines three queries: `getContentEntryById` + `listContentFields` (from `content-engine.ts`) +
+  `listContentFieldValuesForEntry`.
+- Returns `{ ok, entry, fields, values }`.
+- Used directly by the Server Component pages (no separate GET API route needed).
+
+### Part B–D — New Protected JSON Routes
+
+| Route | Method | File |
+|---|---|---|
+| `/admin/content-engine/types/[key]/entries/create` | POST | `entries/create/route.ts` |
+| `/admin/content-engine/entries/[entryId]/values` | POST | `entries/[entryId]/values/route.ts` |
+
+- Both hardcode `siteSlug = "local-site"`.
+- `values/route.ts` validates all field keys and types upfront before any writes;
+  rejects unknown keys (404) and non-text fields (400, `unsupported_field_type`).
+
+### Part E–F — New Admin Screen Pages (Server Components)
+
+| Page | Path |
+|---|---|
+| Content types list | `/admin/content-engine/page.tsx` |
+| Entry list + create form | `/admin/content-engine/types/[key]/entries/page.tsx` |
+| Entry field-value editor | `/admin/content-engine/entries/[entryId]/page.tsx` |
+
+All pages use `params: Promise<...>` (Next.js 16 async params pattern).
+
+### Part G — Navigation
+
+- `src/app/admin/layout.tsx`: "תוכן" nav link href changed from `/admin/content` → `/admin/content-engine`.
+
+### Client Components
+
+- `src/components/admin/content-engine/CreateEntryForm.tsx` — POSTs to `.../entries/create`,
+  redirects to entry edit screen on success.
+- `src/components/admin/content-engine/EntryValuesForm.tsx` — POSTs to `.../entries/[id]/values`,
+  shows saved/error state; renders text fields only; shows unsupported note for other field types.
+
+### Part H — Hebrew Strings
+
+Added `he.admin.contentEngine` block to `src/lib/i18n/he.ts` (31 new keys).
+
+### Validation
+
+- `npx next typegen` — clean (stale `.next` cache cleared after file deletions)
+- `npx tsc --noEmit` — 0 errors (one fix: `Field.required` changed from `boolean` to `boolean | undefined`)
+- `npm run build` — clean; all 51 routes in build output
+- All 193 assertions pass (helpers/db-types/binding-db-types/entry-db-types/resolver)
+- Hebrew scan — 0 matches outside `he.ts`
+- RGL boundary scan — 0 matches
+- Package diff — no changes
+
+### Files Created
+
+- `src/app/admin/content-engine/page.tsx`
+- `src/app/admin/content-engine/types/[key]/entries/page.tsx`
+- `src/app/admin/content-engine/types/[key]/entries/create/route.ts`
+- `src/app/admin/content-engine/entries/[entryId]/page.tsx`
+- `src/app/admin/content-engine/entries/[entryId]/values/route.ts`
+- `src/components/admin/content-engine/CreateEntryForm.tsx`
+- `src/components/admin/content-engine/EntryValuesForm.tsx`
+
+### Files Modified
+
+- `src/lib/cms/content-entries.ts` — added `listContentEntries`, `getContentEntryWithValues`,
+  their input/result types, and `import { listContentFields }` from `content-engine.ts`
+- `src/lib/i18n/he.ts` — added `he.admin.contentEngine` block
+- `src/app/admin/layout.tsx` — updated "Content" nav link href
+- `docs/state/PROJECT_STATE.md` — updated session ref, Phase 6H note, routes table, next step
+- `docs/state/SESSION_ARCHIVE.md` — this entry
+
+### No Changes To
+
+DB schema, migrations, widget schema, public renderer, preview resolver, media, theme,
+branding, Drive, editor, or packages.
+
+---
+
+## Session 113 — Phase 6H QA: Entry Screens and Preview Resolver
+
+**Date:** 2026-05-27
+
+### Goal
+
+Run QA for the new Content Engine entry list/edit screens and the preview
+resolver path that consumes saved entry values via `?entryId=` or
+`?contentType=&entry=`.
+
+### Automated Validation
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed
+- `npx tsx src/lib/content-engine/helpers.assertions.ts` — passed
+- `npx tsx src/lib/content-engine/db-types.assertions.ts` — passed
+- `npx tsx src/lib/content-engine/binding-db-types.assertions.ts` — passed
+- `npx tsx src/lib/content-engine/entry-db-types.assertions.ts` — passed
+- `npx tsx src/lib/cms/content-binding-resolver.assertions.ts` — passed
+- `npx tsx src/lib/grid-cms/editor-utils.assertions.ts` — passed
+- `npx tsx src/lib/grid-cms/adapters/rgl-adapter.assertions.ts` — passed
+
+### Scans
+
+- Hebrew scan — passed; no matches outside `src/lib/i18n/he.ts`
+- RGL boundary scan — passed; no matches in renderer/preview/schema/defaults/validate
+- RGL full presence scan — passed; matches remain only in
+  `GridVisualSectionEditor.tsx`
+- Package diff — passed; no package changes
+- Media/Drive diff — passed; no changes
+- Theme/design diff — passed; no changes
+- Widget schema diff — passed; no changes
+
+### Local DB Checks
+
+Local Supabase was running. No remote Supabase commands were run and
+`supabase db push` was not run.
+
+Confirmed the local database has rows in:
+
+- `content_types`
+- `content_fields`
+- `content_entries`
+- `content_field_values`
+- `content_template_bindings`
+
+Existing local QA data:
+
+- Content type: `project`
+- Entry: `demo-project` (`afabdb72-170e-410b-abf8-171adc12a785`)
+- Bound page slug: `raw-url-qa-1779731383340`
+- Bound prop: `hero-raw.heading → project.title`
+
+### Browser / Manual QA
+
+Browser admin QA could not be completed because the in-app browser had no valid
+authenticated admin session. Opening `/admin/content-engine` redirected to
+`/admin/login`.
+
+Not completed in browser:
+
+- Content sidebar click-through
+- Entry creation form submit
+- Entry edit form save/refresh
+- Inspector binding panel interaction
+- Admin regression checks for `/admin/media` and `/admin/design`
+
+### Route / Resolver-Level QA Completed
+
+Public preview checks completed against the local app:
+
+- `/preview/raw-url-qa-1779731383340` — rendered the literal Hero heading
+  (`Raw URL...`), confirming no-params preview remains unchanged.
+- `/preview/raw-url-qa-1779731383340?entryId=afabdb72-170e-410b-abf8-171adc12a785`
+  — rendered the bound entry value.
+- `/preview/raw-url-qa-1779731383340?contentType=project&entry=demo-project`
+  — rendered the bound entry value.
+- Temporarily updated the local field value to `Entry Screen Heading QA Updated`
+  through local SQL and confirmed the `?entryId=` preview reflected the updated
+  value. Restored the previous local value afterward.
+
+### Bugs Found / Fixed
+
+1. Entry list updated-date column could never show the actual update timestamp.
+   - Root cause: `ContentEntryRow` included `created_at`/`updated_at`, but
+     `mapContentEntryRow` dropped them and `ContentEntry` had no timestamp
+     fields. The entries list therefore called `formatDate(undefined)`.
+   - Fix: added optional `createdAt`/`updatedAt` to `ContentEntry`, mapped both
+     timestamps, updated the mapper assertion, and wired the entries list to
+     render `entry.updatedAt`.
+
+2. Missing-entry fallback page linked to the JSON API path.
+   - Root cause: `EntryEditPage` used `/admin/content-engine/types` for the
+     fallback back-link, but that path is the protected type picker JSON route,
+     not an admin page.
+   - Fix: changed the fallback link to `/admin/content-engine`.
+
+### Files Changed
+
+- `src/lib/content-engine/types.ts`
+- `src/lib/content-engine/entry-db-types.ts`
+- `src/lib/content-engine/entry-db-types.assertions.ts`
+- `src/app/admin/content-engine/types/[key]/entries/page.tsx`
+- `src/app/admin/content-engine/entries/[entryId]/page.tsx`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Constraints Respected
+
+No new features, no inspector entry selector, no resolved-value preview in the
+inspector, no additional bound props, no template/single/archive routing, no DB
+schema changes, no widget schema changes, no public renderer architecture
+changes, no Drive/media/theme/branding changes, no editor redesign, and no
+package changes.
+
+### Next Step
+
+Owner decision:
+
+1. Phase 6I — inspector entry selector + resolved value preview.
+2. Expand binding to another prop.
+3. Pause Content Engine and return to editor UX/design work.
+
+---
+
+## Session 114 — Phase 6I: Inspector Entry Selector + Resolved Value Preview
+
+**Date:** 2026-05-27
+
+### Goal
+
+Enhance the existing `HeadingBindingPanel` (only in the bound state) with:
+- An entry selector dropdown populated from the bound content type
+- A resolved field value preview for the selected entry
+- An "edit entry" link opening the entry editor in a new tab
+- An entry-scoped preview link (`/[pageSlug]?entryId=...`)
+- Hebrew strings for all new inspector UI labels
+- `pageSlug` threaded from `VisualPageEditorShell` → `WidgetPropsEditor` → `HeroContentEditor` → `HeadingBindingPanel`
+
+### New API Routes
+
+Two JSON routes added:
+
+1. **`GET /admin/content-engine/types/[key]/entries/list`** — lists entries for a
+   content type; at `/list` sub-path to avoid conflict with the entries `page.tsx`
+   at the same level.
+
+2. **`GET /admin/content-engine/entries/[entryId]/values`** — returns entry +
+   fields + values; added as a GET handler alongside the existing POST on the
+   values route.
+
+### Files Created
+
+- `src/app/admin/content-engine/types/[key]/entries/list/route.ts`
+
+### Files Modified
+
+- `src/app/admin/content-engine/entries/[entryId]/values/route.ts` — added GET handler
+- `src/lib/i18n/he.ts` — added 9 keys to `contentBinding`: `chooseEntry`, `noEntries`, `resolvedValue`, `noValueSet`, `editEntry`, `previewWithEntry`, `loadingEntries`, `failedToLoadEntries`, `failedToLoadValue`
+- `src/components/admin/pages/inspector/widget-editors/HeadingBindingPanel.tsx` — added `pageSlug` prop, `EntryItem` type, entry selector state + effects, bound-state entry selector UI + resolved value preview + action links
+- `src/components/admin/pages/inspector/widget-editors/HeroContentEditor.tsx` — added `pageSlug?: string` prop, passed to `HeadingBindingPanel`
+- `src/components/admin/pages/inspector/WidgetPropsEditor.tsx` — added `pageSlug?: string` prop, passed to `HeroContentEditor`
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` — passes `pageSlug={slug}` to `WidgetPropsEditor`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Automated Validation
+
+- `npx next typegen` — passed
+- `npx tsc --noEmit` — passed
+- `npm run build` — passed (33 routes, all green)
+
+### Scans
+
+- No service-role keys in content-engine routes
+- `siteSlug` hardcoded to `"local-site"` in all route files — never read from request
+- No RGL import in content-engine paths or new components
+- No Hebrew literals outside `src/lib/i18n/he.ts`
+- No widget schema changes
+- No DB migrations
+- No new packages
+
+### Constraints Respected
+
+No new prop bindings beyond `hero.heading`, no public renderer changes, no layout
+dirty-state mutation, no new widget schema fields, no package additions, no DB
+migrations, no Drive/media/theme/branding changes.
+
+### Next Step
+
+Owner decision:
+
+1. Expand binding to another prop (e.g. `hero.subheading`).
+2. Phase 6J — template single/listing/archive routing + entry-by-slug resolver.
+3. Pause Content Engine and return to editor UX/design or other platform work.
+
+---
+
+## Session 115 - Phase 6I QA: Inspector Entry Selector + Resolved Value Preview
+
+**Date:** 2026-05-27
+
+### Goal
+
+Run QA for the Phase 6I inspector-side entry selector and resolved-value preview:
+verify the `hero.heading` binding loop, entry/value route prerequisites, entry-scoped
+preview URLs, and fallback behavior without expanding binding scope.
+
+### Automated Validation
+
+Passed:
+
+- `npx next typegen`
+- `npx tsc --noEmit`
+- `npm run build`
+- `npx tsx src/lib/content-engine/helpers.assertions.ts`
+- `npx tsx src/lib/content-engine/db-types.assertions.ts`
+- `npx tsx src/lib/content-engine/binding-db-types.assertions.ts`
+- `npx tsx src/lib/content-engine/entry-db-types.assertions.ts`
+- `npx tsx src/lib/cms/content-binding-resolver.assertions.ts`
+- `npx tsx src/lib/grid-cms/editor-utils.assertions.ts`
+- `npx tsx src/lib/grid-cms/adapters/rgl-adapter.assertions.ts`
+
+Scans passed:
+
+- Hebrew scan: no Hebrew outside `src/lib/i18n/he.ts`
+- RGL boundary scan: no public renderer/preview/schema RGL imports
+- RGL full presence scan: RGL remains limited to `GridVisualSectionEditor.tsx`
+- Package diff check: no package changes
+- Media/Drive, theme/design, and widget schema diffs: no changes from this QA fix
+
+### Manual / Route-Level QA
+
+Browser admin QA was blocked: the in-app browser redirected
+`/admin/pages/2883a374-d919-46de-9392-6879292a9d28/editor` to `/admin/login`,
+so there was no authenticated admin session for testing the live inspector dropdown.
+
+Route-level and DB-backed checks completed:
+
+- Verified existing binding row:
+  - page slug: `raw-url-qa-1779731383340`
+  - page id: `2883a374-d919-46de-9392-6879292a9d28`
+  - widget id: `hero-raw`
+  - prop path: `heading`
+  - content type / field: `project.title`
+- Verified existing entry/value row:
+  - entry id: `afabdb72-170e-410b-abf8-171adc12a785`
+  - entry slug: `demo-project`
+  - field value: `Runtime Bound Heading QA`
+- Confirmed protected admin JSON routes redirect to `/admin/login` without auth:
+  - `GET /admin/content-engine/types/project/entries/list`
+  - `GET /admin/content-engine/entries/afabdb72-170e-410b-abf8-171adc12a785/values`
+  - `GET /admin/pages/2883a374-d919-46de-9392-6879292a9d28/bindings`
+- Verified public preview fallback/resolution:
+  - `/preview/raw-url-qa-1779731383340` rendered literal heading `Raw Hero`
+  - `/preview/raw-url-qa-1779731383340?entryId=afabdb72-170e-410b-abf8-171adc12a785` rendered `Runtime Bound Heading QA`
+  - `/preview/raw-url-qa-1779731383340?contentType=project&entry=demo-project` rendered `Runtime Bound Heading QA`
+
+### Bugs Found / Fixed
+
+1. Inspector "preview with entry" link targeted the wrong path.
+   - Root cause: `HeadingBindingPanel` built the URL as `/${pageSlug}?entryId=...`,
+     but public previews live under `/preview/[slug]`.
+   - Fix: changed the link to
+     `/preview/${encodeURIComponent(pageSlug)}?entryId=${encodeURIComponent(selectedEntryId)}`
+     and corrected the adjacent compatibility wrapper comment.
+
+### Files Changed
+
+- `src/components/admin/pages/inspector/widget-editors/HeadingBindingPanel.tsx`
+- `src/components/admin/pages/inspector/WidgetPropsEditor.tsx`
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Constraints Respected
+
+No new binding targets, no entry creation inside the inspector, no template routes,
+no widget schema changes, no public renderer architecture changes, no DB schema
+changes, no Drive/media/theme/branding changes, no editor redesign, and no package
+changes.
+
+### Next Step
+
+Owner decision:
+
+1. Expand binding to `hero.subheading` -> `text/textarea`.
+2. Add an entry creation shortcut from the binding panel.
+3. Pause Content Engine and return to editor UX/design work.
+
+---
+
+## Session 116 — Phase 6I Checkpoint: Content Engine Decision Document
+
+**Date:** 2026-05-28
+
+### Goal
+
+Write a structured owner decision document (`docs/content-engine-checkpoint.md`)
+summarizing what works, what is missing, what the architecture has confirmed,
+and what risks accumulate if expansion continues without consolidation. Present
+three strategic options and a clear recommendation.
+
+### Files Created
+
+- `docs/content-engine-checkpoint.md` — 12-section checkpoint document:
+  1. Purpose — context for this pause point
+  2. What now works — full vertical slice inventory
+  3. What does not exist yet — explicitly deferred areas
+  4. Architectural decisions confirmed — 7 decisions with evidence
+  5. Risks if we continue expanding immediately — 5 specific risks
+  6. Option A — Expand binding coverage (pros/cons)
+  7. Option B — Improve entry authoring flow (pros/cons)
+  8. Option C — Pause and return to editor UX/design (pros/cons)
+  9. Recommendation — consolidate before expanding; Phase 6J next
+  10. Proposed next phase — Phase 6J, binding UI abstraction plan (docs-only)
+  11. Open questions for owner — 8 specific decisions required
+  12. Recommendation summary — concise decision table
+
+### Files Modified
+
+- `docs/state/PROJECT_STATE.md` — updated session date, updated next recommended
+  step to reference `content-engine-checkpoint.md` and describe Phase 6J
+- `docs/state/SESSION_ARCHIVE.md` — this entry
+
+### No Code Changed
+
+Documentation only. No application code, migrations, routes, components,
+or packages were added or modified.
+
+### Key Checkpoint Conclusions
+
+1. The first vertical slice is architecturally confirmed: external binding table,
+   literal fallback, resolver-before-render, binding-unaware public renderer —
+   all correct.
+2. The engine is narrow but sound: one prop, one widget, no templates.
+3. Expanding to more bindings before a reusable binding UI component and a
+   page-level entry context model exist would duplicate logic and complicate
+   the inspector before the planned redesign.
+4. Browser admin QA remains an unresolved gap. All automated checks pass;
+   interactive flows have not been browser-verified.
+
+### Recommended Next Phase
+
+Phase 6J — Binding UI Abstraction Plan (docs-only):
+- Define `useFieldBinding` hook contract or `WidgetPropBindingPanel` component contract
+- Define page-level active entry context model
+- Map reusable vs. heading-specific code in `HeadingBindingPanel`
+- Define resolver extension model for additional prop paths
+- No new binding targets, routes, migrations, or packages in Phase 6J
+
+---
+
+## Session 117 — Phase 6J: Binding UI Abstraction Plan
+
+**Date:** 2026-05-28
+
+### Goal
+
+Create a binding UI abstraction plan before adding any second binding target.
+The plan prepares the current `hero.heading -> text` vertical slice for reuse
+without changing runtime behavior.
+
+### Files Created
+
+- `docs/content-binding-abstraction-plan.md` — 13-section plan covering:
+  - current `HeadingBindingPanel` responsibilities
+  - what is specific to `hero.heading`
+  - reusable binding UI responsibilities
+  - proposed `useFieldBinding` hook contract
+  - proposed `WidgetPropBindingPanel` component contract
+  - page-level active entry context options
+  - future resolver extension model
+  - Phase 6K sequence before any second target
+
+### Files Modified
+
+- `docs/state/PROJECT_STATE.md` — updated Phase 6J status and next recommended
+  step
+- `docs/state/SESSION_ARCHIVE.md` — this entry
+
+### Implementation Decision
+
+Phase 6J was kept docs-only. No light refactor was done because
+`HeadingBindingPanel` still combines binding fetch, picker fetch, entry fetch,
+resolved-value fetch, create/delete actions, and multiple loading/error states.
+Extracting those flows without authenticated browser QA would add avoidable
+risk to the working `hero.heading` slice.
+
+### Key Recommendation
+
+Do not add `hero.subheading` yet. Next, extract `useFieldBinding` from
+`HeadingBindingPanel` as a focused Phase 6K implementation task with no behavior
+changes. After that, add `WidgetPropBindingPanel` as the reusable UI wrapper.
+Only then add a second binding target.
+
+### Validation
+
+Docs-only validation:
+
+- `git diff -- docs/content-binding-abstraction-plan.md docs/state/PROJECT_STATE.md docs/state/SESSION_ARCHIVE.md`
+
+No TypeScript/build validation was run because no runtime code was changed.
+
+### Constraints Respected
+
+No new binding targets, no resolver branches, no DB migrations, no routes, no
+widget schema changes, no public renderer changes, no Drive/media/theme/branding
+changes, no editor redesign, and no package changes.
+
+### Next Step
+
+Phase 6K — extract `useFieldBinding` from `HeadingBindingPanel` without behavior
+changes. Then add `WidgetPropBindingPanel`; only after those abstractions are
+validated should `hero.subheading` be considered.

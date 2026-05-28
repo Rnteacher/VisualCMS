@@ -2,7 +2,7 @@
 
 > This document is intentionally concise. Historical session details live in [SESSION_ARCHIVE.md](SESSION_ARCHIVE.md). Recovery procedures and OAuth setup live in [RECOVERY_NOTES.md](RECOVERY_NOTES.md). Reusable validation commands live in [VALIDATION_COMMANDS.md](VALIDATION_COMMANDS.md).
 
-Updated: 2026-05-27 (session 105 / Editor UX Phase 6C: content binding storage foundation)
+Updated: 2026-05-28 (session 117 / Phase 6J: binding UI abstraction plan)
 
 ---
 
@@ -78,9 +78,20 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 |-------|------|---------|
 | `/admin` | Static/protected | Admin dashboard |
 | `/admin/login` | Dynamic | Google OAuth login |
+| `/admin/content-engine` | Dynamic | Content types list — entry point for content authoring |
 | `/admin/content-engine/smoke` | Dynamic POST | Protected server-only Content Engine helper smoke test |
+| `/admin/content-engine/entries/smoke` | Dynamic POST | Phase 6F smoke test: create entry + upsert field value, returns entry + value |
+| `/admin/content-engine/entries/[entryId]` | Dynamic | Entry field-value editor screen |
+| `/admin/content-engine/entries/[entryId]/values` | Dynamic GET/POST | Protected: GET returns entry + fields + values; POST upserts field values (text fields only) |
+| `/admin/content-engine/types/[key]/entries/list` | Dynamic GET | Protected JSON: list entries for a content type (used by HeadingBindingPanel) |
+| `/admin/content-engine/types` | Dynamic GET/POST | Protected Content Engine picker API: list/create content types for `local-site` |
+| `/admin/content-engine/types/[key]/entries` | Dynamic | Entry list + create form for a content type |
+| `/admin/content-engine/types/[key]/entries/create` | Dynamic POST | Protected: create a new content entry (status always draft) |
+| `/admin/content-engine/types/[key]/fields` | Dynamic GET/POST | Protected Content Engine picker API: list/create fields for a content type |
 | `/admin/pages` | Dynamic | Page list + create form |
 | `/admin/pages/[pageId]` | Dynamic | Page settings / metadata |
+| `/admin/pages/[pageId]/bindings` | Dynamic GET/POST | Protected Content Engine page binding API: list/create page-scoped widget prop bindings |
+| `/admin/pages/[pageId]/bindings/[bindingId]` | Dynamic DELETE | Protected Content Engine page binding API: delete a page-scoped binding |
 | `/admin/pages/[pageId]/editor` | Dynamic | Full-screen visual editor |
 | `/admin/pages/[pageId]/layout` | Dynamic POST | Draft layout save |
 | `/admin/pages/[pageId]/publish` | Dynamic POST | Publish |
@@ -138,6 +149,7 @@ For Google OAuth local setup details, see [RECOVERY_NOTES.md](RECOVERY_NOTES.md)
 - Selected-section state; section management (add, remove with confirmation, settings in inspector)
 - Read-only navigator/layers prototype lists sections and widgets, syncs with existing section/widget selection state, and does not mutate layout
 - Inspector: widget props (`WidgetPropsEditor` compatibility wrapper over modular content editors), section settings, duplicate/delete selected widget
+- `HeadingBindingPanel` (Phase 6I): when a `hero.heading` binding exists, shows an entry selector (fetches `/admin/content-engine/types/[key]/entries/list`), resolves the bound field value for the selected entry (fetches `GET /admin/content-engine/entries/[entryId]/values`), and provides an "edit entry" link and an entry-scoped preview link (`/preview/[slug]?entryId=...`); `pageSlug` threaded from `VisualPageEditorShell` → `WidgetPropsEditor` → `HeroContentEditor` → `HeadingBindingPanel`
 - Editor-only empty-state placeholders keep cleared Hero/RichText/Image/CTA widgets visible and selectable without changing public rendering
 - Dirty-state guard: guarded back button + `beforeunload` listener
 - 3-button breakpoint switcher; per-breakpoint `WidgetPlacement[]` in `layouts.desktop/tablet/mobile`
@@ -258,7 +270,21 @@ Editor UX Phase 6B is complete: `docs/content-binding-ux-plan.md` created. The p
 
 Editor UX Phase 6C is complete: binding storage uses the external `content_template_bindings` table, with pure row mappers/assertions in `src/lib/content-engine/` and server-only page binding helpers in `src/lib/cms/content-bindings.ts`. Bindings are not stored in layout JSON, widget props are unchanged, and no UI/routes/runtime resolver were added.
 
-Next recommended step: **UX Phase 6D** — add protected content type/field picker JSON routes for the inspector: `GET /admin/content-engine/types`, `GET /admin/content-engine/types/[key]/fields`, `POST /admin/content-engine/types`, and `POST /admin/content-engine/types/[key]/fields`. No binding UI yet.
+Editor UX Phase 6D is complete: protected Content Engine picker JSON routes expose existing type/field helpers at `GET/POST /admin/content-engine/types` and `GET/POST /admin/content-engine/types/[key]/fields`, hardcoded to `local-site`. No binding UI, binding routes, entries, field values, or runtime resolver were added.
+
+Editor UX Phase 6E Option A is complete: protected page binding CRUD JSON routes expose the server-only binding helpers at `GET/POST /admin/pages/[pageId]/bindings` and `DELETE /admin/pages/[pageId]/bindings/[bindingId]`, hardcoded to `local-site`. No binding UI, runtime resolver, entries, field values, or layout/widget schema changes were added.
+
+Editor UX Phase 6E Option B is complete: `HeadingBindingPanel` component added at `src/components/admin/pages/inspector/widget-editors/HeadingBindingPanel.tsx`. The panel appears below the heading input in `HeroContentEditor` when the full-screen editor provides `pageId` and `widgetId`. It fetches binding state via `GET /admin/pages/[pageId]/bindings`, shows a content type → text field picker, creates bindings via `POST`, and removes them via `DELETE`. The `GET` route now uses `listPageContentBindingsEnriched` (new helper in `content-bindings.ts`) to include `contentTypeKey`, `contentTypeLabel`, `fieldKey`, `fieldLabel` in the response. `WidgetPropsEditor` accepts an optional `pageId` prop and passes it plus `widget.id` through to `HeroContentEditor`. `VisualPageEditorShell` forwards `pageId`. The literal heading input remains fully editable as the fallback/preview value. Binding operations do not mark the layout dirty. No runtime resolver, entries, field values, schema, widget, renderer, media, theme, or package changes.
+
+Editor UX Phase 6F is complete and manually QA'd: runtime binding resolution prototype for `hero.heading`. DB migration `20260527160000_content_entries_and_values.sql` adds `content_entries` + `content_field_values` (RLS enabled; migration fixed to drop old CPT-style tables before creating new schema). Resolver `resolvePageBindingsForEntry` uses `listPageContentBindingsEnriched` (not the raw helper) so `fieldKey` is populated from `content_fields` and the layout patch can match field values. All five preview scenarios verified: literal without params, resolved by slug, resolved by UUID, literal restored after binding removal, no crash on bad entry slug. All 193 assertions pass, TypeScript clean, production build clean.
+
+Editor UX Phase 6G is complete: `docs/content-entry-editing-surface-plan.md` created. The plan compares three candidate UX models (inspector-inline, separate screen, hybrid) and recommends the **hybrid model** — binding in inspector, value editing on a dedicated entry screen, inspector shows resolved value + "Edit entry" link. Defines Phase 6H (protected entry CRUD routes + basic list/edit screens using existing `content-entries.ts` helpers, no new migrations or packages) and Phase 6I (inspector entry selector + resolved value preview).
+
+Editor UX Phase 6H is complete and QA'd as far as the local auth state allowed. Automated validation passed. Local DB tables exist and the preview resolver was verified with `/preview/raw-url-qa-1779731383340`, `/preview/raw-url-qa-1779731383340?entryId=afabdb72-170e-410b-abf8-171adc12a785`, and `/preview/raw-url-qa-1779731383340?contentType=project&entry=demo-project`. Browser admin QA could not be completed because the in-app browser had no authenticated admin session and redirected to `/admin/login`. Two small bugs were fixed: entry timestamps now map through `ContentEntry` so the list updated-date column can render, and the missing-entry fallback link now points to `/admin/content-engine` instead of the JSON route path.
+
+Editor UX Phase 6I QA is complete as far as the local auth state allowed. Automated validation/scans passed, DB-backed route prerequisites were verified, public preview resolved `hero.heading` by entry ID and by content type/entry slug, and one small inspector bug was fixed: the "preview with entry" link now points to `/preview/[slug]?entryId=...` instead of `/{slug}?entryId=...`. Browser inspector QA could not be completed because the in-app browser had no authenticated admin session and redirected to `/admin/login`.
+
+A Content Engine checkpoint document has been written: see [`docs/content-engine-checkpoint.md`](../content-engine-checkpoint.md). It summarizes what works, what is missing, confirmed architectural decisions, risks of immediate expansion, and three strategic options (expand bindings / improve authoring flow / pause for editor UX). Phase 6J is complete as docs-only: see [`docs/content-binding-abstraction-plan.md`](../content-binding-abstraction-plan.md). The plan defines reusable `useFieldBinding` and `WidgetPropBindingPanel` contracts, page-level active entry context options, and a future resolver extension model. No code refactor was done because `HeadingBindingPanel` still combines many request/UI states and browser admin QA remains auth-limited. Recommended next step: **Phase 6K** — extract `useFieldBinding` from `HeadingBindingPanel` without behavior changes; then add `WidgetPropBindingPanel`; only after that consider `hero.subheading`.
 
 UX redesign and full CPT/template builders remain explicitly deferred — see `content-engine-plan.md` §12.
 
@@ -276,6 +302,10 @@ Status:
 - Phase 3 — DB foundation: **complete** — migration `20260525120000_content_engine_foundation.sql` (drops old placeholder `content_types`, adds Phase 3 `content_types` + new `content_fields`). Server-only CRUD helpers in `src/lib/cms/content-engine.ts`. Pure DB row mappers in `src/lib/content-engine/db-types.ts`. 57 mapper/alignment assertions pass.
 - Phase 4A — protected server-only smoke route: **complete** — `POST /admin/content-engine/smoke` hardcodes `local-site`, upserts `smoke_test` plus `title`/`main_image` fields, lists/gets through existing helpers, and returns safe JSON. No UI, no entries, no values, no bindings.
 - UX Phase 6C — binding storage foundation: **complete** — migration `20260527130000_content_template_bindings.sql` adds external page/template binding storage; pure mappers/assertions in `src/lib/content-engine/binding-db-types.ts`; server-only page binding helpers in `src/lib/cms/content-bindings.ts`. No UI, no routes, no entries/values, no runtime resolver.
+- UX Phase 6D — picker JSON routes: **complete** — `GET/POST /admin/content-engine/types` and `GET/POST /admin/content-engine/types/[key]/fields` expose safe protected JSON APIs for future inspector pickers. No binding routes/UI.
+- UX Phase 6E Option A — page binding CRUD routes: **complete** — `GET/POST /admin/pages/[pageId]/bindings` and `DELETE /admin/pages/[pageId]/bindings/[bindingId]` expose safe protected JSON APIs over `content_template_bindings`. No binding UI/runtime resolver.
+- Phase 6H QA — **complete with auth limitation** — automated validation and public preview resolver checks passed; browser admin entry create/edit QA was blocked by missing authenticated admin session. Fixed entry timestamp mapping and missing-entry back-link path.
+- Phase 6J — binding UI abstraction plan: **complete docs-only** — `docs/content-binding-abstraction-plan.md` defines the reusable hook/component contracts, active entry context options, and resolver extension model before adding any second binding target.
 - Phases 4B–7 — owner review, editor binding prototype, single template, UX integration: deferred
 
 ---

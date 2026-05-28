@@ -13,6 +13,7 @@ import {
   shouldShowHrefWarning,
 } from "../inspector-helpers";
 import type { WidgetPreviewStatus } from "../WidgetPreviewStatus";
+import { HeadingBindingPanel } from "./HeadingBindingPanel";
 
 const t = he.admin.pages.detail.structuredEditor.widgetEditor;
 const mediaT = he.admin.media;
@@ -20,9 +21,18 @@ const mediaT = he.admin.media;
 type Props = {
   props: HeroWidgetProps;
   onChange: (next: Partial<HeroWidgetProps>) => void;
+  /** pageId is required for the heading binding panel. Optional so the
+   *  component can be rendered without binding support (e.g. outside the
+   *  full-screen editor where pageId is unavailable). */
+  pageId?: string;
+  /** widgetId is required for the heading binding panel. Optional for the
+   *  same reason as pageId. */
+  widgetId?: string;
+  /** pageSlug is passed to HeadingBindingPanel to construct the preview URL. */
+  pageSlug?: string;
 };
 
-export function HeroContentEditor({ props, onChange }: Props) {
+export function HeroContentEditor({ props, onChange, pageId, widgetId, pageSlug }: Props) {
   const heroT = t.hero;
   const backgroundRawUrl = props.backgroundImageUrl ?? "";
   const backgroundPreview = getInspectorPreviewSrc(
@@ -43,14 +53,24 @@ export function HeroContentEditor({ props, onChange }: Props) {
 
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <Field label={heroT.heading}>
-        <input
-          type="text"
-          value={props.heading}
-          onChange={(e) => onChange({ heading: e.target.value })}
-          className={inputClass}
-        />
-      </Field>
+      {/* Heading field + binding panel wrapped so they stay in one grid cell */}
+      <div>
+        <Field label={heroT.heading}>
+          <input
+            type="text"
+            value={props.heading}
+            onChange={(e) => onChange({ heading: e.target.value })}
+            className={inputClass}
+          />
+        </Field>
+        {pageId && widgetId ? (
+          <HeadingBindingPanel
+            pageId={pageId}
+            widgetId={widgetId}
+            pageSlug={pageSlug}
+          />
+        ) : null}
+      </div>
 
       <Field label={heroT.subheading}>
         <input

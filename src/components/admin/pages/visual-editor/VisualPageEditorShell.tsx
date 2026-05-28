@@ -351,6 +351,8 @@ export function VisualPageEditorShell({
                   key={selectedWidgetMatch.widget.id}
                   widget={selectedWidgetMatch.widget}
                   onChange={handleWidgetPropsChange}
+                  pageId={pageId}
+                  pageSlug={slug}
                 />
               </div>
             </div>

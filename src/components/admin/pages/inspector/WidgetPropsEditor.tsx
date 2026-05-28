@@ -17,9 +17,21 @@ import { InspectorTabs } from "./InspectorTabs";
 type Props = {
   widget: WidgetInstance;
   onChange: (nextProps: WidgetPartialProps) => void;
+  /**
+   * The page ID from the full-screen editor route.  When present, the
+   * `HeroContentEditor` will render the heading binding panel.  Optional so
+   * the component remains usable in contexts that do not have a pageId
+   * available.
+   */
+  pageId?: string;
+  /**
+   * The page slug — threaded down to HeadingBindingPanel to build the preview
+   * URL (/preview/[slug]?entryId=...). Optional for the same reason as pageId.
+   */
+  pageSlug?: string;
 };
 
-export function WidgetPropsEditor({ widget, onChange }: Props) {
+export function WidgetPropsEditor({ widget, onChange, pageId, pageSlug }: Props) {
   // Resolve the widget-specific content editor for the active widget type.
   // This is passed as the children of InspectorTabs (Content tab).
   const contentEditor = (() => {
@@ -29,6 +41,9 @@ export function WidgetPropsEditor({ widget, onChange }: Props) {
           <HeroContentEditor
             props={widget.props as HeroWidgetProps}
             onChange={(next) => onChange(next)}
+            pageId={pageId}
+            widgetId={widget.id}
+            pageSlug={pageSlug}
           />
         );
       case "richText":

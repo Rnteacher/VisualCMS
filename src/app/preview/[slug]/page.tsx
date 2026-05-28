@@ -3,13 +3,21 @@ import { ThemeVariables } from "@/components/theme/ThemeVariables";
 import { getPublishedPageBySlug } from "@/lib/cms/pages";
 import { getSiteTheme } from "@/lib/cms/site-theme";
 import { resolveMediaAssets } from "@/lib/cms/media-resolve";
+import { resolvePageBindingsForEntry } from "@/lib/cms/content-binding-resolver";
 import { GridPageRenderer } from "@/lib/grid-cms/renderer/GridPageRenderer";
+import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
 
 export default async function PreviewPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{
+    contentType?: string;
+    entry?: string;
+    entryId?: string;
+  }>;
 }) {
   await connection();
 
@@ -29,9 +37,48 @@ export default async function PreviewPage({
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Phase 6F: runtime binding resolution (prototype).
+  //
+  // Triggered only when explicit query params are present:
+  //   ?contentType=project&entry=demo-project   (lookup by slug)
+  //   ?entryId=<uuid>                           (lookup by UUID)
+  //
+  // Without either param set, the layout passes through unchanged, preserving
+  // the exact existing render behaviour.
+  // ---------------------------------------------------------------------------
+
+  const sp = await searchParams;
+  // page.layout is typed as Record<string, unknown> by the CMS layer.
+  // The resolver and renderer both expect GridPageLayout; cast once here.
+  let layout = page.layout as unknown as GridPageLayout;
+
+  const hasEntryId = typeof sp.entryId === "string" && sp.entryId.trim() !== "";
+  const hasSlugLookup =
+    typeof sp.contentType === "string" &&
+    sp.contentType.trim() !== "" &&
+    typeof sp.entry === "string" &&
+    sp.entry.trim() !== "";
+
+  if ((hasEntryId || hasSlugLookup) && page.id) {
+    const resolverInput = hasEntryId
+      ? { pageId: page.id, entryId: sp.entryId!.trim(), layout }
+      : {
+          pageId: page.id,
+          contentTypeKey: sp.contentType!.trim(),
+          entrySlug: sp.entry!.trim(),
+          layout,
+        };
+
+    const resolved = await resolvePageBindingsForEntry(resolverInput);
+    layout = resolved.layout as GridPageLayout;
+  }
+
+  // Resolver runs BEFORE resolveMediaAssets so media bindings can be added
+  // in a later phase without changing this ordering.
   const [theme, mediaAssets] = await Promise.all([
     getSiteTheme("local-site"),
-    resolveMediaAssets(page.layout),
+    resolveMediaAssets(layout),
   ]);
 
   return (
@@ -40,7 +87,7 @@ export default async function PreviewPage({
         <header className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
           <h1 className="text-4xl font-bold tracking-normal">{page.title}</h1>
         </header>
-        <GridPageRenderer layout={page.layout} mediaAssets={mediaAssets} />
+        <GridPageRenderer layout={layout} mediaAssets={mediaAssets} />
       </main>
     </ThemeVariables>
   );
