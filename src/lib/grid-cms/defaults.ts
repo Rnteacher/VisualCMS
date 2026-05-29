@@ -8,8 +8,8 @@
  *   - A new widget is added to a section.
  *   - A new section is added to a page.
  *
- * Placeholder text is in English — it is structural scaffolding, not
- * translated UI copy or CMS content.
+ * Widget starter text is sourced from the registry. Hebrew-visible defaults
+ * must come from the centralized message catalog.
  */
 
 import { widgetRegistry } from "./widgets";

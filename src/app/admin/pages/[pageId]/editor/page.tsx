@@ -44,6 +44,8 @@ export default async function AdminVisualPageEditorPage({
       title={page.title}
       slug={page.slug}
       status={page.status}
+      seoTitle={page.seo_title}
+      seoDescription={page.seo_description}
     />
   );
 }

@@ -51,3 +51,50 @@ export async function getPublishedPageBySlug(
 
   return data ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// getPublishedPageById
+// ---------------------------------------------------------------------------
+
+/**
+ * Fetches a published page by its UUID primary key.
+ *
+ * Returns `null` when not found or when the page is not published.
+ * Used by the public single route handler (Phase 6U) to load the template
+ * page layout after resolving the active content_template row.
+ */
+export async function getPublishedPageById(
+  siteSlug: string,
+  pageId: string
+): Promise<Page | null> {
+  const trimmedPageId = pageId.trim();
+  if (!trimmedPageId) return null;
+
+  const supabase = createServerClient();
+
+  const { data: site } = await supabase
+    .from("sites")
+    .select("id")
+    .eq("slug", siteSlug)
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (!site) return null;
+
+  const { data, error } = await supabase
+    .from("pages")
+    .select(
+      "id, site_id, title, slug, status, page_kind, description, seo_title, seo_description, layout, settings, published_at, created_at, updated_at"
+    )
+    .eq("site_id", site.id)
+    .eq("id", trimmedPageId)
+    .eq("status", "published")
+    .maybeSingle();
+
+  if (error) {
+    console.error("[getPublishedPageById]", error.message);
+    return null;
+  }
+
+  return data ?? null;
+}

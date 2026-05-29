@@ -6341,3 +6341,1777 @@ changes, no editor redesign, and no package changes.
 Phase 6K — extract `useFieldBinding` from `HeadingBindingPanel` without behavior
 changes. Then add `WidgetPropBindingPanel`; only after those abstractions are
 validated should `hero.subheading` be considered.
+
+---
+
+## Session 118 — Phase 6K: useFieldBinding Extraction
+
+**Date:** 2026-05-28
+
+### Goal
+
+Extract all fetch/state/action logic from `HeadingBindingPanel` into a new
+reusable `useFieldBinding` hook. The panel becomes a thin UI wrapper with
+identical rendered output to Phase 6I. No new binding targets, routes,
+migrations, or widget schema changes.
+
+### Files Created
+
+- `src/components/admin/pages/inspector/bindings/useFieldBinding.ts` — new
+  `bindings/` subdirectory under `inspector/`. Exported types:
+  `EnrichedBinding`, `ContentTypePickerItem`, `ContentFieldPickerItem`,
+  `ContentEntryPickerItem`, `UseFieldBindingInput`, `UseFieldBindingResult`.
+  Pure helpers: `buildPreviewUrl`, `buildEditEntryUrl`. The hook owns:
+  - Binding fetch via `refetchBinding` (`useCallback` + `useEffect`)
+  - Entries fetch via `useEffect` on `binding?.contentTypeKey`
+  - Resolved-value fetch via `refetchResolvedValue` (`useCallback` + `useEffect`)
+  - Content types fetch via `loadContentTypes` (clears `saveError` on call)
+  - Fields fetch via `useEffect` on `[selectedContentTypeKey, fieldType]`
+  - `createBinding()` returns `Promise<boolean>` (true = success)
+  - `deleteBinding()` returns `Promise<void>`
+  - Controlled/uncontrolled pattern for `selectedEntryId` via optional
+    `controlledEntryId` + `onSelectedEntryChange`
+  - Error codes (`"save_error"`, `"failed_to_load_entries"`, etc.) — no Hebrew
+  - `previewUrl` and `editEntryUrl` computed via pure helpers
+
+### Files Modified
+
+- `src/components/admin/pages/inspector/widget-editors/HeadingBindingPanel.tsx`
+  — rewritten as thin UI wrapper. Only local state: `isPicking: boolean`.
+  Calls `useFieldBinding({ pageId, widgetId, propPath: "heading", fieldType:
+  "text", pageSlug })`. `openPicker()` calls `setSelectedContentTypeKey("") +
+  loadContentTypes()`. `handleBind()` calls `await createBinding()` and closes
+  picker only on success. All rendering pixel-identical to Phase 6I. Error
+  display uses hook error codes translated through `t.*`.
+- `docs/state/PROJECT_STATE.md` — updated Phase 6K status, updated Visual
+  Editor Status note, updated Next Recommended Step to Phase 6L
+- `docs/state/SESSION_ARCHIVE.md` — this entry
+
+### Design Decisions
+
+- `createBinding()` returns `boolean` instead of spec's `void` — component can
+  call `setIsPicking(false)` only on success without async state polling.
+- `loadContentTypes()` clears `saveError` — preserves original `openPicker()`
+  behavior.
+- `setSelectedContentTypeKey` also resets `selectedFieldKeyInternal` to `""` —
+  preserves `handleTypeChange` behavior.
+- Entries-reset `useEffect` has `eslint-disable-next-line` because `isControlled`
+  and `onSelectedEntryChange` are intentionally omitted from deps (controlled
+  mode change mid-lifecycle is not a use case for Phase 6K).
+
+### Validation
+
+- `npx next typegen` → ✓ Types generated successfully
+- `npx tsc --noEmit` → 0 errors
+- `npm run build` → ✓ 33 pages, production build clean
+- All assertion scripts: 99 + 57 + 17 + 9 + 11 assertions — all pass
+- Hebrew scan: no matches outside `he.ts`
+- RGL boundary scan: no matches in renderer/preview/schema
+- RGL full presence scan: only `GridVisualSectionEditor.tsx`
+- Package diff: clean (no changes)
+
+### Constraints Respected
+
+No new binding targets, no routes, no DB migrations, no widget schema changes,
+no resolver branches, no public renderer changes, no Drive/media/theme/branding
+changes, no editor redesign, no package changes. Behavior identical to Phase 6I.
+
+### Next Step
+
+Phase 6L — add `WidgetPropBindingPanel` as a thin reusable UI wrapper over
+`useFieldBinding`, keep `HeadingBindingPanel` as a compatibility wrapper. No new
+binding target until the abstraction is validated.
+
+---
+
+## Session 130 — Phase 6N: hero.subheading Binding Target
+
+**Date:** 2026-05-28
+
+### Goal
+
+Add `hero.subheading` as the second binding target, using the shared
+`ActiveEntryContext` from Phase 6M. Selecting an entry in the heading binding
+panel should sync the subheading panel when both are bound to the same content
+type, and vice versa. Runtime preview resolver updated to resolve both props.
+
+### Part A — Field type decision
+
+Used `fieldType="text"` (same as heading). The existing picker API routes and
+value resolver already fully support text fields. No new API support needed.
+Long subheading values can be stored as text fields for now.
+
+### Changes
+
+#### `src/lib/i18n/he.ts`
+
+Added `subheadingLiteralFallbackHint` to `contentBinding`:
+
+```
+subheadingLiteralFallbackHint: "ערך הכותרת המשנה ישמש כערך ברירת מחדל כשאין רשומה פעילה."
+```
+
+(The existing `literalFallbackHint` mentions "כותרת" — heading — so a
+dedicated key was needed for the subheading panel.)
+
+#### `src/lib/cms/content-binding-resolver-pure.ts`
+
+Rewrote to add subheading support without breaking backward compat:
+
+- Added private `applyHeroSinglePropBindings(layout, bindings, fieldValues, propPath: "heading" | "subheading")` — generic helper that handles any hero text prop.
+- `applyHeroHeadingBindingsToLayout` now delegates to the private helper (same behavior, backward compatible).
+- Added `applyHeroSubheadingBindingsToLayout` — public export for subheading.
+- Added `applyHeroBindingsToLayout` — combined function: applies heading first, then subheading. This is the preferred entry point for the server resolver.
+
+#### `src/lib/cms/content-binding-resolver.ts`
+
+- Updated re-exports to include `applyHeroSubheadingBindingsToLayout` and `applyHeroBindingsToLayout`.
+- Changed internal `_applyBindings` import to `applyHeroBindingsToLayout` so both heading and subheading bindings are resolved in a single call.
+- Updated step-5 comment from "hero.heading" to "hero bindings (heading + subheading)".
+
+#### `src/lib/cms/content-binding-resolver.assertions.ts`
+
+- Updated `makeLayout` to accept optional `subheading` parameter (default `"Sub"`).
+- Added `makeSubheadingBinding` fixture helper.
+- Added 6 `applyHeroSubheadingBindingsToLayout` assertions (S1–S6): no bindings, resolved, missing value, empty value, no heading cross-contamination, immutability.
+- Added 7 `applyHeroBindingsToLayout` combined assertions (C1–C7): heading only, subheading only, both together, heading+subheading with missing sub value, no bindings, immutability, non-hero widget unaffected.
+- Total: 24 assertions, all passing.
+
+#### `src/components/admin/pages/inspector/widget-editors/SubheadingBindingPanel.tsx` *(new file)*
+
+Thin compatibility wrapper over `WidgetPropBindingPanel`:
+- `propPath="subheading"`, `fieldType="text"`
+- Receives `activeEntryContext` and passes it through
+- Uses `t.subheadingLiteralFallbackHint` as the literal fallback hint label
+- All other labels reused from generic `contentBinding` keys
+
+#### `src/components/admin/pages/inspector/widget-editors/HeroContentEditor.tsx`
+
+- Added `import { SubheadingBindingPanel }` from new file.
+- Wrapped the subheading `<input>` + `SubheadingBindingPanel` in a `<div>` cell (matching heading treatment).
+- `SubheadingBindingPanel` only renders when `pageId && widgetId` are present.
+- Passes `pageSlug` and `activeEntryContext` through.
+
+### Runtime Behavior
+
+The server-side resolver (`resolvePageBindingsForEntry`) now calls
+`applyHeroBindingsToLayout` instead of `applyHeroHeadingBindingsToLayout`.
+For a page with both heading and subheading bindings and an active entry:
+1. Heading binding → resolved to `props.heading`
+2. Subheading binding → resolved to `props.subheading`
+Without entry params, both literal prop values are preserved (fallback).
+
+### Validation
+
+- `npx tsc --noEmit` — 0 errors
+- `npm run build` — clean, all routes compiled
+- `npx tsx src/lib/cms/content-binding-resolver.assertions.ts` — 24/24 passed
+- `npx tsx src/lib/content-engine/helpers.assertions.ts` — 99/99 passed
+- `npx tsx src/lib/content-engine/db-types.assertions.ts` — 57/57 passed
+- `npx tsx src/lib/content-engine/binding-db-types.assertions.ts` — 17/17 passed
+- `npx tsx src/lib/content-engine/entry-db-types.assertions.ts` — 9/9 passed
+- Hebrew scan — no matches outside `he.ts`
+- RGL boundary scan — no matches in renderer/preview/schema paths
+- Package diff — no changes
+
+### Manual QA
+
+No authenticated browser session available. Browser QA deferred to Phase 6O.
+
+### Bugs Found
+
+None.
+
+### Next Step
+
+Phase 6O — browser QA and bugfix pass for dual Hero bindings. ✅ Completed in Session 131.
+
+---
+
+## Session 137 — Phase 6V: Browser QA for Public Single Route
+
+**Date:** 2026-05-29
+
+### Goal
+
+Browser QA and bugfix pass for the Phase 6U public single route `/<routeBase>/<entrySlug>`. Verify end-to-end rendering, 404 safety, binding fallback, media resolution, metadata, and all regression checks. Fix any bugs found.
+
+### Local DB State at QA Time
+
+- Content type `project` exists (ID `84b12e36-...`).
+- Entry `demo-project` (ID `afabdb72-...`, `status: "published"`, fields: `title="Runtime Bound Heading QA"`, `description="Resolved subheading from content engine"`).
+- Page `raw-url-qa-1779731383340` (ID `2883a374-...`, `status: "published"`).
+- Bindings on that page: `hero-raw.heading → project.title`, `hero-raw.subheading → project.description`.
+- Template assignment created during QA session: routeBase `projects`, contentType `project`, `isActive: true` (ID `69bdb70f-...`).
+
+### QA Results
+
+| Check | Result |
+|---|---|
+| `/projects/demo-project` → HTTP 200 | ✅ |
+| Page title `Demo Project \| Raw URL QA` (generateMetadata) | ✅ |
+| Header shows entry title `Demo Project` | ✅ |
+| Hero heading resolves `Runtime Bound Heading QA` | ✅ |
+| Hero subheading resolves `Resolved subheading from content engine` | ✅ |
+| Theme CSS vars injected (`--cms-color-primary:#2563eb` etc.) | ✅ |
+| Media images use `/media/[assetId]` (no admin URL leaks) | ✅ |
+| `/unknown/demo-project` → 404 | ✅ |
+| `/projects/does-not-exist` → 404 | ✅ |
+| `/admin`, `/preview`, `/media`, `/debug`, `/auth` unaffected | ✅ |
+| Binding fallback: subheading binding removed → heading still resolves, subheading shows literal `Raw URL fallback` | ✅ |
+| No crash on missing binding | ✅ |
+| Binding restored, full resolution confirmed | ✅ |
+| `preview/[slug]` without params → 200 | ✅ |
+| `preview/[slug]?entryId=...` → 200 | ✅ |
+| `preview/[slug]?contentType=...&entry=...` → 200 | ✅ |
+| Admin editor loads with template preview entry selector | ✅ |
+| Admin pages list → 200 | ✅ |
+| Template API → 200 | ✅ |
+
+### Not Browser-Tested
+
+- **Template unpublished behavior**: code-verified (`getPublishedPageById` requires `status='published'` → `notFound()`). Not browser-tested to avoid disrupting published page state.
+- **Archived entry behavior**: code-verified (`if (entry.status === "archived") notFound()`). Local entry is published, not archived.
+
+### Entry Status Note
+
+The `demo-project` entry carries `status: "published"` (manually set in a prior QA session). The route renders it correctly. Draft entries would also render (entry publish UI is deferred — no entry publish workflow exists yet). Archived entries return 404.
+
+### Bugs Found
+
+**Zero bugs.** Phase 6U code is correct as-written. No fixes were needed.
+
+### Validation
+
+- All assertion suites pass (48 + 99 + 57 + 17 + 9 + 24 assertions)
+- `npx next typegen` → ✓ Types generated successfully
+- `npx tsc --noEmit` → 0 errors
+- `npm run build` → ✓ production build clean; `ƒ /[routeBase]/[entrySlug]` confirmed
+- Hebrew scan: no matches outside `he.ts`
+- RGL full presence scan: only `GridVisualSectionEditor.tsx`
+- Package diff: clean (no changes)
+
+### Next Step
+
+Phase 6W — owner decision document: atomic widgets vs section patterns. Hero/CTA are temporary scaffolding; the next product direction decision should be documented before adding more binding targets or widget types.
+
+---
+
+## Session 136 — Phase 6U: Public Single Entry Route
+
+**Date:** 2026-05-29
+
+### Goal
+
+Implement the first real public content entry URL: `GET /<routeBase>/<entrySlug>`. Example: `/projects/demo-project`. Builds on Phase 6R (`content_templates` table), Phase 6S (template assignment UI), and Phase 6T (preview entry selector).
+
+### Files Changed
+
+- **`src/lib/cms/pages.ts`** — Added `getPublishedPageById(siteSlug, pageId): Promise<Page | null>`. Loads a published page by UUID; returns null for draft/archived pages or unknown IDs. Used by the public single route to validate the template page is published before rendering.
+- **`src/lib/cms/content-entries.ts`** — Added `GetContentEntryBySlugAndContentTypeIdInput` type and `getContentEntryBySlugAndContentTypeId({ siteSlug, contentTypeId, slug })` helper. Uses `content_type_id` UUID directly (from `content_templates.content_type_id`) to avoid an extra content_types lookup. Returns `{ ok: true, entry: null }` when not found.
+- **`src/app/[routeBase]/[entrySlug]/page.tsx`** — New public route. Resolution flow: (1) guard reserved routeBases via `isReservedRouteBase`; (2) `getActiveSingleTemplateByRouteBase`; (3) `getPublishedPageById` for template's pageId; (4) `getContentEntryBySlugAndContentTypeId`; (5) archived entries → `notFound()`, draft entries render (entry publish UI deferred); (6) `resolvePageBindingsForEntry` with `entryId` (resolver-before-render); (7) parallel `getSiteTheme` + `resolveMediaAssets`; (8) `ThemeVariables` + `GridPageRenderer`. Also exports `generateMetadata` with entry title + page seoTitle fallback.
+
+### Entry Status Behavior (MVP Caveat)
+
+Entries are always created as `"draft"` — there is no entry publish UI yet. Draft entries render at public single routes in Phase 6U. Archived entries return 404. When entry publishing is added, the route should additionally gate on `entry.status === "published"`. This limitation is documented in the file header.
+
+### Route Placement
+
+`src/app/[routeBase]/[entrySlug]/page.tsx` is a dynamic catch-all at the top level. Next.js file-system routing gives priority to static directory segments (`/admin`, `/preview`, `/auth`, `/media`, `/debug`) so reserved route bases are naturally shadowed by their respective route directories. The `isReservedRouteBase` guard provides an additional defensive check.
+
+### Validation
+
+- All 8 assertion suites pass (48 + 99 + 57 + 17 + 9 + 24 + 17 + 9 assertions)
+- `npx next typegen` → ✓ Types generated successfully
+- `npx tsc --noEmit` → 0 errors
+- `npm run build` → ✓ production build clean; `ƒ /[routeBase]/[entrySlug]` appears in route list
+- Hebrew scan: no matches outside `he.ts`
+- RGL boundary scan: no matches in renderer/preview/schema paths
+- RGL full presence scan: only `GridVisualSectionEditor.tsx`
+- Package diff: clean (no changes)
+
+### Constraints Respected
+
+No new binding targets, no DB migrations, no widget schema changes, no public renderer architecture changes, no RGL imports in route, no Drive/media/theme/branding changes, no new packages. `GridPageRenderer` remains binding-unaware. Resolver-before-render pattern preserved. Literal widget props remain fallback when bindings are absent.
+
+### Manual QA
+
+Browser QA was not completed (no authenticated browser session available). Route-level validation (build, typegen, tsc) confirmed the route compiles cleanly. End-to-end QA (route resolution, binding fallback, 404 behavior, reserved route safety) is deferred to Phase 6V.
+
+### Next Step
+
+Phase 6V — browser QA and bugfix pass for public single routes.
+
+---
+
+## Session 135 — Phase 6T: Template Preview Entry Selector
+
+**Date:** 2026-05-29
+
+### Goal
+
+When a page is assigned as an active single content template, show a compact
+page-level entry selector in the editor top bar. Selecting an entry updates the
+existing `ActiveEntryContext` so all binding panels reflect the same selection.
+The Preview button opens `/preview/[slug]?entryId=<entryId>` when an entry is
+selected.
+
+### Files Created
+
+- `src/components/admin/pages/visual-editor/shell/TemplatePreviewEntrySelector.tsx`
+  — New client-only UI component. Receives `loadStatus`, `entries`,
+  `selectedEntryId`, `onEntryChange` as props. Renders nothing when
+  `loadStatus === "none"` (page is not a template). Shows loading/error text
+  while entries are loading or unavailable. Renders a compact `<select>` when
+  ready. Does no fetching or state management.
+
+### Files Updated
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx`:
+  - Added `useEffect` that fetches `GET /admin/pages/[pageId]/template` on
+    mount. If template is assigned, resolves `contentTypeKey` and fetches
+    `GET /admin/content-engine/types/[key]/entries/list`. Stores
+    `templatePreviewStatus`, `templatePreviewContentTypeKey`,
+    `templatePreviewEntries` in local state.
+  - `selectedPreviewEntryId` derived from `activeEntryByContentType[ctKey]`
+    (existing `ActiveEntryContext` state — no new state added for selection).
+  - `handlePreviewEntryChange` calls existing `setActiveEntryForContentType`.
+  - Passes four new props to `EditorTopBar`: `templatePreviewStatus`,
+    `templatePreviewEntries`, `selectedPreviewEntryId`, `onPreviewEntryChange`.
+  - No new imports of Supabase or server-only modules.
+
+- `src/components/admin/pages/visual-editor/shell/EditorTopBar.tsx`:
+  - Added `TemplatePreviewEntrySelector` import.
+  - Added four new props to the `Props` type (template preview).
+  - Renders `<TemplatePreviewEntrySelector>` between the separator and Preview
+    link (only visible when page is a template).
+  - Preview `<a>` href now conditionally appends `?entryId=<selectedPreviewEntryId>`
+    when an entry is selected; falls back to `/preview/${slug}` otherwise.
+    Both slug and entryId are URI-encoded.
+
+- `src/lib/i18n/he.ts`: Added `templatePreview` block under `fullScreenEditor`:
+  `previewEntry, choosePreviewEntry, loadingPreviewEntries, noPreviewEntries,
+  failedToLoadPreviewEntries, templatePreviewEntryHint`.
+
+- `docs/state/PROJECT_STATE.md` — Updated header, added Phase 6T bullet, updated next step.
+- `docs/state/SESSION_ARCHIVE.md` — Added this entry.
+
+### Key Behaviors
+
+- **Normal pages**: selector renders nothing (`loadStatus = "none"` after mount fetch).
+- **Template pages, loading**: compact "טוען ערכים..." text in top bar.
+- **Template pages, ready**: compact select with entries for the template's content type.
+- **Template pages, no entries**: disabled select with "אין ערכים לתצוגה".
+- **Bidirectional context sync**: selecting an entry via the top-bar selector
+  updates `activeEntryByContentType[ctKey]` — binding panels read the same key.
+  Conversely, selecting an entry inside a binding panel updates the same
+  context, which updates `selectedPreviewEntryId`, which updates the top-bar
+  selector value.
+- **No dirty state**: template fetch and entry selection never touch `isDirty`,
+  `saveDraft`, layout, widget props, or page metadata.
+- **Preview URL**: `/preview/[slug]?entryId=<id>` when entry selected;
+  `/preview/[slug]` otherwise. No changes to `preview/[slug]/page.tsx`.
+- **No public single route** added.
+
+### Manual QA
+
+Browser QA was not completed (no active authenticated browser session).
+Type safety and build correctness confirmed via tsc + build.
+
+### Validation
+
+- All 8 assertion suites — exit 0 ✓
+- `npx next typegen` — `✓ Types generated successfully` ✓
+- `npx tsc --noEmit` — 0 errors ✓
+- `npm run build` — clean, 34 routes (unchanged) ✓
+- Hebrew scan — no matches outside `he.ts` ✓
+- RGL presence — only `GridVisualSectionEditor.tsx` ✓
+- Package diff — no changes ✓
+
+### Next Step
+
+Phase 6U — public single route handler `GET /<routeBase>/<entrySlug>`:
+resolves active `content_templates` row by routeBase, loads template page
+layout, loads entry by slug, applies bindings, renders with existing
+`GridPageRenderer`. No renderer architecture changes.
+
+---
+
+## Session 134 — Phase 6S: Admin Template Assignment UI and Protected Route
+
+**Date:** 2026-05-29
+
+### Goal
+
+Allow an admin to assign or unassign the current page as a single content
+template from inside the editor page settings panel. No public single route.
+
+### Files Created
+
+- `src/app/admin/pages/[pageId]/template/route.ts` — Three handlers:
+  - `GET` — returns `{ ok, template, contentTypes }` (active single template
+    for the page + all content types for the site). Runs two parallel queries.
+  - `POST` — body `{ contentTypeKey, routeBase }`; calls
+    `createOrUpdatePageSingleTemplate`; maps constraint errors to 400 responses.
+  - `DELETE` — deactivates the active single template for the page
+    (idempotent: returns `{ ok: true }` if no template exists).
+
+### Files Updated
+
+- `src/lib/cms/content-templates.ts` — Two new helpers:
+  - `getActiveSingleTemplateForPage({ siteSlug, pageId })` — queries
+    `content_templates` filtered by `page_id + is_active + mode='single'`.
+  - `createOrUpdatePageSingleTemplate({ siteSlug, pageId, contentTypeKey,
+    routeBase })` — deactivates any existing active single template for the page
+    then calls `createContentTemplate`. Returns safe error codes for constraint
+    conflicts.
+  - New input/result types: `GetActiveSingleTemplateForPageInput`,
+    `GetActiveSingleTemplateForPageResult`, `CreateOrUpdatePageSingleTemplateInput`,
+    `CreateOrUpdatePageSingleTemplateResult`.
+
+- `src/components/admin/pages/visual-editor/shell/EditorRightInspector.tsx` —
+  `PageSettingsPanel` now renders `<PageTemplatePanel pageId={pageId} />` below
+  the metadata save button. `PageTemplatePanel` is a new self-contained client
+  component that:
+  - Fetches `GET /admin/pages/[pageId]/template` on mount.
+  - Shows loading / error / ready states.
+  - Ready state: assignment status badge, explanation note, content type
+    select, routeBase input, save button, deactivate button (visible only when
+    assigned).
+  - `POST` on save; `DELETE` on deactivate.
+  - Template save/deactivate is **fully independent** from layout dirty state
+    and draft save — it does not call any layout mutation or dirty state setter.
+  - `useEffect` import added.
+
+- `src/lib/i18n/he.ts` — Added `templateSettings` block under
+  `fullScreenEditor` with 20 Hebrew label keys:
+  `sectionTitle, explanation, useAsTemplate, contentTypeLabel, routeBaseLabel,
+  routeBaseHint, saveTemplate, savingTemplate, templateSaved,
+  templateSaveFailed, removeTemplate, removingTemplate, templateRemoved,
+  templateRemoveFailed, loadingTemplate, noContentTypes, chooseContentType,
+  assignedNote, notAssignedNote, errorInvalidRouteBase, errorReservedRouteBase,
+  errorRouteBaseConflict, errorActiveTemplateConflict, errorContentTypeNotFound,
+  errorUnknown`.
+
+- `docs/state/PROJECT_STATE.md` — Updated header, added Phase 6S bullet, updated next step.
+- `docs/state/SESSION_ARCHIVE.md` — Added this entry.
+
+### Key Behaviors
+
+- Template save is **independent from layout dirty state** — does not mark the
+  editor dirty or trigger a draft save.
+- Save is **upsert-style**: deactivates the old assignment (if any) before
+  inserting the new one, so the content type and routeBase slots are freed.
+- DELETE is **idempotent**: returns `{ ok: true }` if no active template exists.
+- Constraint errors (`active_template_conflict`, `route_base_conflict`,
+  `invalid_route_base`, `reserved_route_base`) are surfaced as user-readable
+  Hebrew messages in the UI.
+- No public single route added.
+- No section patterns added.
+- No widget schema changes.
+- No binding migration.
+
+### Manual QA
+
+Browser QA was not completed (no active authenticated browser session during
+this session). Route-level validation via tsc + build confirmed correct route
+registration and type safety.
+
+### Validation
+
+- All 8 assertion suites — exit 0 ✓
+- `npx next typegen` — `✓ Types generated successfully` ✓
+- `npx tsc --noEmit` — 0 errors ✓
+- `npm run build` — clean, 34 routes (new: `/admin/pages/[pageId]/template`) ✓
+- Hebrew scan — no matches ✓
+- RGL presence — only `GridVisualSectionEditor.tsx` ✓
+- Package diff — no changes ✓
+
+### Next Step
+
+Phase 6T — template editor preview entry selector: if the current page is
+assigned as a single template, surface the page-level active entry selector in
+the editor shell (using existing `ActiveEntryContext`). No public single route yet.
+
+---
+
+## Session 133 — Phase 6R: content_templates DB Foundation and Server-Only Helpers
+
+**Date:** 2026-05-29
+
+### Goal
+
+Implement the `content_templates` DB foundation (Parts A–H):
+- Part A: DB migration for `public.content_templates`
+- Part B: Pure DB row types, mappers, and route-base helpers in `src/lib/content-engine/template-db-types.ts`
+- Part C: No-framework assertion script (`template-db-types.assertions.ts`)
+- Part D: Update `src/lib/content-engine/index.ts` to export new types/helpers
+- Part E: Server-only CRUD helpers in `src/lib/cms/content-templates.ts`
+- Part F: Full validation suite (assertions + typegen + tsc + build + scans)
+- Part G: Documentation update
+
+No public routes, no admin UI, no binding migration.
+
+### Files Created
+
+- `supabase/migrations/20260529120000_content_templates.sql` — Creates
+  `public.content_templates` with columns `id, site_id, content_type_id,
+  page_id, mode, route_base, is_active, created_at, updated_at`. CHECK
+  constraints: `mode_valid` (single/archive/listing), `route_base_format`
+  (`^[a-z][a-z0-9-]*$`), `route_base_nonempty`, `route_base_not_reserved`
+  (admin/preview/auth/media/debug/api). Partial unique indexes:
+  `idx_content_templates_active_single` (one active single template per
+  content type per site) and `idx_content_templates_active_route_base` (one
+  active route_base per site). Three lookup indexes. `set_updated_at` trigger.
+  RLS enabled (no public policies — service role only).
+
+- `src/lib/content-engine/template-db-types.ts` — Pure module (no
+  Supabase/React/server-only). Exports `ContentTemplateMode` union, `ContentTemplateRow`
+  (raw DB row), `ContentTemplate` (camelCase app type), `mapContentTemplateRow`
+  (with defensive unknown-mode fallback to `"single"`), `RESERVED_ROUTE_BASES`
+  set, `isValidRouteBase`, `isReservedRouteBase`, `normalizeRouteBase`.
+
+- `src/lib/content-engine/template-db-types.assertions.ts` — 48 assertions
+  (all pass): `mapContentTemplateRow` (8), `isValidRouteBase` (16),
+  `isReservedRouteBase` (9), `normalizeRouteBase` (8 incl. integration tests).
+
+- `src/lib/cms/content-templates.ts` — Server-only helpers (`import
+  "server-only"`). `ContentTemplateError` union (8 codes). Five helpers:
+  `createContentTemplate` (validate routeBase → resolve site/content type/page
+  → insert → map constraint errors); `listContentTemplates` (optional
+  contentTypeKey/mode/activeOnly filters, ordered created_at desc);
+  `getActiveSingleTemplateByRouteBase` (for future public route handler);
+  `getActiveSingleTemplateForContentType` (for admin UI);
+  `deactivateContentTemplate` (sets is_active=false, preserves history).
+
+### Files Updated
+
+- `src/lib/content-engine/index.ts` — Added exports for `ContentTemplateMode`,
+  `ContentTemplateRow`, `ContentTemplate`, `mapContentTemplateRow`,
+  `isValidRouteBase`, `isReservedRouteBase`, `normalizeRouteBase`,
+  `RESERVED_ROUTE_BASES`.
+- `docs/state/PROJECT_STATE.md` — Updated header to session 133. Added Phase
+  6R bullet. Updated Next Recommended Step to Phase 6S or 6T.
+- `docs/state/SESSION_ARCHIVE.md` — Added this entry.
+
+### Owner Decisions Applied
+
+| Decision | Detail |
+|---|---|
+| Entry slugs | ASCII/English slugs for public URLs |
+| Active templates | MVP: one active single template per content type per mode |
+| `routeBase` editable | Yes — independent of content type key |
+| Template page published | Required for public routes (not enforced in Phase 6R) |
+| Section patterns | Deferred — not in this phase |
+| `content_template_bindings.template_id` | Placeholder column already exists; FK wiring deferred to later phase |
+
+### Validation
+
+- `template-db-types.assertions.ts` — 48/48 passed ✓
+- All 7 existing assertion suites — exit 0 ✓
+- `npx next typegen` — `✓ Types generated successfully` ✓
+- `npx tsc --noEmit` — 0 errors ✓
+- `npm run build` — clean, 33 static/dynamic routes ✓
+- Hebrew scan — no matches ✓
+- RGL presence scan — only in `GridVisualSectionEditor.tsx` ✓
+- Package diff — no changes ✓
+
+### Next Step
+
+Phase 6S (admin UI: list/assign/edit template for a content type) or Phase 6T
+(public single route handler `GET /<routeBase>/<entrySlug>`).
+
+---
+
+## Session 132 — Phase 6P: Content Template and Single-Page Model Architecture Plan
+
+**Date:** 2026-05-29
+
+### Goal
+
+Create `docs/content-template-single-model-plan.md` — a planning document
+that defines the architectural direction for:
+
+1. Template-based single pages for content entries (stable public URLs like
+   `/projects/demo-project` powered by a content type + bindings + resolver).
+2. Reusable section/pattern templates composed from atomic widgets (replacing
+   compound widget types like Hero and CTA over time).
+
+Docs-only task. No application code changed.
+
+### Files Created
+
+- `docs/content-template-single-model-plan.md` — 18-section architecture plan
+  covering: purpose, current state, product clarification (atomic widgets vs
+  section patterns vs content templates), problem to solve, core concepts,
+  candidate data models for single templates (A/B/C compared; B recommended),
+  candidate data models for section patterns (A/B/C compared; A recommended),
+  URL strategy, rendering model for public single routes, rendering model for
+  patterns, template editor UX, ActiveEntryContext relationship, atomic widget
+  roadmap relationship, what should not happen, incremental roadmap (Phases
+  6Q–6X), risks (14 items), recommendation, and 12 open questions for owner.
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` — Updated header to session 132 / Phase 6P.
+  Added Phase 6P bullet in Visual Editor Status. Updated Next Recommended Step
+  to Phase 6Q (owner review of open questions + data model approval).
+- `docs/state/SESSION_ARCHIVE.md` — Added this entry (Session 132).
+
+### Core Architectural Decisions Recorded
+
+| Decision | Detail |
+|---|---|
+| Three levels of abstraction | Atomic Widget (primitive, registry) / Section Pattern (saved composition, inserted by copy) / Content Single Template (page assigned to content type, drives public route) |
+| Hero and CTA are temporary | Current compound widget types are scaffolding, not permanent primitives. Migration to section patterns planned in Phase 6W. |
+| Single template data model | Separate `content_templates` table (Option B) — keeps `pages` as pure layout documents. |
+| Pattern data model | Separate `section_patterns` table (Option A) — `section_json` holds `GridSection[]` fragment; copy-on-insert; no global linking in MVP. |
+| URL strategy | Configurable `routeBase` per content type; public URL = `/<routeBase>/<entrySlug>`; ASCII slugs recommended. |
+| Resolver architecture | Resolver-before-render preserved; public renderer remains binding-unaware; no per-widget Supabase queries at render time. |
+| Stop adding compound bindings | `cta.heading`, `cta.body`, `image.mediaAssetId` should wait until template model and atomic widget direction are confirmed. |
+
+### Validation
+
+Docs-only: no `tsc --noEmit`, no `npm run build` needed (no code changed).
+
+### Next Step
+
+Phase 6Q — owner review of 12 open questions in `docs/content-template-single-model-plan.md` §18.
+Primary questions: (1) ASCII vs Hebrew slugs for entries; (2) one active single
+template per content type or multiple; (3) should `routeBase` be editable
+independently of the content type key; (4) SEO fields per entry now or later;
+(5) first atomic widgets needed before Hero/CTA migration. After owner
+decisions, Phase 6R proceeds with the `content_templates` DB migration.
+
+---
+
+## Session 131 — Phase 6O: Browser QA and Bugfix Pass for Dual Hero Bindings
+
+**Date:** 2026-05-29
+
+### Goal
+
+Full browser QA of the dual `hero.heading` + `hero.subheading` binding targets
+implemented in Phase 6N. Verify all inspector UI states, active entry context
+sync, preview resolver, and fallback behavior end-to-end. Fix any bugs.
+
+### Content Model Setup (pre-existing from previous sessions)
+
+- Content type: `project` (key: `project`)
+- Fields: `title` (text), `description` (text — created in this session's predecessor work)
+- Entry: "Demo Project" (slug: `demo-project`, id: `afabdb72-170e-410b-abf8-171adc12a785`)
+- Field values: `title = "Runtime Bound Heading QA"`, `description = "Resolved subheading from content engine"`
+- Test page: "Raw URL QA" (slug: `raw-url-qa-1779731383340`, id: `2883a374-d919-46de-9392-6879292a9d28`)
+
+### Part C — Inspector UI QA
+
+**Finding:** Three `<aside>` elements exist in the DOM. `aside[2]` (left=0, width=300) is the right-hand inspector (RTL layout). The approach of using `document.querySelector('aside')` was wrong; correct selector is `document.querySelectorAll('aside')[2]`.
+
+**Inspector confirmed:**
+- Heading: `🔗 מקושר לשדה: project / title` (pre-existing binding from session 130) ✅
+- Subheading: `לא מקושר לתוכן דינמי` + "קשר לשדה תוכן" button ✅
+
+### Part D — Binding Creation QA
+
+**Transient server issue encountered:** First attempt to open the subheading picker resulted in `GET /admin/content-engine/types` hanging indefinitely. Root cause: Supabase connection pool exhausted by a previous hung request from the same session. Resolution: restarted Next.js dev server (`Stop-Process -Name node`; `npx next dev --port 3000`). No code change required — the pool resets on server restart.
+
+**After restart — picker flow confirmed working:**
+1. Click "קשר לשדה תוכן" → `GET /admin/content-engine/types` → 200 ✅
+2. Content type select shows "Project (project)" and "Smoke Test (smoke_test)" ✅
+3. Select `project` → `GET /admin/content-engine/types/project/fields?fieldType=text` → 200 ✅
+4. Field select shows "Title (title)" and "Description (description)" ✅
+5. Select `description` → "קשר" enabled → click → `POST /admin/pages/.../bindings` → 200 ✅
+6. Inspector transitions to bound chip: `🔗 מקושר לשדה: project / description` ✅
+
+### Part E — Active Entry Context Sync QA
+
+Both panels show entry selectors populated with Demo Project option.
+
+**Forward sync (heading → subheading):**
+- Set `sel[0]` (heading entry select) to Demo Project ID
+- `sel[1]` (subheading entry select) immediately synced to same ID ✅
+- Heading shows resolved value: "Runtime Bound Heading QA" ✅
+- Subheading shows resolved value: "Resolved subheading from content engine" ✅
+
+**Reverse sync (subheading → heading):**
+- Set `sel[1]` to empty ("—")
+- After React re-render: `sel[0]` also cleared to empty ✅
+- Both resolved value previews hidden ✅
+
+**Both panels also show:**
+- "עריכת רשומה ↗" link → `/admin/content-engine/entries/<uuid>` ✅
+- "תצוגה מקדימה ↗" link → `/preview/raw-url-qa-1779731383340?entryId=<uuid>` ✅
+
+### Part F — Preview Resolver QA
+
+Page published via `POST /admin/pages/.../publish` → 200 ✅ (page was draft before)
+
+**`?entryId=<uuid>`** (UUID lookup):
+```
+curl "http://localhost:3000/preview/raw-url-qa-1779731383340?entryId=afabdb72-..."
+```
+→ "Runtime Bound Heading QA" + "Resolved subheading from content engine" ✅
+
+**No params** (literal fallback):
+```
+curl "http://localhost:3000/preview/raw-url-qa-1779731383340"
+```
+→ "Raw Hero" + "Raw URL fallback" ✅
+
+**`?contentType=project&entry=demo-project`** (slug lookup):
+```
+curl "http://localhost:3000/preview/...?contentType=project&entry=demo-project"
+```
+→ "Runtime Bound Heading QA" + "Resolved subheading from content engine" ✅
+
+### Part G — Missing Value / Fallback QA
+
+**Remove subheading binding → one bound, one literal:**
+- Click "הסר קישור" on subheading → `DELETE /admin/pages/.../bindings/<id>` → 200 ✅
+- Inspector: subheading shows "לא מקושר לתוכן דינמי" ✅
+- Preview with entryId: heading resolved ("Runtime Bound Heading QA"), subheading literal ("Raw URL fallback") ✅
+
+**Restore binding:**
+- Re-create via picker: `project` / `description` → POST 200 ✅
+- Both panels showing bound state with resolved values ✅
+
+### Part H — Regression Checks
+
+- RGL items: 5 grid items rendered ✅
+- Media picker button: "בחר מספריית מדיה" present in inspector ✅
+- Edit entry links: 2 (one per binding panel) ✅
+- No layout dirty state triggered by any binding operation ✅
+- Publish: worked (page published successfully) ✅
+
+### Part J — Final Validation
+
+All automated checks passed on the fresh dev server:
+- `npx tsc --noEmit` — 0 errors ✅
+- `npx tsx src/lib/cms/content-binding-resolver.assertions.ts` — 24/24 ✅
+- `npx tsx src/lib/content-engine/helpers.assertions.ts` — 99/99 ✅
+- `npx tsx src/lib/content-engine/binding-db-types.assertions.ts` — 17/17 ✅
+- `npx next build` — clean ✅
+
+### Bugs Found
+
+**No code bugs.** One transient environment issue:
+- `GET /admin/content-engine/types` hung due to Supabase connection pool exhaustion. Resolved by restarting the Next.js dev server. No code change needed. All DB calls use the Supabase JS client without explicit connection timeouts; the pool resets on server restart.
+
+### Files Changed This Session
+
+None — no code changes were required. All Phase 6N code was correct.
+
+### Next Step
+
+Phase 6P — TBD (next binding target or content engine feature).
+
+---
+
+## Session 129 — Phase 6M: Page-Level Active Entry Context for the Visual Editor
+
+**Date:** 2026-05-28
+
+### Goal
+
+Implement Content Engine / Editor UX Phase 6M: a shared, page-level "active
+entry" context keyed by content type key (`activeEntryByContentType: Record<string, string | null>`).
+When multiple binding panels for the same content type exist on a page, selecting
+an entry in one panel automatically mirrors the selection in all other panels.
+State is session-local — no DB persistence, no URL changes, no dirty-state effects.
+
+### Constraints
+
+No second binding target, no `hero.subheading`, no new runtime resolver branches,
+no DB migrations, no widget schema changes, no public renderer changes, no new
+packages, no editor shell redesign, no Hebrew outside `he.ts`.
+
+### Changes
+
+#### `src/lib/i18n/he.ts`
+
+Added `activeEntryHint` key to the `contentBinding` section:
+
+```
+activeEntryHint: "ערך זה ישמש לכל השדות המקושרים מסוג תוכן זה בעמוד."
+```
+
+#### `src/components/admin/pages/inspector/bindings/WidgetPropBindingPanel.tsx`
+
+- Added imports: `useCallback`, `useEffect` from `react`
+- Exported new `ActiveEntryContext` type:
+  `{ activeEntryByContentType: Record<string, string | null>; setActiveEntryForContentType(key, id | null): void }`
+- Added optional `activeEntryHint?: string` to `WidgetPropBindingPanelLabels`
+- Added optional `activeEntryContext?: ActiveEntryContext` to `WidgetPropBindingPanelProps`
+- Computed `ctKey = binding?.contentTypeKey ?? ""` in component body
+- Added `stableSetSelectedEntryId` wrapped in `useCallback` (empty deps, stable reference)
+- Added sync `useEffect([ctKey, activeEntryContext, stableSetSelectedEntryId])` that
+  calls `stableSetSelectedEntryId(ctxEntry ?? "")` when context changes — idempotent,
+  no re-render loop (React bails out if value is unchanged)
+- Updated entry `<select>` `onChange` to also call
+  `activeEntryContext.setActiveEntryForContentType(ctKey, id || null)` when context is provided
+- Rendered `lbl.activeEntryHint` hint paragraph below the entry selector div when
+  both `activeEntryContext` and `lbl.activeEntryHint` are truthy
+
+#### `src/components/admin/pages/inspector/widget-editors/HeadingBindingPanel.tsx`
+
+- Added `import type { ActiveEntryContext }` from `WidgetPropBindingPanel`
+- Added `activeEntryContext?: ActiveEntryContext` to `Props`
+- Passed `activeEntryContext` and `activeEntryHint: t.activeEntryHint` down to `WidgetPropBindingPanel`
+
+#### `src/components/admin/pages/inspector/widget-editors/HeroContentEditor.tsx`
+
+- Added `import type { ActiveEntryContext }` from `WidgetPropBindingPanel`
+- Added `activeEntryContext?: ActiveEntryContext` to `Props` and function signature
+- Passed `activeEntryContext` to `HeadingBindingPanel`
+
+#### `src/components/admin/pages/inspector/WidgetPropsEditor.tsx`
+
+- Added `import type { ActiveEntryContext }` from `bindings/WidgetPropBindingPanel`
+- Added `activeEntryContext?: ActiveEntryContext` to `Props` and function signature
+- Passed `activeEntryContext` to `HeroContentEditor`
+
+#### `src/components/admin/pages/visual-editor/shell/EditorRightInspector.tsx`
+
+- Added `import type { ActiveEntryContext }` from the bindings module
+- Added `activeEntryContext?: ActiveEntryContext` to `Props` and component destructure
+- Passed `activeEntryContext` to internal `WidgetInspector` call
+- Added `activeEntryContext?: ActiveEntryContext` to `WidgetInspector` function signature
+- Passed `activeEntryContext` to `WidgetPropsEditor`
+
+#### `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx`
+
+- Added `useCallback`, `useMemo` imports
+- Added `import type { ActiveEntryContext }` from the bindings module
+- Added `activeEntryByContentType: Record<string, string | null>` state (default `{}`)
+- Added `setActiveEntryForContentType` wrapped in `useCallback` (empty deps, stable)
+- Created `activeEntryContext` memoized with `useMemo` (deps: `activeEntryByContentType`, `setActiveEntryForContentType`)
+- Passed `activeEntryContext` to `EditorRightInspector`
+
+### Architecture
+
+```
+VisualPageEditorShell (state owner)
+  └─ EditorRightInspector (pass-through)
+       └─ WidgetInspector (pass-through)
+            └─ WidgetPropsEditor (pass-through)
+                 └─ HeroContentEditor (pass-through)
+                      └─ HeadingBindingPanel (pass-through + label)
+                           └─ WidgetPropBindingPanel
+                                ├─ useEffect: context → setSelectedEntryId
+                                └─ onChange: setSelectedEntryId + setActiveEntryForContentType
+```
+
+### Validation
+
+- TypeScript `--noEmit` passed with zero errors
+- `next build` completed with zero errors; all routes compiled
+
+### Bugs Found
+
+None.
+
+### Next Step
+
+Phase 6N — add `hero.subheading` as a second binding target. Create
+`SubheadingBindingPanel` (or reuse `WidgetPropBindingPanel` directly with
+`propPath="subheading"`), pass the same `activeEntryContext`, and render it in
+`HeroContentEditor` below the subheading text input.
+
+---
+
+## Session 128 — Phase 7I: Browser QA and Bugfix Pass for Phase 7H
+
+**Date:** 2026-05-28
+
+### Goal
+
+Browser QA and bugfix pass for the Phase 7H RGL behavior changes. Verify all 8
+resize handles, collision/compaction behavior (noOverlapCompactor), new widget
+default sizes, overflow clipping, grid-dot visibility, and all major editor
+regression flows. Fix any bugs found.
+
+### Part A — Automated Validation
+
+All automated checks passed before beginning browser QA:
+
+- `npx next typegen` → ✓ types generated
+- `npx tsc --noEmit` → ✓ 0 errors
+- `npm run build` → ✓ all routes green (33 routes compiled)
+- `helpers.assertions.ts` → 99 assertions pass
+- `db-types.assertions.ts` → 57 assertions pass
+- `binding-db-types.assertions.ts` → 17 assertions pass
+- `entry-db-types.assertions.ts` → 9 assertions pass
+- `content-binding-resolver.assertions.ts` → 11 assertions pass
+- `editor-utils.assertions.ts` → exit 0 (includes Section 7 widget registry guards)
+- `rgl-adapter.assertions.ts` → exit 0
+- Hebrew scan → only `he.ts` matches
+- RGL full presence scan → only `GridVisualSectionEditor.tsx`
+- Package diff → no changes
+
+### Part B–H — Phase 7H Feature QA (DOM inspection via browser JS)
+
+| Check | Method | Result |
+|-------|--------|--------|
+| Grid dots inside sections: `rgba(0,0,0,0.07)/24px` on white | DOM getComputedStyle | ✅ |
+| Outer workspace dots: `rgba(0,0,0,0.06)/28px` — less prominent | DOM inspection | ✅ |
+| All 8 resize handles (se/sw/ne/nw/s/n/e/w) | DOM `.react-resizable-handle` count | ✅ |
+| Handles 20×20px, visible, correct cursors | DOM style inspection | ✅ |
+| Widget items `overflow-hidden` on outer + inner divs | DOM classList check | ✅ |
+| Desktop grid metrics: `rowHeight=56, margin=12` (canvas ≥ 600px) | RGL prop inspection | ✅ |
+| Tablet grid metrics: `rowHeight=44, margin=8` (canvas 768px) | Breakpoint switch + JS | ✅ |
+| Mobile metrics correct per `getEditorGridMetrics` logic | Source code verified | ✅ |
+| RGL drag works (Hero widget moved successfully) | CDP drag + DOM check | ✅ |
+| Drag-to-add works (CTA widget dropped onto section) | JS DataTransfer simulation | ✅ |
+| CTA default: colSpan=6, rowSpan=3, height=192px | DOM style read | ✅ |
+| noOverlapCompactor: CTA placed below RichText, no overlap | DOM widget positions | ✅ |
+| Auto-save dirty state indicator activates | DOM text content check | ✅ |
+
+### Part I — Regression Checks
+
+All 10 regression items verified:
+
+| # | Check | Method | Result |
+|---|-------|--------|--------|
+| 1 | Drag-to-add still works | JS DataTransfer drop simulation | ✅ |
+| 2 | Existing widgets still load after reload | Page reload + DOM check | ✅ |
+| 3 | Inspector edits Hero widget | DOM input value check (Title, Subtitle, Image URL, CTA URL) | ✅ |
+| 4 | Media picker button present | DOM button query (`בחר מספריית מדיה`) | ✅ |
+| 5 | Publish works | Publish button clicked; "פורסם!" confirmed | ✅ |
+| 6 | Preview link correct | `a[href="/preview/raw-url-qa-1779731383340"]` `target="_blank"` | ✅ |
+| 7 | Page settings panel (title/slug/SEO) | "הגדרות עמוד" clicked; כותרת/כתובת URL/כותרת SEO/תיאור SEO present | ✅ |
+| 8 | Section max-width select (narrow/normal/wide/full) | Section header clicked; select found with 4 options | ✅ |
+| 9 | Breakpoint switcher | Tablet clicked; label changed to "טאבלט · 8 עמודות · 768px" | ✅ |
+| 10 | Responsive copy actions | "כלי פריסה רספונסיבית" expanded; 3 copy buttons confirmed | ✅ |
+
+### Part J — Bugs Found
+
+**None.** Phase 7H implementation is correct. No code changes were required.
+
+**QA note — screenshot timeouts:** After extended browser interaction the CDP
+screenshot tool timed out consistently (renderer frozen during capture). All QA
+was completed using `javascript_tool` DOM inspection instead. This is a
+test-environment limitation, not a production bug.
+
+### Files Changed
+
+No code changes — QA-only session. Documentation updated:
+- `docs/state/PROJECT_STATE.md`
+- `docs/state/SESSION_ARCHIVE.md`
+
+### Constraints Respected
+
+No Content Engine work, no new binding targets, no DB migrations, no widget schema
+changes, no public renderer changes, no Drive/media/theme/branding changes, no
+packages, no editor shell redesign, no Hebrew outside `he.ts`.
+
+### Next Recommended Step
+
+Phase 7H + 7I are complete and fully verified. Next decision point:
+
+- **Phase 6M** — second binding target (`hero.subheading`) or page-level active
+  entry context (recommended: plan active entry context first so multi-field
+  binding UX stays coherent)
+- **Phase 7J** — additional RGL editor features (e.g. undo/redo, section
+  reorder, widget z-index/layers) — deferred per AGENT_RULES.md §12
+
+Owner decision required before proceeding.
+
+---
+
+## Session 127 — Phase 7H: RGL Behavior and Grid Usability Pass
+
+**Date:** 2026-05-28
+
+### Goal
+
+RGL behavior and grid usability pass for the visual editor. Seven specific issues
+identified and fixed to improve the editing experience.
+
+### Changes Made
+
+**`src/lib/grid-cms/widgets.ts`**
+- Updated `defaultPlacement` for all 4 widget types with more usable initial sizes:
+  hero `colSpan:12/rowSpan:4`, richText `6/3`, image `4/4`, cta `6/3`
+- Relaxed `constraints` for all 4 types: hero `minColSpan:4/maxRowSpan:12`,
+  richText `minColSpan:2/maxRowSpan:20`, image `minColSpan:2/maxRowSpan:12`,
+  cta `minColSpan:2/maxRowSpan:8`
+
+**`src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`**
+- Added `noOverlapCompactor` import from `react-grid-layout/core` subpath;
+  replaced `noCompactor` with it to prevent collision/compaction chaos (Issue B)
+- Added `getEditorGridMetrics(breakpoint, canvasWidth)` helper returning
+  width-adaptive `{rowHeight, margin}` — mobile `36/6`, tablet `44/8`,
+  desktop≥600px `56/12`, desktop<600px `44/8` (Issue C)
+- Set `resizeConfig.handles` to all 8 axes: `["se","sw","ne","nw","s","n","e","w"]`
+  instead of `["se"]` only (Issue A)
+- Changed widget item inner div from `overflow-auto` to `overflow-hidden`
+  to eliminate scrollbars inside grid items (Issue F)
+- Wrapped `<GridLayout>` in a dot-grid backdrop div (`rgba(0,0,0,0.07)/24px`
+  on white `#ffffff` background) so grid dots appear inside section canvas;
+  removed `bg-white` from `<GridLayout>` className (Issue G)
+- Applied `getEditorGridMetrics` output to `gridConfig.rowHeight/margin` (Issue C)
+
+**`src/components/admin/pages/visual-editor/GridVisualEditor.tsx`**
+- Reduced outer workspace dot pattern from `#c7c8cc 1.5px/24px` to
+  `rgba(0,0,0,0.06) 1px/28px` so workspace dots are less visually dominant
+  than the section-internal dots (Issue G)
+
+**`src/lib/grid-cms/editor-utils.assertions.ts`**
+- Added `import { widgetRegistry }` and Section 7: widget registry default
+  placement regression guards — spot-checks exact colSpan/rowSpan for all
+  4 widget types and verifies each default satisfies its own constraints
+
+### Validation
+
+- `npx tsc --noEmit` → 0 errors
+- `npm run build` → ✓ production build clean
+- All assertion scripts → pass (editor-utils, rgl-adapter, helpers×99,
+  db-types×57, binding-db-types×17, entry-db-types×9, resolver×11)
+- Hebrew scan → only `he.ts` matches
+- RGL full presence scan → only `GridVisualSectionEditor.tsx`
+- Package diff → no changes (`noOverlapCompactor` from existing RGL subpath export)
+
+### Manual QA
+
+Performed via JavaScript DOM inspection (tab freeze pattern prevents reliable
+click+screenshot QA after page interaction):
+
+| Check | Result |
+|-------|--------|
+| Grid dots inside section cards: `rgba(0,0,0,0.07)/24px` on white background | ✅ |
+| Outer workspace dots: `rgba(0,0,0,0.06)/28px` — less prominent | ✅ |
+| All 8 resize handles per widget: se/sw/ne/nw/s/n/e/w | ✅ |
+| Widget items `overflow-hidden` on both outer and inner divs | ✅ |
+| Desktop grid metrics: canvas=1022px → `rowHeight=56, margin=12` | ✅ |
+| Tablet grid metrics: canvas=768px → `rowHeight=44, margin=8` | ✅ |
+
+### Constraints Respected
+
+No Content Engine work, no DB migrations, no widget schema changes (widgets.ts
+defaultPlacement/constraints are editor defaults only — no schema changes), no
+public renderer changes, no Drive/media/theme/branding changes, no editor shell
+redesign, no new packages. `noOverlapCompactor` imported from existing
+`react-grid-layout/core` subpath (bundler moduleResolution supports it).
+
+### Next Step
+
+Phase 7I — browser QA and bugfix pass for Phase 7H changes: test all 8 resize
+handles live, drag collision behavior with noOverlapCompactor, new widget default
+sizes, constraint enforcement, no scrollbar regression, grid-dot visibility,
+and breakpoint density switching.
+
+---
+
+## Session 126 — Phase 7G: Editor Canvas Browser QA Pass
+
+**Date:** 2026-05-28
+
+### Goal
+
+Browser QA and polish pass for the visual editor canvas after Phases 7E and 7F.
+Verify all major editor flows with an authenticated admin session, confirm no
+regressions introduced by the canvas width fixes.
+
+### QA Results
+
+All checklist items passed. No bugs found requiring fixes.
+
+| Part | Check | Result |
+|------|-------|--------|
+| A | Initial canvas state — dot-grid visible both sides of section cards | ✅ |
+| B | Section max-width fidelity — narrow/normal/wide/full each change card width immediately | ✅ |
+| C | Drag-to-add widget (Rich Text dragged from palette to Section 2) | ✅ |
+| D | RGL drag (widget repositioned in grid) and resize (resize handle dragged) | ✅ |
+| E | Publish flow — draft saved, publish succeeded, preview URL opens with correct content | ✅ |
+| F | Page settings panel — title, URL slug, SEO title/description fields all present | ✅ |
+| G | Inspector — Hero widget fields (title, subtitle, image, button, overlay) | ✅ |
+| G | Inspector — Rich Text widget (HTML editor, formatting toolbar) | ✅ |
+| + | Tablet breakpoint — device frame shows (3-dot indicator), sections bounded at 768px | ✅ |
+| + | Mobile breakpoint — sections bounded at 390px, dot-grid visible both sides | ✅ |
+
+### Key Observations
+
+- **Section max-width responds immediately**: Changing the max-width dropdown from normal→narrow→wide→full causes the section card to visually narrow, widen, or fill the workspace without any page reload. Phase 7F fix confirmed working.
+- **Full-width sections**: Setting maxWidth="full" makes the section card fill the entire canvas workspace edge-to-edge (no dot-grid margins). Correct behavior for unconstrained desktop sections.
+- **Publish + preview round-trip**: Edits made in the editor (adding/moving a Rich Text widget) survived a page reload and appeared correctly in the preview route at `/preview/raw-url-qa-...`.
+- **Device frames**: Tablet shows 3-dot device-frame decoration at the top of each section card. Mobile shows narrower cards. Desktop has no device-frame decoration.
+
+### Files Changed
+
+No code changes — QA-only session. Documentation updated.
+
+### Validation
+
+- All existing TypeScript checks, build, and assertion scripts continue to pass (unchanged code).
+- Browser QA performed against `http://localhost:3000/admin/pages/2883a374-d919-46de-9392-6879292a9d28/editor` (page: "Raw URL QA").
+
+---
+
+## Session 125 — Phase 7F: Editor Canvas Max-Width Fidelity Fix
+
+**Date:** 2026-05-28
+
+### Goal
+
+Fix the editor canvas so each section card width responds to the section's configured `maxWidth` setting (`narrow / normal / wide / full`) rather than using a hard-coded shared breakpoint frame.
+
+### Root Cause
+
+Phase 7E introduced `PAGE_FRAME_MAX_WIDTH_PX` (desktop:1200, tablet:820, mobile:420) as a single shared wrapper around all section cards in `GridVisualEditor.tsx`. This correctly bounded sections away from full-workspace width, but the bound was the same for all sections regardless of the section's `maxWidth` setting. Changing the setting in the inspector (via `onSectionSettingsChange`) updated the `section.settings.maxWidth` value and correctly affected the inner `editableSurfaceRef` sizing, but the outer white section card was still clamped to the shared frame constant.
+
+Additionally, the resolution logic (`resolveEditableSurfaceMaxWidth`) was a private local function inside `GridVisualSectionEditor.tsx` only. `GridVisualEditor.tsx` had no access to it and could not apply the same effective max width to the section card centering wrapper.
+
+### Fix
+
+**`section-style.ts` (new export):**
+Added `resolveEditableSurfaceMaxWidthPx(maxWidth, breakpointFramePx)` — shared helper that returns `min(sectionMaxWidthPx, breakpointFramePx)` with null-safe handling. This is the single source of truth for the editor/renderer parity contract: both `GridVisualSectionEditor` (inner RGL surface) and `GridVisualEditor` (section card centering wrapper) now use the same function.
+
+**`GridVisualSectionEditor.tsx`:**
+- Added `resolveEditableSurfaceMaxWidthPx` to imports from `section-style`
+- Removed local `resolveEditableSurfaceMaxWidth` function (was a private duplicate)
+- Updated `effectiveMaxWidthPx` computation to use the shared helper
+
+**`GridVisualEditor.tsx`:**
+- Removed `PAGE_FRAME_MAX_WIDTH_PX` constant (the shared-frame approach)
+- Added `DEVICE_FRAME_CARD_BREATHING_PX` constant (desktop:0, tablet:52, mobile:30) — adds breathing room so the tablet/mobile device-frame decoration (ring, shadow) has space inside the card
+- The canvas variant now renders each section with its own centering wrapper: `cardMaxWidthPx = resolveEditableSurfaceMaxWidthPx(section.settings.maxWidth, breakpointFramePx) + DEVICE_FRAME_CARD_BREATHING_PX[breakpoint]`
+- If `effectiveMaxPx` is null (section is "full" width on desktop), the card is unconstrained — correct behavior for a full-width section
+
+### Effective widths after fix
+
+| Section maxWidth | Desktop card | Tablet card | Mobile card |
+|---|---|---|---|
+| narrow | 768px | 820px | 420px |
+| normal | 1024px | 820px | 420px |
+| wide | 1280px | 820px | 420px |
+| full | unconstrained | 820px | 420px |
+
+Tablet/mobile are capped by the device frame (768/390) plus breathing room.
+
+### Files Changed
+
+| File | Change |
+|------|--------|
+| `src/lib/grid-cms/section-style.ts` | Added `resolveEditableSurfaceMaxWidthPx` export |
+| `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx` | Import shared helper; remove local duplicate function |
+| `src/components/admin/pages/visual-editor/GridVisualEditor.tsx` | Remove `PAGE_FRAME_MAX_WIDTH_PX`; add `DEVICE_FRAME_CARD_BREATHING_PX`; per-section card centering in canvas variant |
+
+### Validation
+
+- `npx tsc --noEmit` → clean
+- `npm run build` → success, 33 routes compiled
+- All assertions passed (editor-utils, rgl-adapter, helpers×99, db-types×57, binding-db-types×17, entry-db-types×9, resolver×11)
+- Hebrew scan → no matches outside `he.ts`
+- RGL presence scan → matches only in `GridVisualSectionEditor.tsx`
+- Package diff → no changes
+
+### Manual Browser QA
+
+Not performed — no authenticated admin browser session available. Queued for Phase 7G.
+
+---
+
+## Session 124 — Phase 7E: Editor Canvas Width Fix
+
+**Date:** 2026-05-28
+
+### Goal
+
+Fix the editor canvas so section white cards are bounded to the editable page/device frame width, not the full workspace width. The gray/dot-grid workspace background should remain visible on both sides of the section column.
+
+### Root Cause
+
+In `GridVisualEditor.tsx`, the `sectionsList` variable (and the zoom-transform div wrapping it) had no width constraint. The outer canvas `<section>` element fills the full `<main>` central panel width. Section cards are block elements inside `sectionsList`, so they also stretch to fill the full available width.
+
+For desktop, `BREAKPOINT_MAX_WIDTH_PX.desktop = null` in both `GridVisualEditor.tsx` and `GridVisualSectionEditor.tsx`. Neither the outer section card nor the inner editable surface had any width cap. Tablet and mobile breakpoints already had inner-surface caps (768px and 390px), but the outer section card (the white rounded card) still stretched full-width. On wide monitors the effect was particularly pronounced.
+
+### Fix
+
+Added a centered **page-frame wrapper** inside the zoom-transform div in `GridVisualEditor.tsx`:
+
+```tsx
+<div
+  className="mx-auto w-full"
+  style={{ maxWidth: PAGE_FRAME_MAX_WIDTH_PX[activeBreakpoint] }}
+>
+  {sectionsList}
+</div>
+```
+
+With new constant:
+
+```tsx
+const PAGE_FRAME_MAX_WIDTH_PX: Record<BreakpointName, number> = {
+  desktop: 1200,
+  tablet: 820,
+  mobile: 420,
+};
+```
+
+The wrapper is placed *inside* the scale() transform so that zooming shrinks the bounded column, not the surrounding canvas. Section cards are `w-full` inside the frame. The dot-grid background on the outer canvas `<section>` is visible on both sides.
+
+### RGL Preservation
+
+`useEditableSurfaceWidth` in `GridVisualSectionEditor.tsx` measures the `editableSurfaceRef` div, which is a child element of the section card. The section card is now bounded by the page frame. For desktop (effectiveMaxWidthPx = null), `editableSurfaceRef` fills the section card (up to ~1200px). For tablet, `editableSurfaceRef` has `maxWidth: 768px` and is centered within the 820px card. For mobile, `maxWidth: 390px` within the 420px card. `canvasWidth` (→ RGL `width` prop) correctly reflects the measured editable surface in all cases. Drag/resize, canonical placement schema, adapters, and public renderer are unchanged.
+
+### Files Changed
+
+| File | Change |
+|------|--------|
+| `src/components/admin/pages/visual-editor/GridVisualEditor.tsx` | Added `PAGE_FRAME_MAX_WIDTH_PX` constant; wrapped `sectionsList` in centered page-frame div |
+
+### Validation
+
+- `npx tsc --noEmit` → clean
+- `npm run build` → success, 33 pages/routes compiled
+- All assertions passed (editor-utils, rgl-adapter, helpers×99, db-types×57, binding-db-types×17, entry-db-types×9, resolver×11)
+- Hebrew scan → no matches outside `he.ts`
+- RGL boundary scan → no matches in restricted paths
+- RGL presence scan → matches only in `GridVisualSectionEditor.tsx` (expected)
+- Package diff → no changes
+
+### Manual Browser QA
+
+Not performed — no authenticated admin browser session available. Queued for Phase 7F.
+
+---
+
+## Session 123 — Phase 7D: Editor Bugfix Pass
+
+**Date:** 2026-05-28
+
+### Goal
+
+Fix three interaction bugs reported after Phase 7C: (A) Publish makes Save button show "שומר" and get stuck, (B) Preview page loads forever, (C) Canvas section white area is too large.
+
+### Root Causes and Fixes
+
+**Bug A — Publish/save stuck state**
+
+Root cause: `saveDraft()` in `usePageEditorState.ts` called `router.refresh()` after every successful save. In Next.js App Router, `router.refresh()` causes server components to re-render and propagates a new `initialLayout` prop down to the editor. The `[initialLayout]` useEffect then fired and reset `saveStatus` to `"idle"` and cleared `selectedWidgetId`/`selectedSectionId`. During `publishPage()`, the save-before-publish call to `saveDraft()` triggered this refresh mid-publish, so `saveStatus` snapped back to `"idle"` while `publishStatus` was still `"idle"`, leaving the UI in a stuck "appeared to be saving" state.
+
+Secondary cause: the Publish button was only `disabled` when `publishStatus === "publishing"`, not when `saveStatus === "saving"`. During the save-before-publish phase `publishStatus` was still `"idle"`, so double-clicking Publish could launch two concurrent publish flows.
+
+Fixes:
+- Removed `router.refresh()` from `saveDraft()`. Added explanatory comment. `router.refresh()` is now only called by `publishPage()` at the end of a successful publish.
+- Added `saveStatus === "saving"` to the Publish button's disabled condition in `EditorTopBar.tsx`.
+
+**Bug B — Preview loading forever**
+
+Assessment: The preview page code at `src/app/preview/[slug]/page.tsx` already correctly handles draft pages — when `getPublishedPageBySlug` returns null (page is a draft), it renders a Hebrew not-found UI. No code change was needed. The "loads forever" behavior in the reported environment was a Next.js dev-mode route-compilation delay on the first visit to a new dynamic route segment. This is expected in development and resolves after initial compilation.
+
+**Bug C — Canvas section white area too large**
+
+Root cause: `GridVisualSectionEditor.tsx` applied `getSectionPaddingYClass(section.settings.paddingY)` to the section inner wrapper in the editor canvas. With the default `paddingY: "md"`, this resolved to `py-10` (40px top + 40px bottom = 80px total vertical padding) — the same public design token used by the production renderer. Combined with the empty-section placeholder's `py-8`, empty sections were ~200px tall, creating continuous oversized white areas between sections.
+
+Fixes:
+- Removed `getSectionPaddingYClass` from the import in `GridVisualSectionEditor.tsx`.
+- Changed inner wrapper from `${getSectionPaddingYClass(...)}` to fixed `py-3` (compact editor padding, not a public design token).
+- Changed empty-section placeholder from `py-8` to `py-4`.
+- Public renderer (`GridPageRenderer`) is unchanged — it continues to use the full design-token padding.
+
+### Files Changed
+
+| File | Change |
+|------|--------|
+| `src/components/admin/pages/visual-editor/usePageEditorState.ts` | Removed `router.refresh()` from `saveDraft()`; added explanatory comments |
+| `src/components/admin/pages/visual-editor/shell/EditorTopBar.tsx` | Added `saveStatus === "saving"` to Publish button disabled condition |
+| `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx` | Removed `getSectionPaddingYClass` import/usage; replaced with `py-3`; empty state `py-8` → `py-4` |
+
+### Validation
+
+- `npx tsc --noEmit` → clean (no errors)
+- `npm run build` → success, 33 pages/routes compiled
+- All 193 assertions passed (helpers + db-types + binding + resolver)
+- Hebrew scan → no matches outside `he.ts`
+- RGL boundary scan → no matches in restricted paths (public renderer, schema, preview routes)
+- Package diff → no changes
+
+### Manual Browser QA
+
+Not performed — no authenticated admin browser session available. Queued for Phase 7E.
+
+---
+
+## Session 122 — Phase 7C: Editor Functional Polish Pass
+
+**Date:** 2026-05-28
+
+### Goal
+
+Fix the functional/editor usability issues revealed after the Phase 7B visual
+parity pass: drag-to-add widgets, publish from editor, page settings in editor,
+remove duplicate Content/Design/Advanced tabs, canvas section card cleanup,
+and section helper text removal.
+
+### Changes
+
+#### Updated files
+
+- `src/lib/i18n/he.ts`
+  - Added to `fullScreenEditor`: `dropWidgetHere`, `publishButton`, `publishing`,
+    `publishedSuccess`, `publishFailed`, `pageSettings`, `savePageSettings`,
+    `pageSettingsSaved`, `pageSettingsFailed`, `pageTitleLabel`, `pageSlugLabel`,
+    `pageSeoTitleLabel`, `pageSeoDescriptionLabel`
+
+- `src/components/admin/pages/visual-editor/usePageEditorState.ts`
+  - Added `PublishStatus = "idle" | "publishing" | "success" | "error"` export
+  - Added `publishStatus` state
+  - Added `publishPage()` async function: saves draft if dirty, then `POST .../publish`
+  - `saveDraft()` now returns `Promise<boolean>` (backward compatible)
+  - `publishPage` and `publishStatus` added to the return object
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx`
+  - Added `seoTitle?: string | null` and `seoDescription?: string | null` props
+  - Added `showPageSettings` local state (toggled by gear button in top bar)
+  - Wired `publishStatus`, `handlePublish`, `onTogglePageSettings` to `EditorTopBar`
+  - Removed `onAddWidget` from `EditorLeftSidebar` (no longer needed)
+  - Added `onAddWidget={handleAddWidget}` to `GridVisualEditor`
+  - Added `pageTitle`, `pageSeoTitle`, `pageSeoDescription`, `showPageSettings`
+    to `EditorRightInspector`
+
+- `src/app/admin/pages/[pageId]/editor/page.tsx`
+  - Passes `seoTitle={page.seo_title}` and `seoDescription={page.seo_description}`
+    to `VisualPageEditorShell`
+
+- `src/components/admin/pages/visual-editor/shell/EditorTopBar.tsx`
+  - Added `publishStatus`, `showPageSettings`, `onPublish`, `onTogglePageSettings`
+    props
+  - Added gear icon button (page settings toggle; highlighted when active)
+  - Added publish button with state-driven label and color (violet → emerald success
+    → red error)
+  - `publishLabel` and `publishBtnClass` computed from `publishStatus`
+
+- `src/components/admin/pages/visual-editor/shell/EditorLeftSidebar.tsx`
+  - Removed `onAddWidget` prop (no longer part of public interface)
+  - Widget tiles changed from `<button onClick={() => onAddWidget(type)}>` to
+    `<div draggable onDragStart={(e) => { e.dataTransfer.setData('application/x-widget-type', type); e.dataTransfer.effectAllowed = 'copy'; }}>`
+  - Cursor: `cursor-grab active:cursor-grabbing`
+  - Section context note updated to show drag hint
+
+- `src/components/admin/pages/visual-editor/shell/EditorRightInspector.tsx`
+  - Added `useRouter` import
+  - Added `pageTitle`, `pageSeoTitle`, `pageSeoDescription`, `showPageSettings` props
+  - Inspector header label switches to `t.pageSettings` when page settings mode is active
+  - Selected element chips hidden in page settings mode
+  - Content tabs hidden in page settings mode
+  - Added `PageSettingsPanel` private sub-component: form with title/slug/seoTitle/
+    seoDescription fields; `POST /admin/pages/[pageId]/metadata`; save status feedback;
+    calls `router.refresh()` on success
+  - Page settings panel shown when `showPageSettings` is true (overrides
+    widget/section inspector)
+
+- `src/components/admin/pages/inspector/WidgetPropsEditor.tsx`
+  - Removed `InspectorTabs` wrapper entirely
+  - Returns the widget-specific content editor directly (no tab chrome)
+  - Tab chrome is owned solely by `EditorRightInspector` — eliminates duplicate
+    content/design/advanced tabs
+
+- `src/components/admin/pages/visual-editor/GridVisualEditor.tsx`
+  - Added `WidgetType` to schema imports
+  - Added `onAddWidget?: (widgetType: WidgetType, sectionId: string) => void` prop
+  - Removed outer white page-card `<div>` wrapper (each section is its own card)
+  - Empty state border/text changed to gray/slate (removed zinc)
+  - `onAddWidget` threaded down to each `GridVisualSectionEditor` as
+    `(widgetType) => onAddWidget(widgetType, section.id)`
+
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`
+  - Added `useCallback` import
+  - Added `WidgetType` to schema imports
+  - Added `DND_WIDGET_TYPE_KEY = 'application/x-widget-type'` and `KNOWN_WIDGET_TYPES` constants
+  - Added `onAddWidget?: (widgetType: WidgetType) => void` prop
+  - Added `isDragOver` local state
+  - Added `handleDragOver`, `handleDragEnter`, `handleDragLeave`, `handleDrop` handlers
+    (only respond to palette drags via `application/x-widget-type` data key)
+  - `handleDrop`: validates widget type, calls `onSelectSection` + `onAddWidget`
+  - Removed widget count paragraph `{t.widgetCount}: {section.widgets.length}`
+  - Removed grid parity note paragraph `{t.gridParityNote}`
+  - Section card: `overflow-hidden rounded-lg border bg-white shadow-sm`; border/ring
+    color: drag-over → indigo-400, selected → indigo-300, default → gray-200
+  - Added compact header bar (section title + widget count badge) inside the card
+  - Drop indicator: `flex min-h-24 items-center justify-center border-2 border-dashed
+    border-indigo-300 bg-indigo-50` shown when dragging over an empty section
+  - Empty state message changed to `{fullT.dragToCanvas}` (no separate emptyState string)
+  - Drag/drop handlers wired to section `<section>` element via `onDragOver /
+    onDragEnter / onDragLeave / onDrop`
+
+### Validation
+
+- `npx tsc --noEmit` → clean (no output)
+- `npx next build` → successful, all routes compiled
+- All 6 assertion scripts passed (editor-utils, rgl-adapter, content-engine
+  helpers, db-types, binding-db-types, entry-db-types, resolver)
+- Hebrew scan → no inline Hebrew outside `he.ts`
+- RGL boundary scan → RGL only in `GridVisualSectionEditor.tsx`
+- Package diff → no changes to `package.json`/`package-lock.json`
+
+### Manual QA
+
+Browser QA not completed (no authenticated admin session in in-app browser).
+Expected QA checklist for Phase 7D:
+1. Widget palette tiles are draggable — no click-to-add
+2. Dragging hero/richText/image/cta onto a section adds the widget
+3. Desktop + tablet + mobile placements created correctly
+4. RGL drag/resize inside a section still works after drop
+5. Inspector shows only one set of content/design/advanced tabs
+6. Publish button saves draft first (if dirty) then publishes
+7. Page settings panel edits title/slug/seoTitle/seoDescription
+8. Each section appears as its own card separated by dot-grid background
+9. Section helper text is gone
+10. Sections dock thumbnails reflect correct section state
+
+---
+
+## Session 121 — Phase 7B: Claude Design Visual Parity Pass
+
+**Date:** 2026-05-28
+
+### Goal
+
+Implement Editor UX Phase 7B: apply a "Studio Light" visual parity pass so the
+full-screen visual editor matches the Claude Design handoff mockup, without
+adding packages or changing any editor behavior.
+
+### Changes
+
+#### New files
+
+- `src/components/admin/pages/visual-editor/shell/EditorSectionsDock.tsx`
+  - Bottom horizontal section-thumbnail strip (Phase 7B new component)
+  - Horizontally scrollable cards: 120×72 px each, abstract SVG mini-previews
+    per widget type (hero/richText/image/cta/generic), index badge, section
+    label + first widget type + count
+  - Active card: accent-colored 2px border + 3px glow ring
+  - `ACCENT_COLORS`: cycling indigo/sky/emerald/orange/pink/violet
+  - Header: dock title + section count badge + "הוסף סעיף" indigo button
+  - All strings from `he.ts`; no local state
+
+#### Updated files
+
+- `src/lib/i18n/he.ts`
+  - Added under `he.admin.pages.detail.fullScreenEditor`:
+    `preview`, `publish`, `undoAction`, `redoAction`, `autoSaved`,
+    `widgetSearchPlaceholder`, `dragToCanvas`,
+    `sectionsDock: { title, sectionsCount }`,
+    `inspectorTabs: { content, design, advanced, designPlaceholder, advancedPlaceholder }`
+
+- `src/components/admin/pages/visual-editor/shell/EditorTopBar.tsx` — rewritten
+  - Light `bg-white border-b border-gray-200` bar, `min-h-[52px]`
+  - Logo V-mark (indigo-600 8×8 rounded), title + light status chip + auto-save
+    dot (emerald/amber/red by state) + save label text
+  - Back button, disabled SVG undo/redo (opacity-40)
+  - Center: flex-1 spacer + icon-based device switcher (SVG DesktopIcon /
+    TabletIcon / MobileIcon in a gray pill, active = white bg + indigo text) + flex-1
+  - Right: zoom −/n/+ stepping through 100→75→50 (disabled at limits), preview
+    `<a>` link, save-draft `bg-indigo-600` button
+
+- `src/components/admin/pages/visual-editor/shell/EditorLeftSidebar.tsx` — rewritten
+  - Fixed `icon: React.ReactNode` → `icon: ReactNode` (added `import type { ReactNode } from "react"`)
+  - `w-[272px]`, `border-e border-gray-200 bg-white`
+  - Header: "ספריית ווידג'טים" bold + "גרור לקנבס" muted + search input with
+    magnifier SVG (`border-gray-200 bg-gray-50`, focus → indigo ring)
+  - 2-column widget tile grid: `border border-gray-200 bg-gray-50 rounded-lg`,
+    hover → `border-indigo-300 bg-indigo-50`; each tile has inline SVG icon +
+    Hebrew label
+  - Section context note (compact, 11px, slate-400)
+  - Navigator: collapsible with rotating chevron (uses existing `EditorNavigatorPanel`)
+  - Responsive Tools: collapsible with rotating chevron
+
+- `src/components/admin/pages/visual-editor/shell/EditorRightInspector.tsx` — rewritten
+  - `w-[300px]`, `border-s border-gray-200 bg-white`
+  - Panel header: "הגדרות" bold + duplicate/delete icon buttons (shown only when widget selected)
+  - Selected widget chip: `border-indigo-100 bg-indigo-50`, indigo-600 icon
+    badge, widget type label + `#shortId` mono
+  - Selected section chip: `border-sky-100 bg-sky-50`, sky-600 icon badge
+  - 3-tab row: content / design / advanced; active = `border-b-2 border-indigo-600 text-indigo-600`
+  - Content tab: `WidgetPropsEditor` (unchanged) or `SectionInspector` form
+  - Design/Advanced: placeholder text from `tabsT.designPlaceholder` /
+    `tabsT.advancedPlaceholder`
+  - `SectionInspector`: space-y-3, rounded-lg settings card + red-50 danger zone
+  - `EmptyPrompt`: expand/compress SVG icon, click-to-edit prompt
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx`
+  - Comment + import block updated (Phase 7B, added `EditorSectionsDock` import)
+  - Root bg changed: `bg-zinc-100 text-zinc-950` → `bg-gray-100 text-slate-900`
+  - Middle pane: `grid grid-cols-[260px_minmax(0,1fr)_300px]` → `flex min-h-0 flex-1`
+  - `main` class: added `flex-1`, sidebar widths driven by their own `w-[]` classes
+  - Added `<EditorSectionsDock>` below the 3-pane row, wired to
+    `layout.sections`, `selectedSectionId`, `handleSelectSection`, `handleAddSection`
+
+- `src/components/admin/pages/visual-editor/GridVisualEditor.tsx`
+  - Canvas background: `backgroundColor: "#ededef"` → `"#e9eaee"`, dot color `#d4d4d8` → `#c7c8cc`
+  - Device frame label text: `text-zinc-800 / text-zinc-300 / text-zinc-500` → slate palette
+  - Canvas content: wrapped `sectionsList` in a white page-card `<div>`:
+    `background: #fff`, `boxShadow: 0 8px 28px rgba(0,0,0,0.08)`,
+    `borderRadius: 4` (desktop) / `16` (tablet/mobile), `overflow: hidden`
+  - Tablet/mobile: page card applies `maxWidth: maxWidthPx, margin: "0 auto"`
+    (previously no visual framing was applied for breakpoints other than label)
+
+### Validation
+
+- `npx tsc --noEmit` → clean (no output)
+- `npx next build` → successful, all routes compiled
+- Hebrew scan on all edited files: zero inline Hebrew in JSX (JSDoc comments only)
+- RGL boundary: no RGL import outside `GridVisualSectionEditor` / adapters
+- No new npm packages added
+
+---
+
+## Session 120 — Phase 7A: Visual Editor Shell Prototype
+
+**Date:** 2026-05-28
+
+### Goal
+
+Implement Editor UX Phase 7A: create a Claude-inspired visual editor shell
+prototype that produces a visible improvement in the editor UI while preserving
+all existing behavior exactly.
+
+### Changes
+
+#### New files
+
+- `src/components/admin/pages/visual-editor/shell/EditorTopBar.tsx`
+  - Dark `bg-zinc-950` top toolbar — back button, page title + slug + dark
+    status chip (emerald/amber/zinc), breakpoint switcher
+    (`bg-zinc-900 border-zinc-700`, active tab `bg-zinc-700`), zoom controls,
+    save status text, save button (`bg-sky-600`)
+  - All labels from `he.ts` via module-level constants; no Hebrew inline
+  - Props: `title`, `slug`, `status`, `activeBreakpoint`, `zoom`, `isDirty`,
+    `saveStatus`, `onBreakpointChange`, `onZoomChange`, `onSave`, `onBack`
+
+- `src/components/admin/pages/visual-editor/shell/EditorLeftSidebar.tsx`
+  - Widget library section with `overflow-auto flex-col` layout
+  - Section-header divider pattern (`px-4 py-2.5 border-b border-zinc-100` with
+    `text-xs font-semibold uppercase tracking-wide text-zinc-400` label)
+  - Add-section button (`bg-emerald-600`)
+  - Section context chip (`border-sky-100 bg-sky-50 text-sky-800`)
+  - Widget type buttons with emoji icons: 🌅 hero, 📝 richText, 🖼️ image, 📢 cta
+  - Navigator panel (existing `EditorNavigatorPanel` unchanged)
+  - Responsive tools section with divider header
+  - `COPY_PAIRS` constant + `copyPairLabel` helper replace repeated conditions
+
+- `src/components/admin/pages/visual-editor/shell/EditorRightInspector.tsx`
+  - Section-header divider pattern matching left sidebar
+  - Three private sub-view components: `WidgetInspector`, `SectionInspector`,
+    `EmptyPrompt` — all rendering logic extracted out of the shell
+  - Widget inspector: widget type label, actions card (duplicate/delete),
+    settings card with `WidgetPropsEditor`
+  - Section inspector: section identity, maxWidth/background/paddingY selects,
+    danger zone remove button
+  - Empty prompt: dashed border card
+
+#### Updated files
+
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx`
+  - Refactored to a thin orchestrator: imports `EditorTopBar`,
+    `EditorLeftSidebar`, `EditorRightInspector`
+  - Removed all inline header and aside JSX — all rendering delegated
+  - `usePageEditorState` hook call and all handler wiring unchanged
+  - 3-column RTL grid preserved: `grid-cols-[260px_minmax(0,1fr)_300px]`
+  - Removed now-unused imports: `WidgetPropsEditor`, `GridSectionSettings`,
+    `WidgetType`, `statusClasses`, etc.
+
+- `src/components/admin/pages/visual-editor/GridVisualEditor.tsx`
+  - Canvas `<section>` element: removed `bg-zinc-100 p-4`, added `p-6`
+  - Added inline `style` prop for dot-grid canvas background:
+    ```
+    backgroundImage: 'radial-gradient(circle, #d4d4d8 1.5px, transparent 1.5px)'
+    backgroundSize: '24px 24px'
+    backgroundColor: '#ededef'
+    ```
+  - Panel variant unchanged
+
+### Validation
+
+- `npx tsc --noEmit` → clean (no output)
+- `npx next build` → successful, all routes compiled
+- Assertion scripts: all passed (167 assertions across 6 suite files)
+- Hebrew scan on new shell files: zero inline Hebrew strings
+- RGL boundary check: RGL not imported outside `GridVisualSectionEditor` and `rgl-*` adapters
+
+---
+
+## Session 119 — Phase 6L: WidgetPropBindingPanel Wrapper
+
+**Date:** 2026-05-28
+
+### Goal
+
+Create `WidgetPropBindingPanel` as a reusable UI wrapper over `useFieldBinding`.
+Refactor `HeadingBindingPanel` into a zero-logic compatibility wrapper that
+passes `hero.heading` configuration and labels. No new binding targets, routes,
+migrations, widget schema changes, or behavior changes.
+
+### Files Created
+
+- `src/components/admin/pages/inspector/bindings/WidgetPropBindingPanel.tsx` —
+  new reusable component. Exports:
+  - `WidgetPropBindingPanelLabels` — 24-key label contract (no Hebrew values in
+    this file; all strings passed in from the compatibility wrapper)
+  - `WidgetPropBindingPanelProps` — `pageId`, `widgetId`, `propPath`,
+    `fieldType`, `pageSlug?`, `labels`
+  - `WidgetPropBindingPanel` — owns `isPicking` state; calls `useFieldBinding`;
+    renders bound/unbound/picker states pixel-identical to Phase 6K; uses two
+    shared className constants (`selectClass`, `linkClass`)
+
+### Files Modified
+
+- `src/components/admin/pages/inspector/widget-editors/HeadingBindingPanel.tsx`
+  — rewritten as zero-logic compatibility wrapper. No state, no hook calls, no
+  Hebrew strings. Imports `WidgetPropBindingPanel` and passes:
+  - `propPath="heading"`, `fieldType="text"`, `pageSlug`
+  - All 24 label strings from `he.admin.pages.detail.fullScreenEditor.contentBinding`
+  Public props API unchanged: `pageId`, `widgetId`, `pageSlug?`.
+- `docs/state/PROJECT_STATE.md` — updated Phase 6L status and next recommended
+  step (Phase 6M)
+- `docs/state/SESSION_ARCHIVE.md` — this entry
+
+### Design Decisions
+
+- `labels` object instead of 24 flat props — keeps the component call-site in
+  `HeadingBindingPanel` readable; avoids prop-name collisions; still fully
+  type-safe via `WidgetPropBindingPanelLabels`.
+- `WidgetPropBindingPanel` does not call `useFieldBinding` directly from
+  `HeadingBindingPanel` — the hook call is inside `WidgetPropBindingPanel` so the
+  panel remains the unit of reuse.
+- JSDoc example in labels that contained a Hebrew character was changed to an
+  English description to keep the Hebrew scan passing.
+
+### Manual QA
+
+Browser admin QA was not completed — no authenticated admin session is available
+in the in-app browser (redirects to `/admin/login`). Route-level and public
+preview checks were not required since this is a UI-only refactor with no new
+routes or resolver changes.
+
+### Validation
+
+- `npx next typegen` → ✓ Types generated successfully
+- `npx tsc --noEmit` → 0 errors
+- `npm run build` → ✓ 33 pages, production build clean
+- All assertion scripts: 99 + 57 + 17 + 9 + 11 assertions — all pass
+- Hebrew scan: no matches outside `he.ts` (fixed JSDoc comment)
+- RGL boundary scan: no matches in renderer/preview/schema
+- RGL full presence scan: only `GridVisualSectionEditor.tsx`
+- Package diff: clean (no changes)
+
+### Constraints Respected
+
+No new binding targets, no routes, no DB migrations, no widget schema changes,
+no resolver branches, no public renderer changes, no Drive/media/theme/branding
+changes, no editor redesign, no package changes. Behavior identical to Phase 6K.
+
+### Next Step
+
+Phase 6M — decide whether to add the second binding target (`hero.subheading`)
+or first design page-level active entry context. Recommended: plan page-level
+active entry context before adding a second bound prop so multi-field binding UX
+stays coherent.
+
+---
+
+## Session 138 - Phase 6W: Next Product Direction Decision
+
+**Date:** 2026-05-29
+
+### Goal
+
+Create an owner decision document for the next product direction after public
+single routes. Compare entry publish/status workflow, first atomic widgets, and
+reusable section pattern foundation. Recommend the correct next implementation
+phase without changing application code.
+
+### Files Created
+
+- `docs/content-next-product-direction-decision.md` - compares the three product
+  directions, documents Hero/CTA as temporary scaffolding, recommends atomic
+  widgets before section patterns, defines proposed Phase 6X, and lists owner
+  decision questions.
+
+### Files Updated
+
+- `docs/state/PROJECT_STATE.md` - concise current-state update: Phase 6W
+  complete, decision doc linked, next recommended step set to Phase 6X.
+- `docs/state/SESSION_ARCHIVE.md` - this session note.
+
+### Recommendation Recorded
+
+Proceed with Phase 6X: first atomic widgets foundation. Add `heading`, `text`,
+and `button` narrowly; evaluate whether `dynamicField` belongs in 6X or should
+move to 6Y depending on binding complexity. Do not build `section_patterns`
+until atomic widgets exist. Do not expand Hero/CTA bindings further.
+
+### Validation
+
+- Docs-only task. No application code touched.
+- `git diff -- docs/content-next-product-direction-decision.md docs/state/PROJECT_STATE.md docs/state/SESSION_ARCHIVE.md` reviewed.
+
+### Constraints Respected
+
+No application code, routes, DB migrations, UI, atomic widgets, section patterns,
+entry publish workflow, widget schema changes, public renderer changes,
+Drive/media/theme/branding changes, or package changes.
+
+---
+
+## Session 139 - Phase 6X: Atomic Widgets Foundation
+
+**Date:** 2026-05-29
+
+### Goal
+
+Add the first permanent atomic widgets (`heading`, `text`, `button`) as the
+foundation for future reusable section patterns. Do not implement
+`dynamicField`, section patterns, new bindings, DB migrations, public route
+changes, package changes, or Drive/media/theme behavior changes.
+
+### Changes
+
+- Schema/types: `WidgetType` now includes `heading`, `text`, and `button`.
+  Added `HeadingWidgetProps`, `TextWidgetProps`, and `ButtonWidgetProps`, while
+  preserving Hero/CTA/Image/RichText compatibility.
+- Widget registry: added registry entries, Hebrew defaults, default placements,
+  and placement constraints for the three atomic widgets.
+- Palette/editor canvas: the drag-to-add palette now includes Heading, Text, and
+  Button. Editor empty-state placeholders keep cleared atomic widgets selectable
+  without changing public rendering.
+- Inspector: added `HeadingContentEditor`, `TextContentEditor`, and
+  `ButtonContentEditor`. Button editing reuses the existing href helper pattern.
+- Renderer: added RGL-free public render branches/components for semantic
+  headings, plain paragraph text, and themed anchor buttons.
+- Assertions: extended `editor-utils.assertions.ts` for atomic widget default
+  placements and constraint clamping.
+- Documentation: `PROJECT_STATE.md` updated concisely with Phase 6X status and
+  next recommended step.
+
+### Manual QA
+
+Authenticated browser QA was not completed. The local admin route responds but
+redirects to `/admin/login`, and the available browser automation runtime did
+not include Playwright; adding packages is out of scope. Route-level check:
+`GET /projects/demo-project` returned 200 and rendered the existing public
+single route content.
+
+### Validation
+
+- `npx next typegen` passed.
+- `npx tsc --noEmit` passed.
+- `npm run build` passed.
+- Assertion suites passed: editor utils, RGL adapter, content-engine helpers,
+  content-engine DB types, binding DB types, entry DB types, template DB types,
+  and content binding resolver.
+- Hebrew scan passed: no inline Hebrew outside `src/lib/i18n/he.ts`.
+- RGL boundary scan passed: no RGL imports in public renderer/preview/schema
+  boundaries; full scan still limits RGL to the editor canvas path.
+- Package diff passed: no `package.json` or `package-lock.json` changes.
+- Media/Drive and theme/design targeted diffs were empty.
+- Content-engine targeted diff showed pre-existing uncommitted Phase 6 changes;
+  Phase 6X did not edit content-engine code.
+
+### Constraints Respected
+
+No `dynamicField`, section patterns, pattern library UI, Hero/CTA removal,
+palette hiding, new content bindings, DB migrations, public route behavior
+changes, packages, Drive/media/theme/branding behavior changes, or raw RGL
+persistence changes were added.

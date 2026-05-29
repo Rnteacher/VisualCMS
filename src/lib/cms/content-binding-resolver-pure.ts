@@ -5,10 +5,83 @@
  * Imported by both the server-side resolver and assertion scripts.
  *
  * Phase 6F scope: hero.heading only, "literal" fallback only.
+ * Phase 6N: adds hero.subheading support via the combined
+ *            `applyHeroBindingsToLayout` helper.
  */
 
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import type { ContentFieldBinding, ContentFieldValueMap } from "@/lib/content-engine/types";
+
+// ---------------------------------------------------------------------------
+// Private — generic single-prop helper
+// ---------------------------------------------------------------------------
+
+/**
+ * Applies bindings for a single hero text prop (`heading` or `subheading`).
+ *
+ * Only processes bindings where:
+ *   - `binding.propPath === propPath`
+ *   - `binding.fallbackPolicy` is "literal" or absent (defaults to literal)
+ *   - `binding.fieldKey` is present in `fieldValues`
+ *   - The resolved value is a non-empty string
+ *
+ * When no resolved value is available, the existing literal prop is preserved.
+ * The input layout is never mutated.
+ */
+function applyHeroSinglePropBindings(
+  layout: GridPageLayout,
+  bindings: ContentFieldBinding[],
+  fieldValues: ContentFieldValueMap,
+  propPath: "heading" | "subheading",
+): GridPageLayout {
+  const eligible = bindings.filter(
+    (b) =>
+      b.propPath === propPath &&
+      b.fieldKey &&
+      (b.fallbackPolicy === "literal" ||
+        b.fallbackPolicy === undefined ||
+        b.fallbackPolicy === null),
+  );
+
+  if (eligible.length === 0) return layout;
+
+  // Build a widgetId → fieldKey map for O(1) lookup.
+  const widgetFieldMap: Record<string, string> = {};
+  for (const b of eligible) {
+    if (b.widgetId && b.fieldKey) {
+      widgetFieldMap[b.widgetId] = b.fieldKey;
+    }
+  }
+
+  const patchedSections = layout.sections.map((section) => {
+    const patchedWidgets = section.widgets.map((widget) => {
+      const fieldKey = widgetFieldMap[widget.id];
+      if (!fieldKey) return widget;
+
+      // Only patch hero widgets.
+      if (widget.type !== "hero") return widget;
+
+      const resolved = fieldValues[fieldKey];
+      if (typeof resolved !== "string" || !resolved.trim()) return widget;
+
+      return {
+        ...widget,
+        props: {
+          ...widget.props,
+          [propPath]: resolved,
+        },
+      };
+    });
+
+    return { ...section, widgets: patchedWidgets };
+  });
+
+  return { ...layout, sections: patchedSections };
+}
+
+// ---------------------------------------------------------------------------
+// Public — heading (Phase 6F, preserved for backward compatibility)
+// ---------------------------------------------------------------------------
 
 /**
  * Applies hero.heading bindings to a layout snapshot.
@@ -30,49 +103,46 @@ export function applyHeroHeadingBindingsToLayout(
   bindings: ContentFieldBinding[],
   fieldValues: ContentFieldValueMap,
 ): GridPageLayout {
-  // Only heading bindings with a known fieldKey matter here.
-  const headingBindings = bindings.filter(
-    (b) =>
-      b.propPath === "heading" &&
-      b.fieldKey &&
-      (b.fallbackPolicy === "literal" ||
-        b.fallbackPolicy === undefined ||
-        b.fallbackPolicy === null),
-  );
+  return applyHeroSinglePropBindings(layout, bindings, fieldValues, "heading");
+}
 
-  if (headingBindings.length === 0) return layout;
+// ---------------------------------------------------------------------------
+// Public — subheading (Phase 6N)
+// ---------------------------------------------------------------------------
 
-  // Build a widgetId → fieldKey map for O(1) lookup.
-  const widgetHeadingMap: Record<string, string> = {};
-  for (const b of headingBindings) {
-    if (b.widgetId && b.fieldKey) {
-      widgetHeadingMap[b.widgetId] = b.fieldKey;
-    }
-  }
+/**
+ * Applies hero.subheading bindings to a layout snapshot.
+ *
+ * Mirrors `applyHeroHeadingBindingsToLayout` but for `propPath === "subheading"`.
+ * Literal fallback preserved when field value is absent or non-string.
+ */
+export function applyHeroSubheadingBindingsToLayout(
+  layout: GridPageLayout,
+  bindings: ContentFieldBinding[],
+  fieldValues: ContentFieldValueMap,
+): GridPageLayout {
+  return applyHeroSinglePropBindings(layout, bindings, fieldValues, "subheading");
+}
 
-  // Deep-clone sections to avoid mutating the cached layout object.
-  const patchedSections = layout.sections.map((section) => {
-    const patchedWidgets = section.widgets.map((widget) => {
-      const fieldKey = widgetHeadingMap[widget.id];
-      if (!fieldKey) return widget;
+// ---------------------------------------------------------------------------
+// Public — combined (Phase 6N — preferred entry point for the resolver)
+// ---------------------------------------------------------------------------
 
-      // Only patch hero widgets — Phase 6F scope.
-      if (widget.type !== "hero") return widget;
-
-      const resolved = fieldValues[fieldKey];
-      if (typeof resolved !== "string" || !resolved.trim()) return widget;
-
-      return {
-        ...widget,
-        props: {
-          ...widget.props,
-          heading: resolved,
-        },
-      };
-    });
-
-    return { ...section, widgets: patchedWidgets };
-  });
-
-  return { ...layout, sections: patchedSections };
+/**
+ * Applies ALL hero text bindings (heading + subheading) in a single pass.
+ *
+ * Heading bindings are applied first; the resulting layout is then passed
+ * to the subheading pass.  Each pass is independent and immutable.
+ *
+ * This is the preferred function for the server-side resolver.  The individual
+ * `applyHeroHeadingBindingsToLayout` / `applyHeroSubheadingBindingsToLayout`
+ * exports remain available for targeted use and backward compatibility.
+ */
+export function applyHeroBindingsToLayout(
+  layout: GridPageLayout,
+  bindings: ContentFieldBinding[],
+  fieldValues: ContentFieldValueMap,
+): GridPageLayout {
+  const afterHeading = applyHeroSinglePropBindings(layout, bindings, fieldValues, "heading");
+  return applyHeroSinglePropBindings(afterHeading, bindings, fieldValues, "subheading");
 }

@@ -1,18 +1,35 @@
 "use client";
 
+/**
+ * WidgetPropsEditor
+ *
+ * Dispatches to the widget-specific content editor for the active widget.
+ * Returns the content editor directly — tab chrome is handled by the outer
+ * EditorRightInspector, which already owns content/design/advanced tabs.
+ *
+ * (InspectorTabs was removed in Phase 7C to eliminate the duplicate tab bars
+ * that appeared in the full-screen editor shell.)
+ */
+
 import type { WidgetPartialProps } from "@/lib/grid-cms/editor-utils";
+import type { ActiveEntryContext } from "./bindings/WidgetPropBindingPanel";
 import type {
+  ButtonWidgetProps,
   CtaWidgetProps,
+  HeadingWidgetProps,
   HeroWidgetProps,
   ImageWidgetProps,
   RichTextWidgetProps,
+  TextWidgetProps,
   WidgetInstance,
 } from "@/lib/grid-cms/schema";
+import { ButtonContentEditor } from "./widget-editors/ButtonContentEditor";
 import { CtaContentEditor } from "./widget-editors/CtaContentEditor";
+import { HeadingContentEditor } from "./widget-editors/HeadingContentEditor";
 import { HeroContentEditor } from "./widget-editors/HeroContentEditor";
 import { ImageContentEditor } from "./widget-editors/ImageContentEditor";
 import { RichTextContentEditor } from "./widget-editors/RichTextContentEditor";
-import { InspectorTabs } from "./InspectorTabs";
+import { TextContentEditor } from "./widget-editors/TextContentEditor";
 
 type Props = {
   widget: WidgetInstance;
@@ -29,48 +46,66 @@ type Props = {
    * URL (/preview/[slug]?entryId=...). Optional for the same reason as pageId.
    */
   pageSlug?: string;
+  /** Optional page-level active entry context. See WidgetPropBindingPanel. */
+  activeEntryContext?: ActiveEntryContext;
 };
 
-export function WidgetPropsEditor({ widget, onChange, pageId, pageSlug }: Props) {
-  // Resolve the widget-specific content editor for the active widget type.
-  // This is passed as the children of InspectorTabs (Content tab).
-  const contentEditor = (() => {
-    switch (widget.type) {
-      case "hero":
-        return (
-          <HeroContentEditor
-            props={widget.props as HeroWidgetProps}
-            onChange={(next) => onChange(next)}
-            pageId={pageId}
-            widgetId={widget.id}
-            pageSlug={pageSlug}
-          />
-        );
-      case "richText":
-        return (
-          <RichTextContentEditor
-            props={widget.props as RichTextWidgetProps}
-            onChange={(next) => onChange(next)}
-          />
-        );
-      case "image":
-        return (
-          <ImageContentEditor
-            props={widget.props as ImageWidgetProps}
-            onChange={(next) => onChange(next)}
-          />
-        );
-      case "cta":
-        return (
-          <CtaContentEditor
-            props={widget.props as CtaWidgetProps}
-            onChange={(next) => onChange(next)}
-          />
-        );
-      default:
-        return null;
-    }
-  })();
-
-  return <InspectorTabs>{contentEditor}</InspectorTabs>;
+export function WidgetPropsEditor({ widget, onChange, pageId, pageSlug, activeEntryContext }: Props) {
+  switch (widget.type) {
+    case "hero":
+      return (
+        <HeroContentEditor
+          props={widget.props as HeroWidgetProps}
+          onChange={(next) => onChange(next)}
+          pageId={pageId}
+          widgetId={widget.id}
+          pageSlug={pageSlug}
+          activeEntryContext={activeEntryContext}
+        />
+      );
+    case "richText":
+      return (
+        <RichTextContentEditor
+          props={widget.props as RichTextWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "image":
+      return (
+        <ImageContentEditor
+          props={widget.props as ImageWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "cta":
+      return (
+        <CtaContentEditor
+          props={widget.props as CtaWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "heading":
+      return (
+        <HeadingContentEditor
+          props={widget.props as HeadingWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "text":
+      return (
+        <TextContentEditor
+          props={widget.props as TextWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "button":
+      return (
+        <ButtonContentEditor
+          props={widget.props as ButtonWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    default:
+      return null;
+  }
 }

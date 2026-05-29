@@ -1,15 +1,21 @@
 import type {
+  ButtonWidgetProps,
   CtaWidgetProps,
+  HeadingWidgetProps,
   HeroWidgetProps,
   ImageWidgetProps,
   RichTextWidgetProps,
+  TextWidgetProps,
   WidgetInstance,
 } from "@/lib/grid-cms/schema";
+import { ButtonWidget } from "./widgets/ButtonWidget";
 import type { MediaAsset, MediaAssetMap } from "@/lib/media/media-assets";
 import { CtaWidget } from "./widgets/CtaWidget";
+import { HeadingWidget } from "./widgets/HeadingWidget";
 import { HeroWidget } from "./widgets/HeroWidget";
 import { ImageWidget } from "./widgets/ImageWidget";
 import { RichTextWidget } from "./widgets/RichTextWidget";
+import { TextWidget } from "./widgets/TextWidget";
 
 // ---------------------------------------------------------------------------
 // Media asset URL resolution helpers
@@ -129,6 +135,12 @@ export function WidgetRenderer({
     }
     case "cta":
       return <CtaWidget props={widget.props as CtaWidgetProps} />;
+    case "heading":
+      return <HeadingWidget props={widget.props as HeadingWidgetProps} />;
+    case "text":
+      return <TextWidget props={widget.props as TextWidgetProps} />;
+    case "button":
+      return <ButtonWidget props={widget.props as ButtonWidgetProps} />;
     default:
       return null;
   }

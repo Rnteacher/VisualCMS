@@ -68,6 +68,32 @@ export function getSectionMaxWidthPx(
   return maxWidthPxValues[maxWidth];
 }
 
+/**
+ * Resolve the effective editable-surface max-width in pixels for the visual
+ * editor. Returns the smaller of two caps:
+ *
+ *   1. `breakpointFramePx` — the device viewport cap for the active breakpoint
+ *      (null on desktop = unconstrained).
+ *   2. `getSectionMaxWidthPx(maxWidth)` — the section's configured max-width
+ *      token (null for "full" = unconstrained).
+ *
+ * If both are null the surface is unconstrained (returns null).
+ *
+ * This is the single source of truth used by both `GridVisualSectionEditor`
+ * (inner RGL editable surface) and `GridVisualEditor` (per-section card
+ * centering wrapper) so the two always agree on the effective width.
+ */
+export function resolveEditableSurfaceMaxWidthPx(
+  maxWidth: GridSectionSettings["maxWidth"],
+  breakpointFramePx: number | null,
+): number | null {
+  const sectionMaxWidthPx = getSectionMaxWidthPx(maxWidth);
+  if (breakpointFramePx === null && sectionMaxWidthPx === null) return null;
+  if (breakpointFramePx === null) return sectionMaxWidthPx;
+  if (sectionMaxWidthPx === null) return breakpointFramePx;
+  return Math.min(breakpointFramePx, sectionMaxWidthPx);
+}
+
 export function getSectionPaddingYClass(
   paddingY: GridSectionSettings["paddingY"],
 ) {

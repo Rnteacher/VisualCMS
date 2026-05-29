@@ -63,6 +63,13 @@ export type GetContentEntryBySlugInput = {
   slug: string;
 };
 
+export type GetContentEntryBySlugAndContentTypeIdInput = {
+  siteSlug: string;
+  /** UUID of the content type (from content_templates.content_type_id). */
+  contentTypeId: string;
+  slug: string;
+};
+
 export type GetContentEntryByIdInput = {
   siteSlug: string;
   entryId: string;
@@ -241,6 +248,54 @@ export async function getContentEntryBySlug(
 
   if (error) {
     console.error("[getContentEntryBySlug]", error.message);
+    return { ok: false, error: "database_error" };
+  }
+
+  return {
+    ok: true,
+    entry: data ? mapContentEntryRow(data as ContentEntryRow) : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// getContentEntryBySlugAndContentTypeId
+// ---------------------------------------------------------------------------
+
+/**
+ * Fetches a content entry by its (contentTypeId UUID, slug) pair.
+ *
+ * Used by the public single route handler (Phase 6U) where the template row
+ * exposes `contentTypeId` as a UUID — not the string key — so this variant
+ * avoids a redundant content_types lookup.
+ *
+ * Returns `{ ok: true, entry: null }` when not found (not an error).
+ */
+export async function getContentEntryBySlugAndContentTypeId(
+  input: GetContentEntryBySlugAndContentTypeIdInput,
+): Promise<GetContentEntryResult> {
+  const slug = input.slug.trim();
+  if (!slug) return { ok: false, error: "invalid_slug" };
+
+  const contentTypeId = input.contentTypeId.trim();
+  if (!contentTypeId) return { ok: false, error: "content_type_not_found" };
+
+  const siteResult = await resolveSite(input.siteSlug);
+  if (!siteResult.ok) return siteResult;
+  const { site } = siteResult;
+
+  const supabase = createServerClient();
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any)
+    .from("content_entries")
+    .select("*")
+    .eq("site_id", site.id)
+    .eq("content_type_id", contentTypeId)
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[getContentEntryBySlugAndContentTypeId]", error.message);
     return { ok: false, error: "database_error" };
   }
 

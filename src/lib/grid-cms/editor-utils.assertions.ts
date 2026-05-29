@@ -23,11 +23,13 @@ import {
   addWidgetToTargetSection,
   clampPlacementToColumnCount,
   duplicateWidgetInLayout,
+  updateWidgetPlacement,
 } from "./editor-utils";
 import {
   createDefaultGridPageLayout,
   createDefaultGridSection,
 } from "./defaults";
+import { widgetRegistry } from "./widgets";
 import type { GridPageLayout, WidgetPlacement } from "./schema";
 
 // ---------------------------------------------------------------------------
@@ -396,4 +398,136 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
     "stacking / mobile second widget row >= first widget end row",
     m2.row >= m1.row + m1.rowSpan,
   );
+}
+
+// ---------------------------------------------------------------------------
+// 7. Widget registry — default placement values (regression guard)
+//    These assert the canonical defaults in widgets.ts so future edits to the
+//    registry are caught by this suite before they affect the editor.
+// ---------------------------------------------------------------------------
+
+{
+  // Each test adds a widget to a fresh empty layout so getNextRowForPlacements
+  // returns 1 and the desktop placement col/colSpan/rowSpan matches the registry
+  // default exactly.
+  const WIDGET_TYPES = [
+    "hero",
+    "richText",
+    "image",
+    "cta",
+    "heading",
+    "text",
+    "button",
+  ] as const;
+
+  for (const type of WIDGET_TYPES) {
+    const { layout, sectionId } = makeFixture();
+    const result = addWidgetToTargetSection(layout, sectionId, type);
+    const section = result.layout.sections.find((s) => s.id === sectionId)!;
+    const desktop = (section.layouts.desktop ?? []).find(
+      (p) => p.widgetId === result.widgetId,
+    )!;
+
+    const reg = widgetRegistry[type].defaultPlacement;
+
+    assertEqual(
+      `registry default / ${type} / colSpan`,
+      desktop.colSpan,
+      reg.colSpan,
+    );
+    assertEqual(
+      `registry default / ${type} / rowSpan`,
+      desktop.rowSpan,
+      reg.rowSpan,
+    );
+    // Constraints sanity: default must satisfy its own constraints.
+    const { minColSpan, maxColSpan, minRowSpan, maxRowSpan } =
+      widgetRegistry[type].constraints;
+    assertTrue(
+      `registry constraint / ${type} / colSpan >= minColSpan`,
+      reg.colSpan >= minColSpan,
+    );
+    assertTrue(
+      `registry constraint / ${type} / colSpan <= maxColSpan`,
+      reg.colSpan <= maxColSpan,
+    );
+    assertTrue(
+      `registry constraint / ${type} / rowSpan >= minRowSpan`,
+      reg.rowSpan >= minRowSpan,
+    );
+    assertTrue(
+      `registry constraint / ${type} / rowSpan <= maxRowSpan`,
+      reg.rowSpan <= maxRowSpan,
+    );
+  }
+
+  // Spot-check exact values for the four widget types.
+  // Update these when the registry defaults are intentionally changed.
+  assertEqual("hero default colSpan", widgetRegistry.hero.defaultPlacement.colSpan, 12);
+  assertEqual("hero default rowSpan", widgetRegistry.hero.defaultPlacement.rowSpan, 4);
+  assertEqual("richText default colSpan", widgetRegistry.richText.defaultPlacement.colSpan, 6);
+  assertEqual("richText default rowSpan", widgetRegistry.richText.defaultPlacement.rowSpan, 3);
+  assertEqual("image default colSpan", widgetRegistry.image.defaultPlacement.colSpan, 4);
+  assertEqual("image default rowSpan", widgetRegistry.image.defaultPlacement.rowSpan, 4);
+  assertEqual("cta default colSpan", widgetRegistry.cta.defaultPlacement.colSpan, 6);
+  assertEqual("cta default rowSpan", widgetRegistry.cta.defaultPlacement.rowSpan, 3);
+  assertEqual("heading default colSpan", widgetRegistry.heading.defaultPlacement.colSpan, 6);
+  assertEqual("heading default rowSpan", widgetRegistry.heading.defaultPlacement.rowSpan, 2);
+  assertEqual("text default colSpan", widgetRegistry.text.defaultPlacement.colSpan, 6);
+  assertEqual("text default rowSpan", widgetRegistry.text.defaultPlacement.rowSpan, 3);
+  assertEqual("button default colSpan", widgetRegistry.button.defaultPlacement.colSpan, 3);
+  assertEqual("button default rowSpan", widgetRegistry.button.defaultPlacement.rowSpan, 2);
+}
+
+// ---------------------------------------------------------------------------
+// 8. Atomic widget constraints â€” updateWidgetPlacement clamps new types
+// ---------------------------------------------------------------------------
+
+{
+  const { layout, sectionId } = makeFixture();
+  const withHeading = addWidgetToTargetSection(layout, sectionId, "heading");
+  const headingId = withHeading.widgetId;
+
+  const clampedHeading = updateWidgetPlacement({
+    layout: withHeading.layout,
+    widgetId: headingId,
+    breakpoint: "desktop",
+    nextPlacement: { colSpan: 1, rowSpan: 99 },
+  });
+  const headingSection = clampedHeading.sections.find((s) => s.id === sectionId)!;
+  const headingPlacement = (headingSection.layouts.desktop ?? []).find(
+    (p) => p.widgetId === headingId,
+  )!;
+  assertEqual("heading constraint / min colSpan", headingPlacement.colSpan, 2);
+  assertEqual("heading constraint / max rowSpan", headingPlacement.rowSpan, 6);
+
+  const withText = addWidgetToTargetSection(layout, sectionId, "text");
+  const textId = withText.widgetId;
+  const clampedText = updateWidgetPlacement({
+    layout: withText.layout,
+    widgetId: textId,
+    breakpoint: "desktop",
+    nextPlacement: { colSpan: 1, rowSpan: 1 },
+  });
+  const textSection = clampedText.sections.find((s) => s.id === sectionId)!;
+  const textPlacement = (textSection.layouts.desktop ?? []).find(
+    (p) => p.widgetId === textId,
+  )!;
+  assertEqual("text constraint / min colSpan", textPlacement.colSpan, 2);
+  assertEqual("text constraint / min rowSpan", textPlacement.rowSpan, 2);
+
+  const withButton = addWidgetToTargetSection(layout, sectionId, "button");
+  const buttonId = withButton.widgetId;
+  const clampedButton = updateWidgetPlacement({
+    layout: withButton.layout,
+    widgetId: buttonId,
+    breakpoint: "desktop",
+    nextPlacement: { colSpan: 12, rowSpan: 99 },
+  });
+  const buttonSection = clampedButton.sections.find((s) => s.id === sectionId)!;
+  const buttonPlacement = (buttonSection.layouts.desktop ?? []).find(
+    (p) => p.widgetId === buttonId,
+  )!;
+  assertEqual("button constraint / max colSpan", buttonPlacement.colSpan, 6);
+  assertEqual("button constraint / max rowSpan", buttonPlacement.rowSpan, 3);
 }

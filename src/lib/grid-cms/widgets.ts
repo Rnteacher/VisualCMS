@@ -11,6 +11,7 @@ import type {
   WidgetPropsByType,
   WidgetPlacement,
 } from "./schema";
+import { he } from "@/lib/i18n/he";
 
 // ---------------------------------------------------------------------------
 // Constraint and capability descriptors
@@ -73,6 +74,8 @@ export type WidgetRegistry = {
   [TType in WidgetType]: WidgetDefinition<TType>;
 };
 
+const widgetDefaults = he.admin.pages.detail.structuredEditor.widgetDefaults;
+
 // ---------------------------------------------------------------------------
 // Registry data
 // ---------------------------------------------------------------------------
@@ -82,13 +85,13 @@ export type WidgetRegistry = {
  *
  * Each entry describes one widget type: its default grid placement,
  * its starter props, its grid constraints, and its editor capabilities.
- * Default text is intentionally in English — it is structural placeholder
- * content, not CMS data or Hebrew UI copy.
+ * Default text comes from the centralized Hebrew message catalog because these
+ * starter values are visible when authors add a new widget.
  */
 export const widgetRegistry = {
   hero: {
     type: "hero",
-    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 2 },
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 4 },
     defaultProps: {
       heading: "Page Heading",
       subheading: "A brief description of this page.",
@@ -98,10 +101,10 @@ export const widgetRegistry = {
       overlayOpacity: 0.4,
     },
     constraints: {
-      minColSpan: 6,
+      minColSpan: 4,
       maxColSpan: 12,
-      minRowSpan: 1,
-      maxRowSpan: 4,
+      minRowSpan: 2,
+      maxRowSpan: 12,
     },
     capabilities: {
       canHaveBackground: true,
@@ -112,7 +115,7 @@ export const widgetRegistry = {
 
   richText: {
     type: "richText",
-    defaultPlacement: { col: 1, row: 1, colSpan: 8, rowSpan: 2 },
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 3 },
     defaultProps: {
       html: "<p>Start writing here.</p>",
     },
@@ -120,7 +123,7 @@ export const widgetRegistry = {
       minColSpan: 2,
       maxColSpan: 12,
       minRowSpan: 1,
-      maxRowSpan: 10,
+      maxRowSpan: 20,
     },
     capabilities: {
       canHaveBackground: false,
@@ -131,7 +134,7 @@ export const widgetRegistry = {
 
   image: {
     type: "image",
-    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 2 },
+    defaultPlacement: { col: 1, row: 1, colSpan: 4, rowSpan: 4 },
     defaultProps: {
       src: "",
       alt: "",
@@ -142,8 +145,8 @@ export const widgetRegistry = {
     constraints: {
       minColSpan: 2,
       maxColSpan: 12,
-      minRowSpan: 1,
-      maxRowSpan: 6,
+      minRowSpan: 2,
+      maxRowSpan: 12,
     },
     capabilities: {
       canHaveBackground: false,
@@ -154,7 +157,7 @@ export const widgetRegistry = {
 
   cta: {
     type: "cta",
-    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 1 },
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 3 },
     defaultProps: {
       heading: "Ready to get started?",
       body: "Join us today.",
@@ -163,14 +166,74 @@ export const widgetRegistry = {
       align: "center",
     },
     constraints: {
-      minColSpan: 4,
+      minColSpan: 2,
       maxColSpan: 12,
       minRowSpan: 1,
-      maxRowSpan: 3,
+      maxRowSpan: 8,
     },
     capabilities: {
       canHaveBackground: true,
       canAnimate: false,
+      canLink: true,
+    },
+  },
+
+  heading: {
+    type: "heading",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 2 },
+    defaultProps: {
+      text: widgetDefaults.headingText,
+      level: "h2",
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 6,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
+  text: {
+    type: "text",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 3 },
+    defaultProps: {
+      text: widgetDefaults.textText,
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 12,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  button: {
+    type: "button",
+    defaultPlacement: { col: 1, row: 1, colSpan: 3, rowSpan: 2 },
+    defaultProps: {
+      label: widgetDefaults.buttonLabel,
+      href: "#",
+      variant: "primary",
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 6,
+      minRowSpan: 1,
+      maxRowSpan: 3,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: true,
       canLink: true,
     },
   },

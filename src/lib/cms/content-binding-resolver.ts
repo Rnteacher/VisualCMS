@@ -26,8 +26,12 @@ import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import type { ContentFieldValueMap } from "@/lib/content-engine/types";
 
 
-export { applyHeroHeadingBindingsToLayout } from "./content-binding-resolver-pure";
-import { applyHeroHeadingBindingsToLayout as _applyBindings } from "./content-binding-resolver-pure";
+export {
+  applyHeroHeadingBindingsToLayout,
+  applyHeroSubheadingBindingsToLayout,
+  applyHeroBindingsToLayout,
+} from "./content-binding-resolver-pure";
+import { applyHeroBindingsToLayout as _applyBindings } from "./content-binding-resolver-pure";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -140,7 +144,7 @@ export async function resolvePageBindingsForEntry(
     }
   }
 
-  // 5. Apply hero.heading bindings to the layout.
+  // 5. Apply hero bindings (heading + subheading) to the layout.
   const patchedLayout = _applyBindings(layout, bindings, fieldValues);
 
   return { ok: true, layout: patchedLayout };

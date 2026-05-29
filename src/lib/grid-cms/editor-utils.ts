@@ -13,12 +13,15 @@ import { createDefaultGridSection, createDefaultWidget } from "./defaults";
 import { widgetRegistry } from "./widgets";
 import type {
   BreakpointName,
+  ButtonWidgetProps,
   CtaWidgetProps,
   GridPageLayout,
   GridSectionSettings,
+  HeadingWidgetProps,
   HeroWidgetProps,
   ImageWidgetProps,
   RichTextWidgetProps,
+  TextWidgetProps,
   WidgetInstance,
   WidgetPlacement,
   WidgetType,
@@ -29,7 +32,7 @@ import type {
 // ---------------------------------------------------------------------------
 
 /**
- * A partial update payload for any one of the four MVP widget types.
+ * A partial update payload for any one of the supported widget types.
  * Used as the argument type for `updateWidgetProps` and as the `onChange`
  * payload type in `WidgetPropsEditor`.
  */
@@ -37,7 +40,10 @@ export type WidgetPartialProps =
   | Partial<HeroWidgetProps>
   | Partial<RichTextWidgetProps>
   | Partial<ImageWidgetProps>
-  | Partial<CtaWidgetProps>;
+  | Partial<CtaWidgetProps>
+  | Partial<HeadingWidgetProps>
+  | Partial<TextWidgetProps>
+  | Partial<ButtonWidgetProps>;
 
 export function findWidgetById(
   layout: GridPageLayout,

@@ -13,7 +13,9 @@ import {
   shouldShowHrefWarning,
 } from "../inspector-helpers";
 import type { WidgetPreviewStatus } from "../WidgetPreviewStatus";
+import type { ActiveEntryContext } from "../bindings/WidgetPropBindingPanel";
 import { HeadingBindingPanel } from "./HeadingBindingPanel";
+import { SubheadingBindingPanel } from "./SubheadingBindingPanel";
 
 const t = he.admin.pages.detail.structuredEditor.widgetEditor;
 const mediaT = he.admin.media;
@@ -30,9 +32,11 @@ type Props = {
   widgetId?: string;
   /** pageSlug is passed to HeadingBindingPanel to construct the preview URL. */
   pageSlug?: string;
+  /** Optional page-level active entry context. See WidgetPropBindingPanel. */
+  activeEntryContext?: ActiveEntryContext;
 };
 
-export function HeroContentEditor({ props, onChange, pageId, widgetId, pageSlug }: Props) {
+export function HeroContentEditor({ props, onChange, pageId, widgetId, pageSlug, activeEntryContext }: Props) {
   const heroT = t.hero;
   const backgroundRawUrl = props.backgroundImageUrl ?? "";
   const backgroundPreview = getInspectorPreviewSrc(
@@ -68,18 +72,30 @@ export function HeroContentEditor({ props, onChange, pageId, widgetId, pageSlug 
             pageId={pageId}
             widgetId={widgetId}
             pageSlug={pageSlug}
+            activeEntryContext={activeEntryContext}
           />
         ) : null}
       </div>
 
-      <Field label={heroT.subheading}>
-        <input
-          type="text"
-          value={props.subheading}
-          onChange={(e) => onChange({ subheading: e.target.value })}
-          className={inputClass}
-        />
-      </Field>
+      {/* Subheading field + binding panel wrapped so they stay in one grid cell */}
+      <div>
+        <Field label={heroT.subheading}>
+          <input
+            type="text"
+            value={props.subheading}
+            onChange={(e) => onChange({ subheading: e.target.value })}
+            className={inputClass}
+          />
+        </Field>
+        {pageId && widgetId ? (
+          <SubheadingBindingPanel
+            pageId={pageId}
+            widgetId={widgetId}
+            pageSlug={pageSlug}
+            activeEntryContext={activeEntryContext}
+          />
+        ) : null}
+      </div>
 
       <Field label={heroT.ctaLabel}>
         <input

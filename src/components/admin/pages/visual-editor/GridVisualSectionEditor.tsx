@@ -3,8 +3,9 @@
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 
-import { useEffect, useRef, useState } from "react";
-import { GridLayout, noCompactor } from "react-grid-layout";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { GridLayout } from "react-grid-layout";
+import { noOverlapCompactor } from "react-grid-layout/core";
 import type { Layout } from "react-grid-layout";
 import { applyRglLayoutToSection, toRglLayout } from "@/lib/grid-cms/adapters";
 import type {
@@ -12,13 +13,14 @@ import type {
   GridSection,
   WidgetInstance,
   WidgetPlacement,
+  WidgetType,
 } from "@/lib/grid-cms/schema";
 import { WidgetRenderer } from "@/lib/grid-cms/renderer/WidgetRenderer";
 import type { MediaAsset, MediaAssetMap } from "@/lib/media/media-assets";
 import {
   getSectionBackgroundClass,
   getSectionMaxWidthPx,
-  getSectionPaddingYClass,
+  resolveEditableSurfaceMaxWidthPx,
 } from "@/lib/grid-cms/section-style";
 import { widgetRegistry } from "@/lib/grid-cms/widgets";
 import { he } from "@/lib/i18n/he";
@@ -40,24 +42,37 @@ const BREAKPOINT_MAX_WIDTH_PX: Record<BreakpointName, number | null> = {
   mobile: 390,
 };
 
-/**
- * Combine the breakpoint device frame cap and the section maxWidth setting
- * into one effective max width for the editable surface. The smaller of the
- * two wins. `null` means "no cap — fill the available width".
- */
-function resolveEditableSurfaceMaxWidth(
-  breakpointFramePx: number | null,
-  sectionMaxWidthPx: number | null,
-): number | null {
-  if (breakpointFramePx === null && sectionMaxWidthPx === null) return null;
-  if (breakpointFramePx === null) return sectionMaxWidthPx;
-  if (sectionMaxWidthPx === null) return breakpointFramePx;
-  return Math.min(breakpointFramePx, sectionMaxWidthPx);
-}
-
 const INITIAL_FALLBACK_WIDTH = 960;
 const DESKTOP_MIN_WIDTH = 720;
 const MOBILE_MIN_WIDTH = 320;
+
+// ---------------------------------------------------------------------------
+// Width-aware grid density
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns `rowHeight` and `margin` values scaled to the active breakpoint and
+ * the measured canvas pixel width.
+ *
+ * Rules:
+ *  - Mobile breakpoint: smallest row height and gutters.
+ *  - Tablet breakpoint: medium row height and gutters.
+ *  - Desktop, narrow canvas (<600 px, e.g. a "narrow" section): same as tablet.
+ *  - Desktop, normal/wide canvas: largest row height and gutters.
+ *
+ * Only `canvasWidth` affects the desktop threshold — breakpoint always wins for
+ * tablet/mobile. No schema or public renderer is affected.
+ */
+function getEditorGridMetrics(
+  breakpoint: BreakpointName,
+  canvasWidth: number,
+): { rowHeight: number; margin: [number, number] } {
+  if (breakpoint === "mobile") return { rowHeight: 36, margin: [6, 6] };
+  if (breakpoint === "tablet") return { rowHeight: 44, margin: [8, 8] };
+  // Desktop: adapt to the actual editable surface width.
+  if (canvasWidth < 600) return { rowHeight: 44, margin: [8, 8] };
+  return { rowHeight: 56, margin: [12, 12] };
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -190,6 +205,21 @@ function getEditorPlaceholderType(widget: WidgetInstance) {
       : widget.type;
   }
 
+  if (widget.type === "heading") {
+    if (!("text" in props)) return null;
+    return props.text.trim() ? null : widget.type;
+  }
+
+  if (widget.type === "text") {
+    if (!("text" in props)) return null;
+    return props.text.trim() ? null : widget.type;
+  }
+
+  if (widget.type === "button") {
+    if (!("label" in props)) return null;
+    return props.label.trim() ? null : widget.type;
+  }
+
   return null;
 }
 
@@ -242,6 +272,12 @@ function useEditableSurfaceWidth(initialWidth: number) {
 // Component
 // ---------------------------------------------------------------------------
 
+/** Data transfer key used by the widget palette drag-and-drop. */
+const DND_WIDGET_TYPE_KEY = "application/x-widget-type";
+
+/** Known widget types for validation at drop time. */
+const KNOWN_WIDGET_TYPES = new Set<string>(Object.keys(widgetRegistry));
+
 type Props = {
   section: GridSection;
   sectionIndex: number;
@@ -251,6 +287,8 @@ type Props = {
   selectedSectionId?: string | null;
   onSelectSection?: (sectionId: string) => void;
   onSectionChange: (nextSection: GridSection) => void;
+  /** Called when a widget is dragged from the palette and dropped onto this section. */
+  onAddWidget?: (widgetType: WidgetType) => void;
 };
 
 export function GridVisualSectionEditor({
@@ -262,12 +300,14 @@ export function GridVisualSectionEditor({
   selectedSectionId,
   onSelectSection,
   onSectionChange,
+  onAddWidget,
 }: Props) {
   const { ref: editableSurfaceRef, width: measuredWidth } =
     useEditableSurfaceWidth(INITIAL_FALLBACK_WIDTH);
   const rglInnerRef = useRef<HTMLDivElement>(null);
   const [renderedRglWidth, setRenderedRglWidth] = useState<number | null>(null);
   const [debugEnabled, setDebugEnabled] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
 
   const t = he.admin.pages.detail.visualEditor;
   const fullT = he.admin.pages.detail.fullScreenEditor;
@@ -275,10 +315,13 @@ export function GridVisualSectionEditor({
 
   const cols = BREAKPOINT_COLS[activeBreakpoint];
   const breakpointFramePx = BREAKPOINT_MAX_WIDTH_PX[activeBreakpoint];
+  // getSectionMaxWidthPx is retained for the debug panel below.
   const sectionMaxWidthPx = getSectionMaxWidthPx(section.settings.maxWidth);
-  const effectiveMaxWidthPx = resolveEditableSurfaceMaxWidth(
+  // resolveEditableSurfaceMaxWidthPx is the shared helper (section-style.ts);
+  // GridVisualEditor uses the same function for the per-section card wrapper.
+  const effectiveMaxWidthPx = resolveEditableSurfaceMaxWidthPx(
+    section.settings.maxWidth,
     breakpointFramePx,
-    sectionMaxWidthPx,
   );
   // The device frame decoration represents a tablet/mobile viewport mock.
   // It should only appear when the breakpoint itself defines a frame, not
@@ -384,6 +427,46 @@ export function GridVisualSectionEditor({
     onSectionChange(nextSection);
   }
 
+  // ---------------------------------------------------------------------------
+  // Drag-and-drop handlers (for widget palette → section drop)
+  // ---------------------------------------------------------------------------
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    // Only accept palette widget drags, not RGL internal reorder drags
+    if (e.dataTransfer.types.includes(DND_WIDGET_TYPE_KEY)) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    }
+  }, []);
+
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    if (e.dataTransfer.types.includes(DND_WIDGET_TYPE_KEY)) {
+      e.preventDefault();
+      setIsDragOver(true);
+    }
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    // Only clear drag-over state if leaving the section element itself
+    // (not just moving to a child element)
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDragOver(false);
+    }
+  }, []);
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      setIsDragOver(false);
+      const widgetType = e.dataTransfer.getData(DND_WIDGET_TYPE_KEY);
+      if (!widgetType || !KNOWN_WIDGET_TYPES.has(widgetType)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onSelectSection?.(section.id);
+      onAddWidget?.(widgetType as WidgetType);
+    },
+    [section.id, onSelectSection, onAddWidget],
+  );
+
   const sectionTitle = `${t.sectionLabel} ${sectionIndex + 1}`;
   const hasWidgets = section.widgets.length > 0;
   const hasVisibleItems = visibleItems.length > 0;
@@ -395,33 +478,57 @@ export function GridVisualSectionEditor({
       tabIndex={0}
       onClick={() => onSelectSection?.(section.id)}
       onFocus={() => onSelectSection?.(section.id)}
-      className={`rounded-lg border bg-white/70 p-4 transition-colors ${
-        isSelectedSection
-          ? "border-sky-400 ring-2 ring-sky-200"
-          : "border-sky-100"
+      onDragOver={handleDragOver}
+      onDragEnter={handleDragEnter}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className={`overflow-hidden rounded-lg border bg-white shadow-sm transition-all ${
+        isDragOver
+          ? "border-indigo-400 ring-2 ring-indigo-200"
+          : isSelectedSection
+            ? "border-indigo-300 ring-2 ring-indigo-100"
+            : "border-gray-200 hover:border-gray-300"
       }`}
     >
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="text-sm font-semibold text-zinc-900">{sectionTitle}</h3>
-        <p className="text-sm text-zinc-600">
-          {t.widgetCount}: {section.widgets.length}
-        </p>
+      {/* Section header bar */}
+      <div
+        className={`flex items-center justify-between border-b px-3 py-2 ${
+          isSelectedSection
+            ? "border-indigo-100 bg-indigo-50"
+            : isDragOver
+              ? "border-indigo-100 bg-indigo-50"
+              : "border-gray-100 bg-gray-50"
+        }`}
+      >
+        <span className="text-[11.5px] font-semibold text-slate-700">
+          {sectionTitle}
+        </span>
+        <span className="rounded-full border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-400">
+          {section.widgets.length}
+        </span>
       </div>
-      <p className="mt-2 text-sm leading-6 text-sky-800">
-        {t.gridParityNote}
-      </p>
 
       {isUsingDesktopFallback && (
-        <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <p className="mx-3 mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           {fullT.breakpointSwitcher.fallbackFromDesktop}
         </p>
       )}
 
-      {/* Section background wrapper. Decorative; never carries a max-width. */}
+      {/*
+        Section background wrapper.
+        The background colour token is applied here so the editor canvas
+        gives a representative colour preview (dark/brand sections are visible).
+        The public paddingY token is intentionally NOT applied in the editor —
+        it is a published-page design concern, not an editor affordance. Using
+        the full py-10 / py-16 / py-24 public padding would make section cards
+        unnecessarily tall on the canvas (200-300 px per empty card).
+        A fixed compact py-3 keeps sections manageable in the editor.
+        The public renderer (SectionRenderer.tsx) still applies the full padding.
+      */}
       <div
-        className={`mt-3 overflow-x-auto rounded-md ${getSectionBackgroundClass(
+        className={`overflow-x-auto py-3 ${getSectionBackgroundClass(
           section.settings.background,
-        )} ${getSectionPaddingYClass(section.settings.paddingY)}`}
+        )}`}
       >
         {/*
           editableSurfaceRef defines THE editable canvas. The same element is:
@@ -465,75 +572,101 @@ export function GridVisualSectionEditor({
             </div>
           ) : null}
 
-          {showGridLayout ? (
-            <GridLayout
-              innerRef={rglInnerRef}
-              width={canvasWidth}
-              layout={layout}
-              autoSize
-              // Preserve authored row positions exactly; no compaction.
-              compactor={noCompactor}
-              gridConfig={{
-                cols,
-                rowHeight: 56,
-                margin: [12, 12],
-                containerPadding: [0, 0],
-              }}
-              dragConfig={{ enabled: true }}
-              resizeConfig={{ enabled: true, handles: ["se"] }}
-              onLayoutChange={handleLayoutChange}
-              className="min-h-28 rounded-md bg-white"
-            >
-              {visibleItems.map((item) => {
-                const widget = widgetsById.get(item.i);
-                if (!widget) return null;
-                const editorPlaceholderType = getEditorPlaceholderType(widget);
-
-                return (
-                  <div
-                    key={item.i}
-                    dir="rtl"
-                    onClickCapture={(event) => {
-                      const target = event.target;
-                      if (
-                        target instanceof HTMLElement &&
-                        target.closest("a")
-                      ) {
-                        event.preventDefault();
-                      }
-                    }}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onSelectSection?.(section.id);
-                      onSelectWidget?.(item.i);
-                    }}
-                    className={`cursor-pointer overflow-hidden rounded-md border bg-white shadow-sm ${
-                      selectedWidgetId === item.i
-                        ? "border-sky-500 ring-2 ring-sky-400"
-                        : "border-zinc-200"
-                    }`}
-                  >
-                    <div className="h-full overflow-auto">
-                      {editorPlaceholderType ? (
-                        <div className="flex h-full min-h-16 items-center justify-center rounded bg-zinc-50 px-3 text-center text-xs font-medium text-zinc-400">
-                          {widgetLabels[editorPlaceholderType]}
-                        </div>
-                      ) : (
-                        <WidgetRenderer
-                          widget={widget}
-                          mediaAssets={buildEditorMediaAssetsForWidget(widget)}
-                        />
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </GridLayout>
-          ) : (
-            <div className="rounded-md border border-dashed border-zinc-300 bg-white py-8 text-center text-sm text-zinc-500">
-              {t.emptyState}
+          {isDragOver && !showGridLayout && (
+            <div className="flex min-h-24 items-center justify-center rounded border-2 border-dashed border-indigo-300 bg-indigo-50 text-sm font-medium text-indigo-600">
+              {fullT.dropWidgetHere}
             </div>
           )}
+          {showGridLayout ? (
+            // Grid-dot backdrop: appears in the gutters between widgets.
+            // Widget items have their own bg-white, so dots only show in
+            // empty inter-widget space. Subtlety is intentional.
+            <div
+              className="min-h-28 rounded-md"
+              style={{
+                backgroundImage:
+                  "radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px)",
+                backgroundSize: "24px 24px",
+                backgroundColor: "#ffffff",
+              }}
+            >
+              <GridLayout
+                innerRef={rglInnerRef}
+                width={canvasWidth}
+                layout={layout}
+                autoSize
+                // noOverlapCompactor: prevents widgets from overlapping each
+                // other when dragged, without the aggressive downward compaction
+                // that noCompactor's absence-of-handling caused in practice.
+                compactor={noOverlapCompactor}
+                gridConfig={{
+                  cols,
+                  ...getEditorGridMetrics(activeBreakpoint, canvasWidth),
+                  containerPadding: [0, 0],
+                }}
+                dragConfig={{ enabled: true }}
+                resizeConfig={{
+                  enabled: true,
+                  // All eight resize axes: four corners + four sides.
+                  handles: ["se", "sw", "ne", "nw", "s", "n", "e", "w"],
+                }}
+                onLayoutChange={handleLayoutChange}
+                className="min-h-28"
+              >
+                {visibleItems.map((item) => {
+                  const widget = widgetsById.get(item.i);
+                  if (!widget) return null;
+                  const editorPlaceholderType = getEditorPlaceholderType(widget);
+
+                  return (
+                    <div
+                      key={item.i}
+                      dir="rtl"
+                      onClickCapture={(event) => {
+                        const target = event.target;
+                        if (
+                          target instanceof HTMLElement &&
+                          target.closest("a")
+                        ) {
+                          event.preventDefault();
+                        }
+                      }}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelectSection?.(section.id);
+                        onSelectWidget?.(item.i);
+                      }}
+                      className={`cursor-pointer overflow-hidden rounded-md border bg-white shadow-sm ${
+                        selectedWidgetId === item.i
+                          ? "border-sky-500 ring-2 ring-sky-400"
+                          : "border-zinc-200"
+                      }`}
+                    >
+                      {/* overflow-hidden: clip content that is taller than the
+                          grid item rather than showing a scrollbar. The user
+                          can resize the widget taller if needed. */}
+                      <div className="h-full overflow-hidden">
+                        {editorPlaceholderType ? (
+                          <div className="flex h-full min-h-16 items-center justify-center rounded bg-zinc-50 px-3 text-center text-xs font-medium text-zinc-400">
+                            {widgetLabels[editorPlaceholderType]}
+                          </div>
+                        ) : (
+                          <WidgetRenderer
+                            widget={widget}
+                            mediaAssets={buildEditorMediaAssetsForWidget(widget)}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </GridLayout>
+            </div>
+          ) : !isDragOver ? (
+            <div className="rounded-md border border-dashed border-gray-300 py-4 text-center text-sm text-slate-400">
+              {fullT.dragToCanvas}
+            </div>
+          ) : null}
         </div>
       </div>
 

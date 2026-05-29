@@ -86,3 +86,17 @@ export {
 } from "./binding-db-types";
 export type { ContentEntryRow, ContentFieldValueRow } from "./entry-db-types";
 export { mapContentEntryRow, mapContentFieldValueRow } from "./entry-db-types";
+
+// Content template DB row types, mappers, and pure route-base helpers (pure — no server-only)
+export type {
+  ContentTemplateMode,
+  ContentTemplateRow,
+  ContentTemplate,
+} from "./template-db-types";
+export {
+  mapContentTemplateRow,
+  isValidRouteBase,
+  isReservedRouteBase,
+  normalizeRouteBase,
+  RESERVED_ROUTE_BASES,
+} from "./template-db-types";

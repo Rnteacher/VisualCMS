@@ -22,6 +22,7 @@ import type {
 } from "@/lib/grid-cms/schema";
 
 export type SaveStatus = "idle" | "saving" | "success" | "error";
+export type PublishStatus = "idle" | "publishing" | "success" | "error";
 export type EditorZoom = 100 | 75 | 50;
 
 type ConfirmMessages = {
@@ -49,6 +50,7 @@ export function usePageEditorState({
     null,
   );
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [publishStatus, setPublishStatus] = useState<PublishStatus>("idle");
   const [isDirty, setIsDirty] = useState(false);
   const [activeBreakpoint, setActiveBreakpoint] =
     useState<BreakpointName>("desktop");
@@ -207,7 +209,7 @@ export function usePageEditorState({
     }
   }
 
-  async function saveDraft() {
+  async function saveDraft(): Promise<boolean> {
     setSaveStatus("saving");
 
     try {
@@ -220,14 +222,57 @@ export function usePageEditorState({
 
       if (!response.ok || !result.ok) {
         setSaveStatus("error");
-        return;
+        return false;
       }
 
       setSaveStatus("success");
       setIsDirty(false);
-      router.refresh();
+      // Note: router.refresh() is intentionally NOT called here.
+      // Draft saves do not change any server-visible state (title, status,
+      // published layout). Calling router.refresh() after every save would
+      // trigger the [initialLayout] useEffect unnecessarily, resetting the
+      // user's widget/section selection mid-session.
+      // router.refresh() is called by publishPage() after a successful publish
+      // so the status chip ("draft" → "published") updates at the right time.
+      return true;
     } catch {
       setSaveStatus("error");
+      return false;
+    }
+  }
+
+  async function publishPage() {
+    // Save draft first if there are unsaved changes.
+    // saveDraft() does NOT call router.refresh(), so there is no premature
+    // state reset or double-refresh during the publish flow.
+    if (isDirty) {
+      const saved = await saveDraft();
+      if (!saved) {
+        // Save failed — stop. publishStatus stays "idle" so the button
+        // returns to normal and the save-error state is visible.
+        return;
+      }
+    }
+
+    setPublishStatus("publishing");
+    try {
+      const response = await fetch(`/admin/pages/${pageId}/publish`, {
+        method: "POST",
+      });
+      const result = (await response.json()) as { ok?: boolean };
+
+      if (!response.ok || !result.ok) {
+        setPublishStatus("error");
+        return;
+      }
+
+      setPublishStatus("success");
+      // Single router.refresh() at the end of the publish flow.
+      // This updates the status chip ("draft" → "published") and re-syncs
+      // server data without the double-refresh that caused stuck states.
+      router.refresh();
+    } catch {
+      setPublishStatus("error");
     }
   }
 
@@ -242,6 +287,8 @@ export function usePageEditorState({
     duplicateSelectedWidget,
     isDirty,
     layout,
+    publishPage,
+    publishStatus,
     removeSelectedSection,
     saveDraft,
     saveStatus,

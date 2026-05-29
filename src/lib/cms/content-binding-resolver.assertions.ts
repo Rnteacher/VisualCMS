@@ -8,7 +8,11 @@
  * No external test framework.  No Supabase.  No DB.
  */
 
-import { applyHeroHeadingBindingsToLayout } from "./content-binding-resolver-pure";
+import {
+  applyHeroHeadingBindingsToLayout,
+  applyHeroSubheadingBindingsToLayout,
+  applyHeroBindingsToLayout,
+} from "./content-binding-resolver-pure";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import type {
   ContentFieldBinding,
@@ -54,7 +58,7 @@ function assertDeepEqual(
 // Fixtures
 // ---------------------------------------------------------------------------
 
-function makeLayout(heading: string): GridPageLayout {
+function makeLayout(heading: string, subheading = "Sub"): GridPageLayout {
   return {
     version: 1,
     sections: [
@@ -69,7 +73,7 @@ function makeLayout(heading: string): GridPageLayout {
             type: "hero",
             props: {
               heading,
-              subheading: "Sub",
+              subheading,
               ctaLabel: "Go",
               ctaHref: "/",
               backgroundImageUrl: null,
@@ -98,6 +102,22 @@ function makeBinding(
     contentTypeKey: "project",
     fieldId: "fld-uuid-1",
     fieldKey: "title",
+    fallbackPolicy: "literal",
+    ...overrides,
+  };
+}
+
+function makeSubheadingBinding(
+  overrides: Partial<ContentFieldBinding> = {},
+): ContentFieldBinding {
+  return {
+    id: "binding-sub-1",
+    widgetId: "widget-hero-1",
+    propPath: "subheading",
+    contentTypeId: "ct-uuid-1",
+    contentTypeKey: "project",
+    fieldId: "fld-uuid-2",
+    fieldKey: "description",
     fallbackPolicy: "literal",
     ...overrides,
   };
@@ -282,6 +302,204 @@ console.log("\napplyHeroHeadingBindingsToLayout");
   assert(
     "bound hero in second section patched",
     (second.props as { heading: string }).heading === "Patched Second",
+  );
+}
+
+// ---------------------------------------------------------------------------
+// applyHeroSubheadingBindingsToLayout (Phase 6N)
+// ---------------------------------------------------------------------------
+
+console.log("\napplyHeroSubheadingBindingsToLayout");
+
+// S1. No subheading bindings — layout returned as-is (same object reference).
+{
+  const layout = makeLayout("Heading", "Literal Sub");
+  const result = applyHeroSubheadingBindingsToLayout(layout, [], {});
+  assert("S1: no bindings — returns same object", result === layout);
+}
+
+// S2. Subheading binding present, field value present — subheading patched.
+{
+  const layout = makeLayout("Heading", "Original Sub");
+  const binding = makeSubheadingBinding();
+  const fieldValues: ContentFieldValueMap = { description: "Resolved Sub" };
+  const result = applyHeroSubheadingBindingsToLayout(layout, [binding], fieldValues);
+  const hero = result.sections[0].widgets[0];
+  assert(
+    "S2: subheading replaced with resolved value",
+    (hero.props as { subheading: string }).subheading === "Resolved Sub",
+  );
+}
+
+// S3. Subheading binding present but field value missing — literal preserved.
+{
+  const layout = makeLayout("Heading", "Literal Sub Kept");
+  const binding = makeSubheadingBinding();
+  const fieldValues: ContentFieldValueMap = {};
+  const result = applyHeroSubheadingBindingsToLayout(layout, [binding], fieldValues);
+  const hero = result.sections[0].widgets[0];
+  assert(
+    "S3: missing field value keeps literal subheading",
+    (hero.props as { subheading: string }).subheading === "Literal Sub Kept",
+  );
+}
+
+// S4. Subheading binding present, empty string value — literal preserved.
+{
+  const layout = makeLayout("Heading", "Literal Sub Kept");
+  const binding = makeSubheadingBinding();
+  const fieldValues: ContentFieldValueMap = { description: "" };
+  const result = applyHeroSubheadingBindingsToLayout(layout, [binding], fieldValues);
+  const hero = result.sections[0].widgets[0];
+  assert(
+    "S4: empty string value keeps literal subheading",
+    (hero.props as { subheading: string }).subheading === "Literal Sub Kept",
+  );
+}
+
+// S5. Subheading binding does not affect heading prop.
+{
+  const layout = makeLayout("Original Heading", "Original Sub");
+  const binding = makeSubheadingBinding();
+  const fieldValues: ContentFieldValueMap = { description: "Resolved Sub" };
+  const result = applyHeroSubheadingBindingsToLayout(layout, [binding], fieldValues);
+  const hero = result.sections[0].widgets[0];
+  assert(
+    "S5: subheading binding does not touch heading",
+    (hero.props as { heading: string }).heading === "Original Heading",
+  );
+}
+
+// S6. Input layout is not mutated by subheading patcher.
+{
+  const layout = makeLayout("Heading", "Immutable Sub");
+  const frozen = JSON.stringify(layout);
+  const binding = makeSubheadingBinding();
+  const fieldValues: ContentFieldValueMap = { description: "Patched Sub" };
+  applyHeroSubheadingBindingsToLayout(layout, [binding], fieldValues);
+  assert(
+    "S6: original layout not mutated by subheading patcher",
+    JSON.stringify(layout) === frozen,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// applyHeroBindingsToLayout — combined heading + subheading (Phase 6N)
+// ---------------------------------------------------------------------------
+
+console.log("\napplyHeroBindingsToLayout (combined)");
+
+// C1. Resolves heading only (no subheading binding).
+{
+  const layout = makeLayout("Original Heading", "Original Sub");
+  const headingBinding = makeBinding();
+  const fieldValues: ContentFieldValueMap = { title: "Resolved Heading" };
+  const result = applyHeroBindingsToLayout(layout, [headingBinding], fieldValues);
+  const hero = result.sections[0].widgets[0];
+  assert(
+    "C1: heading resolved, subheading unchanged",
+    (hero.props as { heading: string }).heading === "Resolved Heading" &&
+      (hero.props as { subheading: string }).subheading === "Original Sub",
+  );
+}
+
+// C2. Resolves subheading only (no heading binding).
+{
+  const layout = makeLayout("Original Heading", "Original Sub");
+  const subBinding = makeSubheadingBinding();
+  const fieldValues: ContentFieldValueMap = { description: "Resolved Sub" };
+  const result = applyHeroBindingsToLayout(layout, [subBinding], fieldValues);
+  const hero = result.sections[0].widgets[0];
+  assert(
+    "C2: subheading resolved, heading unchanged",
+    (hero.props as { heading: string }).heading === "Original Heading" &&
+      (hero.props as { subheading: string }).subheading === "Resolved Sub",
+  );
+}
+
+// C3. Resolves both heading and subheading from same entry field value map.
+{
+  const layout = makeLayout("Original Heading", "Original Sub");
+  const headingBinding = makeBinding();
+  const subBinding = makeSubheadingBinding();
+  const fieldValues: ContentFieldValueMap = {
+    title: "Resolved Heading",
+    description: "Resolved Sub",
+  };
+  const result = applyHeroBindingsToLayout(
+    layout,
+    [headingBinding, subBinding],
+    fieldValues,
+  );
+  const hero = result.sections[0].widgets[0];
+  assert(
+    "C3: both heading and subheading resolved from same field value map",
+    (hero.props as { heading: string }).heading === "Resolved Heading" &&
+      (hero.props as { subheading: string }).subheading === "Resolved Sub",
+  );
+}
+
+// C4. Heading resolved, subheading field value missing — subheading uses literal.
+{
+  const layout = makeLayout("Original Heading", "Literal Sub Kept");
+  const headingBinding = makeBinding();
+  const subBinding = makeSubheadingBinding();
+  const fieldValues: ContentFieldValueMap = { title: "Resolved Heading" };
+  const result = applyHeroBindingsToLayout(
+    layout,
+    [headingBinding, subBinding],
+    fieldValues,
+  );
+  const hero = result.sections[0].widgets[0];
+  assert(
+    "C4: heading resolved, subheading falls back to literal when field missing",
+    (hero.props as { heading: string }).heading === "Resolved Heading" &&
+      (hero.props as { subheading: string }).subheading === "Literal Sub Kept",
+  );
+}
+
+// C5. No bindings — combined function returns same object reference.
+{
+  const layout = makeLayout("Heading", "Sub");
+  const result = applyHeroBindingsToLayout(layout, [], {});
+  assert("C5: no bindings — returns same object", result === layout);
+}
+
+// C6. Combined function does not mutate input layout.
+{
+  const layout = makeLayout("Heading", "Sub");
+  const frozen = JSON.stringify(layout);
+  const headingBinding = makeBinding();
+  const subBinding = makeSubheadingBinding();
+  const fieldValues: ContentFieldValueMap = {
+    title: "Patched H",
+    description: "Patched S",
+  };
+  applyHeroBindingsToLayout(layout, [headingBinding, subBinding], fieldValues);
+  assert(
+    "C6: original layout not mutated by combined patcher",
+    JSON.stringify(layout) === frozen,
+  );
+}
+
+// C7. Non-hero widget unaffected by combined patcher.
+{
+  const layout = makeLayout("Hero Literal", "Sub Literal");
+  const binding = makeBinding({ widgetId: "widget-rich-1" });
+  const subBinding = makeSubheadingBinding({ widgetId: "widget-rich-1" });
+  const fieldValues: ContentFieldValueMap = {
+    title: "Should Not Apply",
+    description: "Should Not Apply",
+  };
+  const result = applyHeroBindingsToLayout(
+    layout,
+    [binding, subBinding],
+    fieldValues,
+  );
+  const richText = result.sections[0].widgets[1];
+  assert(
+    "C7: non-hero widget not mutated by combined patcher",
+    (richText.props as { html: string }).html === "<p>body</p>",
   );
 }
 

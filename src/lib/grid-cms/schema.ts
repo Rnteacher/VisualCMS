@@ -15,7 +15,14 @@
 export type BreakpointName = "desktop" | "tablet" | "mobile";
 
 /** All supported widget types in the MVP widget registry. */
-export type WidgetType = "hero" | "richText" | "image" | "cta";
+export type WidgetType =
+  | "hero"
+  | "richText"
+  | "image"
+  | "cta"
+  | "heading"
+  | "text"
+  | "button";
 
 // ---------------------------------------------------------------------------
 // Section settings
@@ -117,6 +124,21 @@ export type CtaWidgetProps = {
   align: "start" | "center" | "end";
 };
 
+export type HeadingWidgetProps = {
+  text: string;
+  level: "h1" | "h2" | "h3" | "h4";
+};
+
+export type TextWidgetProps = {
+  text: string;
+};
+
+export type ButtonWidgetProps = {
+  label: string;
+  href: string;
+  variant?: "primary" | "secondary" | "accent";
+};
+
 /**
  * Maps every WidgetType to its specific props shape.
  * Used to make WidgetInstance generic and type-safe.
@@ -126,6 +148,9 @@ export type WidgetPropsByType = {
   richText: RichTextWidgetProps;
   image: ImageWidgetProps;
   cta: CtaWidgetProps;
+  heading: HeadingWidgetProps;
+  text: TextWidgetProps;
+  button: ButtonWidgetProps;
 };
 
 // ---------------------------------------------------------------------------
