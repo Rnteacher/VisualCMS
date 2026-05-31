@@ -1,19 +1,25 @@
 import type {
   ButtonWidgetProps,
+  CardsWidgetProps,
   CtaWidgetProps,
+  DynamicFieldWidgetProps,
   HeadingWidgetProps,
   HeroWidgetProps,
   ImageWidgetProps,
+  NavWidgetProps,
   RichTextWidgetProps,
   TextWidgetProps,
   WidgetInstance,
 } from "@/lib/grid-cms/schema";
 import { ButtonWidget } from "./widgets/ButtonWidget";
 import type { MediaAsset, MediaAssetMap } from "@/lib/media/media-assets";
+import { CardsWidget } from "./widgets/CardsWidget";
 import { CtaWidget } from "./widgets/CtaWidget";
+import { DynamicFieldWidget } from "./widgets/DynamicFieldWidget";
 import { HeadingWidget } from "./widgets/HeadingWidget";
 import { HeroWidget } from "./widgets/HeroWidget";
 import { ImageWidget } from "./widgets/ImageWidget";
+import { NavWidget } from "./widgets/NavWidget";
 import { RichTextWidget } from "./widgets/RichTextWidget";
 import { TextWidget } from "./widgets/TextWidget";
 
@@ -141,6 +147,14 @@ export function WidgetRenderer({
       return <TextWidget props={widget.props as TextWidgetProps} />;
     case "button":
       return <ButtonWidget props={widget.props as ButtonWidgetProps} />;
+    case "dynamicField":
+      return (
+        <DynamicFieldWidget props={widget.props as DynamicFieldWidgetProps} />
+      );
+    case "nav":
+      return <NavWidget props={widget.props as NavWidgetProps} />;
+    case "cards":
+      return <CardsWidget props={widget.props as CardsWidgetProps} />;
     default:
       return null;
   }

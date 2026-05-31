@@ -100,3 +100,18 @@ export {
   normalizeRouteBase,
   RESERVED_ROUTE_BASES,
 } from "./template-db-types";
+
+// Section pattern DB row types, mapper, and pure helpers (pure — no server-only)
+export type {
+  SectionPatternRow,
+  SectionPattern,
+} from "./section-pattern-db-types";
+export { mapSectionPatternRow } from "./section-pattern-db-types";
+export type { SectionPatternIdFactory } from "./section-pattern-helpers";
+export {
+  normalizePatternName,
+  normalizePatternCategory,
+  isValidPatternName,
+  isValidPatternCategory,
+  cloneSectionsForPatternInsert,
+} from "./section-pattern-helpers";

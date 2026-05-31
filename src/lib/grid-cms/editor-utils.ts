@@ -14,12 +14,15 @@ import { widgetRegistry } from "./widgets";
 import type {
   BreakpointName,
   ButtonWidgetProps,
+  CardsWidgetProps,
   CtaWidgetProps,
+  DynamicFieldWidgetProps,
   GridPageLayout,
   GridSectionSettings,
   HeadingWidgetProps,
   HeroWidgetProps,
   ImageWidgetProps,
+  NavWidgetProps,
   RichTextWidgetProps,
   TextWidgetProps,
   WidgetInstance,
@@ -43,7 +46,10 @@ export type WidgetPartialProps =
   | Partial<CtaWidgetProps>
   | Partial<HeadingWidgetProps>
   | Partial<TextWidgetProps>
-  | Partial<ButtonWidgetProps>;
+  | Partial<ButtonWidgetProps>
+  | Partial<DynamicFieldWidgetProps>
+  | Partial<NavWidgetProps>
+  | Partial<CardsWidgetProps>;
 
 export function findWidgetById(
   layout: GridPageLayout,

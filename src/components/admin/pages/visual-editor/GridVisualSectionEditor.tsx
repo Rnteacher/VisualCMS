@@ -157,6 +157,41 @@ function clampPlacementsToColumns(
   });
 }
 
+type CompleteEditorLayouts = Record<BreakpointName, WidgetPlacement[]>;
+
+function resolveEditorLayouts(section: GridSection): {
+  layouts: CompleteEditorLayouts;
+  isValid: boolean;
+} {
+  const emptyLayouts: CompleteEditorLayouts = {
+    desktop: [],
+    tablet: [],
+    mobile: [],
+  };
+  const layouts = (section as { layouts?: unknown }).layouts;
+
+  if (!layouts || typeof layouts !== "object" || Array.isArray(layouts)) {
+    return { layouts: emptyLayouts, isValid: false };
+  }
+
+  const candidate = layouts as Partial<Record<BreakpointName, unknown>>;
+  const desktop = candidate.desktop;
+  const tablet = candidate.tablet;
+  const mobile = candidate.mobile;
+
+  return {
+    layouts: {
+      desktop: Array.isArray(desktop) ? (desktop as WidgetPlacement[]) : [],
+      tablet: Array.isArray(tablet) ? (tablet as WidgetPlacement[]) : [],
+      mobile: Array.isArray(mobile) ? (mobile as WidgetPlacement[]) : [],
+    },
+    isValid:
+      Array.isArray(desktop) &&
+      Array.isArray(tablet) &&
+      Array.isArray(mobile),
+  };
+}
+
 function getEditorPlaceholderType(widget: WidgetInstance) {
   const props = widget.props;
 
@@ -317,6 +352,8 @@ export function GridVisualSectionEditor({
   const breakpointFramePx = BREAKPOINT_MAX_WIDTH_PX[activeBreakpoint];
   // getSectionMaxWidthPx is retained for the debug panel below.
   const sectionMaxWidthPx = getSectionMaxWidthPx(section.settings.maxWidth);
+  const { layouts: sectionLayouts, isValid: hasValidLayouts } =
+    resolveEditorLayouts(section);
   // resolveEditableSurfaceMaxWidthPx is the shared helper (section-style.ts);
   // GridVisualEditor uses the same function for the per-section card wrapper.
   const effectiveMaxWidthPx = resolveEditableSurfaceMaxWidthPx(
@@ -337,14 +374,25 @@ export function GridVisualSectionEditor({
     );
   }, []);
 
+  useEffect(() => {
+    if (hasValidLayouts) return;
+    // Runtime guard only: invalid persisted layouts must be fixed at the data
+    // source. Rendering empty placements here keeps the editor from crashing
+    // while preserving a visible console diagnostic for repair.
+    console.error("Grid section is missing complete breakpoint layouts", {
+      sectionId: section.id,
+      sectionIndex,
+    });
+  }, [hasValidLayouts, section.id, sectionIndex]);
+
   // Resolve effective placements, falling back to clamped desktop layout when
   // the active breakpoint has no saved placements yet.
-  const activePlacements = section.layouts[activeBreakpoint];
+  const activePlacements = sectionLayouts[activeBreakpoint];
   const isUsingDesktopFallback =
     activeBreakpoint !== "desktop" &&
     (!activePlacements || activePlacements.length === 0);
   const effectivePlacements: WidgetPlacement[] = isUsingDesktopFallback
-    ? clampPlacementsToColumns(section.layouts.desktop ?? [], cols)
+    ? clampPlacementsToColumns(sectionLayouts.desktop, cols)
     : (activePlacements ?? []);
 
   const widgetsById = new Map(section.widgets.map((widget) => [widget.id, widget]));
@@ -418,7 +466,7 @@ export function GridVisualSectionEditor({
     if (
       arePlacementsEqual(
         nextSection.layouts[activeBreakpoint] ?? [],
-        section.layouts[activeBreakpoint] ?? [],
+        sectionLayouts[activeBreakpoint],
       )
     ) {
       return;

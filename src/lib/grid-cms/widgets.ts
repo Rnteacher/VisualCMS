@@ -237,4 +237,86 @@ export const widgetRegistry = {
       canLink: true,
     },
   },
+
+  dynamicField: {
+    type: "dynamicField",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 2 },
+    defaultProps: {
+      fallbackText: widgetDefaults.dynamicFieldFallback,
+      display: "plain",
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 6,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  nav: {
+    type: "nav",
+    // Full-width, single row — sits naturally at the top of a nav section.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 2 },
+    defaultProps: {
+      title: widgetDefaults.navTitle,
+      links: [
+        { label: widgetDefaults.navLinkHome, href: "/" },
+        { label: widgetDefaults.navLinkAbout, href: "#manifesto" },
+        { label: widgetDefaults.navLinkProjects, href: "#projects" },
+        { label: widgetDefaults.navLinkContact, href: "#contact" },
+      ],
+      layout: "horizontal",
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 4,
+    },
+    capabilities: {
+      canHaveBackground: true,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  cards: {
+    type: "cards",
+    // Full-width by default; 6 rows to hold a title + 3-card grid comfortably.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 6 },
+    defaultProps: {
+      title: widgetDefaults.cardsSectionTitle,
+      columns: 3,
+      items: [
+        {
+          title: widgetDefaults.cardsItemTitle,
+          text: widgetDefaults.cardsItemText,
+        },
+        {
+          title: widgetDefaults.cardsItemTitle,
+          text: widgetDefaults.cardsItemText,
+        },
+        {
+          title: widgetDefaults.cardsItemTitle,
+          text: widgetDefaults.cardsItemText,
+        },
+      ],
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 20,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: true,
+    },
+  },
 } as const satisfies WidgetRegistry;

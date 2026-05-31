@@ -12,6 +12,7 @@ import {
   applyHeroHeadingBindingsToLayout,
   applyHeroSubheadingBindingsToLayout,
   applyHeroBindingsToLayout,
+  applyDynamicFieldBindingsToLayout,
 } from "./content-binding-resolver-pure";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import type {
@@ -500,6 +501,145 @@ console.log("\napplyHeroBindingsToLayout (combined)");
   assert(
     "C7: non-hero widget not mutated by combined patcher",
     (richText.props as { html: string }).html === "<p>body</p>",
+  );
+}
+
+// ---------------------------------------------------------------------------
+// applyDynamicFieldBindingsToLayout (Phase 6Y)
+// ---------------------------------------------------------------------------
+
+console.log("\napplyDynamicFieldBindingsToLayout");
+
+function makeDynamicFieldLayout(fallbackText = "Fallback"): GridPageLayout {
+  return {
+    version: 1,
+    sections: [
+      {
+        id: "sec-df-1",
+        type: "gridSection",
+        settings: {},
+        layouts: { lg: [], md: [], sm: [] },
+        widgets: [
+          {
+            id: "widget-df-1",
+            type: "dynamicField",
+            props: { fallbackText, display: "plain" },
+          },
+          {
+            id: "widget-hero-side",
+            type: "hero",
+            props: {
+              heading: "Hero Heading",
+              subheading: "Sub",
+              ctaLabel: "Go",
+              ctaHref: "/",
+              backgroundImageUrl: null,
+              overlayOpacity: 0.4,
+            },
+          },
+        ],
+      },
+    ],
+  } as unknown as GridPageLayout;
+}
+
+function makeDfBinding(
+  overrides: Partial<ContentFieldBinding> = {},
+): ContentFieldBinding {
+  return {
+    id: "binding-df-1",
+    widgetId: "widget-df-1",
+    propPath: "value",
+    contentTypeId: "ct-uuid-df",
+    contentTypeKey: "article",
+    fieldId: "fld-uuid-df",
+    fieldKey: "body",
+    fallbackPolicy: "literal",
+    ...overrides,
+  };
+}
+
+// D1. No bindings — layout returned as-is (same object reference).
+{
+  const layout = makeDynamicFieldLayout();
+  const result = applyDynamicFieldBindingsToLayout(layout, [], {});
+  assert("D1: no bindings — returns same object", result === layout);
+}
+
+// D2. Binding present, field value present — value patched.
+{
+  const layout = makeDynamicFieldLayout();
+  const binding = makeDfBinding();
+  const fieldValues: ContentFieldValueMap = { body: "Resolved Value" };
+  const result = applyDynamicFieldBindingsToLayout(layout, [binding], fieldValues);
+  const widget = result.sections[0].widgets[0];
+  assert(
+    "D2: value replaced with resolved field value",
+    (widget.props as { value: string }).value === "Resolved Value",
+  );
+}
+
+// D3. Binding present but field value missing — widget not mutated.
+{
+  const layout = makeDynamicFieldLayout("Fallback Text");
+  const binding = makeDfBinding();
+  const fieldValues: ContentFieldValueMap = {};
+  const result = applyDynamicFieldBindingsToLayout(layout, [binding], fieldValues);
+  const widget = result.sections[0].widgets[0];
+  assert(
+    "D3: missing field value — widget not mutated",
+    (widget.props as { value?: string }).value === undefined &&
+      (widget.props as { fallbackText: string }).fallbackText === "Fallback Text",
+  );
+}
+
+// D4. Binding present, empty string value — widget not mutated.
+{
+  const layout = makeDynamicFieldLayout("Fallback Text");
+  const binding = makeDfBinding();
+  const fieldValues: ContentFieldValueMap = { body: "" };
+  const result = applyDynamicFieldBindingsToLayout(layout, [binding], fieldValues);
+  const widget = result.sections[0].widgets[0];
+  assert(
+    "D4: empty string value — widget not mutated",
+    (widget.props as { value?: string }).value === undefined,
+  );
+}
+
+// D5. Binding for hero widget with propPath="value" — hero not patched.
+{
+  const layout = makeDynamicFieldLayout();
+  const binding = makeDfBinding({ widgetId: "widget-hero-side", propPath: "value" });
+  const fieldValues: ContentFieldValueMap = { body: "Should Not Apply" };
+  const result = applyDynamicFieldBindingsToLayout(layout, [binding], fieldValues);
+  const hero = result.sections[0].widgets[1];
+  // Hero widget should not have a "value" prop patched in.
+  assert(
+    "D5: binding matched to hero widget (wrong type) — hero not patched",
+    (hero.props as { value?: string }).value === undefined,
+  );
+}
+
+// D6. Input layout is not mutated.
+{
+  const layout = makeDynamicFieldLayout();
+  const frozen = JSON.stringify(layout);
+  const binding = makeDfBinding();
+  const fieldValues: ContentFieldValueMap = { body: "Patched" };
+  applyDynamicFieldBindingsToLayout(layout, [binding], fieldValues);
+  assert("D6: original layout not mutated", JSON.stringify(layout) === frozen);
+}
+
+// D7. Binding for wrong widgetId — dynamicField widget not patched.
+{
+  const layout = makeDynamicFieldLayout();
+  const binding = makeDfBinding({ widgetId: "widget-other-99" });
+  const fieldValues: ContentFieldValueMap = { body: "Should Not Apply" };
+  const result = applyDynamicFieldBindingsToLayout(layout, [binding], fieldValues);
+  const widget = result.sections[0].widgets[0];
+  assert(
+    "D7: binding for wrong widgetId — dynamicField not patched",
+    (widget.props as { value?: string }).value === undefined,
   );
 }
 

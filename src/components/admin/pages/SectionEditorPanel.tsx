@@ -20,6 +20,9 @@ const WIDGET_LABELS: Record<WidgetType, string> = {
   heading: he.admin.pages.detail.structuredEditor.widgetLabels.heading,
   text: he.admin.pages.detail.structuredEditor.widgetLabels.text,
   button: he.admin.pages.detail.structuredEditor.widgetLabels.button,
+  dynamicField: he.admin.pages.detail.structuredEditor.widgetLabels.dynamicField,
+  nav: he.admin.pages.detail.structuredEditor.widgetLabels.nav,
+  cards: he.admin.pages.detail.structuredEditor.widgetLabels.cards,
 };
 
 const MAX_WIDTH_OPTIONS: GridSectionSettings["maxWidth"][] = [

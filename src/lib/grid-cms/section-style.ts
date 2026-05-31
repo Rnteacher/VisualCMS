@@ -1,5 +1,77 @@
 import type { GridSectionSettings } from "@/lib/grid-cms/schema";
 
+// ---------------------------------------------------------------------------
+// Anchor ID normalization
+// ---------------------------------------------------------------------------
+
+/** Maximum allowed length for a section anchor ID. */
+const MAX_ANCHOR_ID_LENGTH = 80;
+
+/**
+ * Normalises a raw anchor ID input into a safe HTML `id` attribute value.
+ *
+ * Rules applied in order:
+ *  1. Return `undefined` for null / undefined / empty / whitespace-only input.
+ *  2. Trim surrounding whitespace.
+ *  3. Strip a leading `#` (common author mistake: "#contact" → "contact").
+ *  4. Lowercase the result.
+ *  5. Convert runs of whitespace to single hyphens.
+ *  6. Remove any character that is not a letter, digit, hyphen, or underscore.
+ *     (This neutralises `javascript:`, colons, angle brackets, etc.)
+ *  7. Collapse consecutive hyphens.
+ *  8. Strip any leading or trailing hyphens / underscores.
+ *  9. Truncate to `MAX_ANCHOR_ID_LENGTH` characters.
+ * 10. Return `undefined` if the result is empty after all transformations.
+ *
+ * Examples:
+ *  `"manifesto"`          → `"manifesto"`
+ *  `"#contact"`           → `"contact"`
+ *  `" my section "`       → `"my-section"`
+ *  `"Projects List!"`     → `"projects-list"`
+ *  `"javascript:alert(1)"`→ `"javascriptalert1"`
+ *  non-ASCII text         → `undefined`  (stripped to empty)
+ *  `""`                   → `undefined`
+ *
+ * The renderer calls this function defensively before emitting any `id`
+ * attribute, even when the stored value is already normalized.
+ */
+export function normalizeSectionAnchorId(
+  input: string | undefined | null,
+): string | undefined {
+  if (!input) return undefined;
+
+  let result = input.trim();
+  if (!result) return undefined;
+
+  // Strip a leading '#'.
+  if (result.startsWith("#")) result = result.slice(1).trim();
+  if (!result) return undefined;
+
+  // Lowercase.
+  result = result.toLowerCase();
+
+  // Spaces → hyphens.
+  result = result.replace(/\s+/g, "-");
+
+  // Remove any character that is not [a-z0-9_-].
+  result = result.replace(/[^a-z0-9_-]/g, "");
+
+  // Collapse consecutive hyphens.
+  result = result.replace(/-{2,}/g, "-");
+
+  // Strip leading / trailing hyphens and underscores.
+  result = result.replace(/^[-_]+|[-_]+$/g, "");
+
+  // Truncate.
+  if (result.length > MAX_ANCHOR_ID_LENGTH) {
+    result = result.slice(0, MAX_ANCHOR_ID_LENGTH);
+    // Re-strip in case truncation created a trailing hyphen.
+    result = result.replace(/[-_]+$/, "");
+  }
+
+  return result || undefined;
+}
+
 type CssVariableStyle = Record<string, string>;
 
 const maxWidthClasses: Record<GridSectionSettings["maxWidth"], string> = {

@@ -30,8 +30,10 @@ export {
   applyHeroHeadingBindingsToLayout,
   applyHeroSubheadingBindingsToLayout,
   applyHeroBindingsToLayout,
+  applyDynamicFieldBindingsToLayout,
 } from "./content-binding-resolver-pure";
-import { applyHeroBindingsToLayout as _applyBindings } from "./content-binding-resolver-pure";
+import { applyHeroBindingsToLayout as _applyHeroBindings } from "./content-binding-resolver-pure";
+import { applyDynamicFieldBindingsToLayout as _applyDynamicFieldBindings } from "./content-binding-resolver-pure";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -144,8 +146,11 @@ export async function resolvePageBindingsForEntry(
     }
   }
 
-  // 5. Apply hero bindings (heading + subheading) to the layout.
-  const patchedLayout = _applyBindings(layout, bindings, fieldValues);
+  // 5. Apply all widget bindings to the layout.
+  //    Hero: heading + subheading.
+  //    DynamicField: value.
+  const afterHero = _applyHeroBindings(layout, bindings, fieldValues);
+  const patchedLayout = _applyDynamicFieldBindings(afterHero, bindings, fieldValues);
 
   return { ok: true, layout: patchedLayout };
 }

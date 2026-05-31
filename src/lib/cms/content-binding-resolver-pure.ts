@@ -7,6 +7,8 @@
  * Phase 6F scope: hero.heading only, "literal" fallback only.
  * Phase 6N: adds hero.subheading support via the combined
  *            `applyHeroBindingsToLayout` helper.
+ * Phase 6Y: adds dynamicField.value support via
+ *            `applyDynamicFieldBindingsToLayout`.
  */
 
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
@@ -17,22 +19,24 @@ import type { ContentFieldBinding, ContentFieldValueMap } from "@/lib/content-en
 // ---------------------------------------------------------------------------
 
 /**
- * Applies bindings for a single hero text prop (`heading` or `subheading`).
+ * Applies bindings for a single string prop on a specific widget type.
  *
  * Only processes bindings where:
  *   - `binding.propPath === propPath`
  *   - `binding.fallbackPolicy` is "literal" or absent (defaults to literal)
  *   - `binding.fieldKey` is present in `fieldValues`
  *   - The resolved value is a non-empty string
+ *   - The widget's `type` matches `widgetType`
  *
  * When no resolved value is available, the existing literal prop is preserved.
  * The input layout is never mutated.
  */
-function applyHeroSinglePropBindings(
+function applySingleStringPropBinding(
   layout: GridPageLayout,
   bindings: ContentFieldBinding[],
   fieldValues: ContentFieldValueMap,
-  propPath: "heading" | "subheading",
+  widgetType: string,
+  propPath: string,
 ): GridPageLayout {
   const eligible = bindings.filter(
     (b) =>
@@ -58,8 +62,8 @@ function applyHeroSinglePropBindings(
       const fieldKey = widgetFieldMap[widget.id];
       if (!fieldKey) return widget;
 
-      // Only patch hero widgets.
-      if (widget.type !== "hero") return widget;
+      // Only patch widgets of the specified type.
+      if (widget.type !== widgetType) return widget;
 
       const resolved = fieldValues[fieldKey];
       if (typeof resolved !== "string" || !resolved.trim()) return widget;
@@ -77,6 +81,16 @@ function applyHeroSinglePropBindings(
   });
 
   return { ...layout, sections: patchedSections };
+}
+
+/** @deprecated Use applySingleStringPropBinding directly. */
+function applyHeroSinglePropBindings(
+  layout: GridPageLayout,
+  bindings: ContentFieldBinding[],
+  fieldValues: ContentFieldValueMap,
+  propPath: "heading" | "subheading",
+): GridPageLayout {
+  return applySingleStringPropBinding(layout, bindings, fieldValues, "hero", propPath);
 }
 
 // ---------------------------------------------------------------------------
@@ -145,4 +159,29 @@ export function applyHeroBindingsToLayout(
 ): GridPageLayout {
   const afterHeading = applyHeroSinglePropBindings(layout, bindings, fieldValues, "heading");
   return applyHeroSinglePropBindings(afterHeading, bindings, fieldValues, "subheading");
+}
+
+// ---------------------------------------------------------------------------
+// Public — dynamicField.value (Phase 6Y)
+// ---------------------------------------------------------------------------
+
+/**
+ * Applies `dynamicField.value` bindings to a layout snapshot.
+ *
+ * For every `dynamicField` widget that has a binding with `propPath === "value"`,
+ * the `value` prop is set to the resolved field value from `fieldValues`.
+ *
+ * Literal fallback is preserved when:
+ *   - No eligible binding exists for the widget.
+ *   - `fieldKey` is absent from `fieldValues`.
+ *   - The resolved value is not a non-empty string.
+ *
+ * The input layout is never mutated.
+ */
+export function applyDynamicFieldBindingsToLayout(
+  layout: GridPageLayout,
+  bindings: ContentFieldBinding[],
+  fieldValues: ContentFieldValueMap,
+): GridPageLayout {
+  return applySingleStringPropBinding(layout, bindings, fieldValues, "dynamicField", "value");
 }

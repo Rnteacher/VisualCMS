@@ -15,19 +15,25 @@ import type { WidgetPartialProps } from "@/lib/grid-cms/editor-utils";
 import type { ActiveEntryContext } from "./bindings/WidgetPropBindingPanel";
 import type {
   ButtonWidgetProps,
+  CardsWidgetProps,
   CtaWidgetProps,
+  DynamicFieldWidgetProps,
   HeadingWidgetProps,
   HeroWidgetProps,
   ImageWidgetProps,
+  NavWidgetProps,
   RichTextWidgetProps,
   TextWidgetProps,
   WidgetInstance,
 } from "@/lib/grid-cms/schema";
 import { ButtonContentEditor } from "./widget-editors/ButtonContentEditor";
+import { CardsContentEditor } from "./widget-editors/CardsContentEditor";
 import { CtaContentEditor } from "./widget-editors/CtaContentEditor";
+import { DynamicFieldContentEditor } from "./widget-editors/DynamicFieldContentEditor";
 import { HeadingContentEditor } from "./widget-editors/HeadingContentEditor";
 import { HeroContentEditor } from "./widget-editors/HeroContentEditor";
 import { ImageContentEditor } from "./widget-editors/ImageContentEditor";
+import { NavContentEditor } from "./widget-editors/NavContentEditor";
 import { RichTextContentEditor } from "./widget-editors/RichTextContentEditor";
 import { TextContentEditor } from "./widget-editors/TextContentEditor";
 
@@ -102,6 +108,31 @@ export function WidgetPropsEditor({ widget, onChange, pageId, pageSlug, activeEn
       return (
         <ButtonContentEditor
           props={widget.props as ButtonWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "dynamicField":
+      return (
+        <DynamicFieldContentEditor
+          props={widget.props as DynamicFieldWidgetProps}
+          onChange={(next) => onChange(next)}
+          pageId={pageId}
+          widgetId={widget.id}
+          pageSlug={pageSlug}
+          activeEntryContext={activeEntryContext}
+        />
+      );
+    case "nav":
+      return (
+        <NavContentEditor
+          props={widget.props as NavWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "cards":
+      return (
+        <CardsContentEditor
+          props={widget.props as CardsWidgetProps}
           onChange={(next) => onChange(next)}
         />
       );

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getContentEntryWithValues } from "@/lib/cms/content-entries";
 import { EntryValuesForm } from "@/components/admin/content-engine/EntryValuesForm";
+import { PublishEntryButton } from "@/components/admin/content-engine/PublishEntryButton";
+import { ArchiveEntryButton } from "@/components/admin/content-engine/ArchiveEntryButton";
 import { he } from "@/lib/i18n/he";
 
 const SITE_SLUG = "local-site";
@@ -99,6 +101,30 @@ export default async function EntryEditPage({
           fields={fields}
           initialValues={initialValues}
         />
+      </div>
+
+      {/* Publish / Archive actions */}
+      <div className="mt-6 rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-1 text-sm font-semibold text-zinc-700">
+          {he.admin.contentEngine.entryStatus}
+        </h2>
+        <p className="mb-4 text-xs text-zinc-500">
+          {entry.status === "published"
+            ? he.admin.contentEngine.statusPublished
+            : entry.status === "archived"
+              ? he.admin.contentEngine.statusArchived
+              : he.admin.contentEngine.statusDraft}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <PublishEntryButton
+            entryId={entryId}
+            alreadyPublished={entry.status === "published"}
+          />
+          <ArchiveEntryButton
+            entryId={entryId}
+            alreadyArchived={entry.status === "archived"}
+          />
+        </div>
       </div>
 
       {/* Preview helper */}

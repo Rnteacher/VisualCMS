@@ -17,6 +17,7 @@ import {
 import type {
   BreakpointName,
   GridPageLayout,
+  GridSection,
   GridSectionSettings,
   WidgetType,
 } from "@/lib/grid-cms/schema";
@@ -129,6 +130,28 @@ export function usePageEditorState({
     setLayout(nextLayout);
     setSelectedSectionId(newSection?.id ?? null);
     setSelectedWidgetId(null);
+    markDirty();
+  }
+
+  /**
+   * Appends pre-cloned sections (from cloneSectionsForPatternInsert) to the
+   * current layout, marks the layout dirty, and selects the first inserted
+   * section.  Callers are responsible for cloning — this function does NOT
+   * clone IDs itself.
+   *
+   * Phase 6AD — pattern insertion.
+   */
+  function insertSectionsFromPattern(sections: GridSection[]) {
+    const nextLayout: GridPageLayout = {
+      ...layout,
+      sections: [...layout.sections, ...sections],
+    };
+    setLayout(nextLayout);
+    const firstInserted = sections[0];
+    if (firstInserted) {
+      setSelectedSectionId(firstInserted.id);
+      setSelectedWidgetId(null);
+    }
     markDirty();
   }
 
@@ -285,6 +308,7 @@ export function usePageEditorState({
     copyBreakpointLayout: copyBreakpoint,
     deleteSelectedWidget,
     duplicateSelectedWidget,
+    insertSectionsFromPattern,
     isDirty,
     layout,
     publishPage,

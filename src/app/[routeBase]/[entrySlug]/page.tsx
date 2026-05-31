@@ -8,11 +8,10 @@
  *   1. Validate routeBase is not a reserved segment.
  *   2. Resolve active single content_template by routeBase.
  *   3. Load the template page (must be published).
- *   4. Load the content entry by slug + content_type_id.
- *   5. Archived entries return 404; draft entries render (entry publish UI deferred).
- *   6. Apply existing resolver pipeline (bindings → field values → hero props).
- *   7. Resolve media assets.
- *   8. Wrap with ThemeVariables and render via GridPageRenderer.
+ *   4. Load content entry (publishedOnly=true — draft/archived → 404).
+ *   5. Apply existing resolver pipeline (bindings → field values → widget props).
+ *   6. Resolve media assets + theme (parallel).
+ *   7. Wrap with ThemeVariables and render via GridPageRenderer.
  *
  * Architectural constraints:
  *   - Public renderer (GridPageRenderer) remains binding-unaware.
@@ -21,12 +20,11 @@
  *   - No Supabase queries inside GridPageRenderer.
  *   - Literal widget props remain the fallback when bindings are missing.
  *
- * Entry status note (MVP):
- *   Entries are currently always created as "draft" — there is no entry
- *   publish UI yet.  Draft entries render at public single routes in this phase.
- *   Archived entries return 404.  A proper entry publish/unpublish flow is
- *   deferred to a future phase; at that point this route should add
- *   `entry.status !== "published"` → notFound().
+ * Entry status (Phase 6AA):
+ *   Only published entries are served at public single routes.
+ *   Draft and archived entries return 404.
+ *   The query-param preview route (/preview/[slug]?entryId=...) still works
+ *   for draft entries — it does not filter by status.
  */
 
 import { notFound } from "next/navigation";
@@ -81,9 +79,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     siteSlug: SITE_SLUG,
     contentTypeId: template.contentTypeId,
     slug: entrySlug,
+    publishedOnly: true,
   });
   if (!entryResult.ok || !entryResult.entry) return {};
-  if (entryResult.entry.status === "archived") return {};
 
   const entryTitle = entryResult.entry.title;
   const siteTitle = page.seo_title ?? page.title;
@@ -131,10 +129,14 @@ export default async function SingleEntryPage({ params }: Props) {
   }
 
   // ── Step 4: load content entry by slug + content_type_id ─────────────────
+  // Phase 6AA: publishedOnly: true — draft and archived entries return 404.
+  // The query-param preview route (/preview/[slug]?entryId=...) does not
+  // enforce this filter, so draft entries remain accessible for admin preview.
   const entryResult = await getContentEntryBySlugAndContentTypeId({
     siteSlug: SITE_SLUG,
     contentTypeId: template.contentTypeId,
     slug: entrySlug,
+    publishedOnly: true,
   });
 
   if (!entryResult.ok || !entryResult.entry) {
@@ -143,14 +145,7 @@ export default async function SingleEntryPage({ params }: Props) {
 
   const entry = entryResult.entry;
 
-  // ── Step 5: status gate ───────────────────────────────────────────────────
-  // Archived entries never render publicly.
-  // Draft entries render (see file header — entry publish UI is deferred).
-  if (entry.status === "archived") {
-    notFound();
-  }
-
-  // ── Step 6: apply binding resolver (resolver-before-render) ──────────────
+  // ── Step 5: apply binding resolver (resolver-before-render) ──────────────
   let layout = page.layout as unknown as GridPageLayout;
 
   if (entry.id && page.id) {
@@ -163,13 +158,13 @@ export default async function SingleEntryPage({ params }: Props) {
     layout = resolved.layout as GridPageLayout;
   }
 
-  // ── Step 7: resolve media assets + theme (parallel) ───────────────────────
+  // ── Step 6: resolve media assets + theme (parallel) ──────────────────────
   const [theme, mediaAssets] = await Promise.all([
     getSiteTheme(SITE_SLUG),
     resolveMediaAssets(layout),
   ]);
 
-  // ── Step 8: render ────────────────────────────────────────────────────────
+  // ── Step 7: render ────────────────────────────────────────────────────────
   return (
     <ThemeVariables theme={theme}>
       <main dir="rtl" className="min-h-screen">

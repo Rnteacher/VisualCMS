@@ -22,6 +22,8 @@ import type {
   WidgetInstance,
 } from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
+import { normalizeSectionAnchorId } from "@/lib/grid-cms/section-style";
+import { SaveSectionPatternForm } from "@/components/admin/pages/visual-editor/section-patterns/SaveSectionPatternForm";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -345,6 +347,28 @@ function SectionInspector({
   activeTab: number;
   tabsT: typeof he.admin.pages.detail.fullScreenEditor.inspectorTabs;
 }) {
+  // Local state for the raw anchor ID input — allows smooth typing without
+  // normalising on every keystroke. Normalize and commit on blur.
+  const [anchorInput, setAnchorInput] = useState(
+    section.settings.anchorId ?? "",
+  );
+
+  // Sync local state when the selected section changes.
+  useEffect(() => {
+    setAnchorInput(section.settings.anchorId ?? "");
+  }, [section.id, section.settings.anchorId]);
+
+  function handleAnchorBlur() {
+    const normalized = normalizeSectionAnchorId(anchorInput);
+    // Update the displayed input to the clean normalized form.
+    setAnchorInput(normalized ?? "");
+    // Propagate the normalized value (or undefined to clear) to the layout.
+    onChange({ anchorId: normalized });
+  }
+
+  const anchorInputClass =
+    "w-full rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-[12.5px] text-slate-900 outline-none font-mono transition-colors focus:border-indigo-400 focus:bg-white focus:ring-1 focus:ring-indigo-400 placeholder:font-sans placeholder:text-slate-400";
+
   if (activeTab === 1 || activeTab === 2) {
     return (
       <p className="py-6 text-center text-xs text-slate-400">
@@ -419,7 +443,36 @@ function SectionInspector({
             ))}
           </select>
         </label>
+
+        {/* Anchor ID input — Phase 6AG2 */}
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor={`anchor-id-${section.id}`}
+            className="text-[11.5px] font-medium text-slate-500"
+          >
+            {sectionSettingsT.anchorIdLabel}
+          </label>
+          <input
+            id={`anchor-id-${section.id}`}
+            type="text"
+            dir="ltr"
+            value={anchorInput}
+            onChange={(e) => setAnchorInput(e.target.value)}
+            onBlur={handleAnchorBlur}
+            placeholder={sectionSettingsT.anchorIdPlaceholder}
+            className={anchorInputClass}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <p className="text-[10.5px] leading-4 text-slate-400">
+            {sectionSettingsT.anchorIdHint}
+          </p>
+        </div>
       </div>
+
+      {/* Save as pattern — Phase 6AC */}
+      {/* key={section.id} resets form state when the selected section changes */}
+      <SaveSectionPatternForm key={section.id} section={section} />
 
       {/* Remove section */}
       <div className="rounded-lg border border-red-100 bg-red-50 p-3">

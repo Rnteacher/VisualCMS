@@ -1,0 +1,109 @@
+{
+  "repairedAt": "2026-05-31T16:08:53.299Z",
+  "pages": [
+    {
+      "id": "908ce6a5-1a65-4a52-8676-3ac08ba83e4a",
+      "slug": "about",
+      "beforeCount": 9,
+      "afterCount": 7,
+      "removed": [
+        {
+          "id": "7uyhksgb",
+          "type": null,
+          "widgetTypes": [
+            "cards"
+          ],
+          "index": 0
+        },
+        {
+          "id": "apxh8nlc",
+          "type": "gridSection",
+          "widgetTypes": [
+            "cards"
+          ],
+          "index": 1
+        }
+      ]
+    },
+    {
+      "id": "297536a9-8411-4e67-9227-4e11965c3efb",
+      "slug": "home-draft",
+      "beforeCount": 8,
+      "afterCount": 6,
+      "removed": [
+        {
+          "id": "ef2wtxii",
+          "type": "gridSection",
+          "widgetTypes": [
+            "cards"
+          ],
+          "index": 0
+        },
+        {
+          "id": "nulcxe46",
+          "type": null,
+          "widgetTypes": [
+            "cards"
+          ],
+          "index": 1
+        }
+      ]
+    }
+  ],
+  "archivedPatterns": [
+    {
+      "id": "4b192c20-180f-4c7b-bfc1-07f9d8ba61dd",
+      "name": "QA Hero Pattern",
+      "category": "qa-test",
+      "is_archived": true
+    },
+    {
+      "id": "71e66b32-7a4d-4eab-8e04-5c33530deb26",
+      "name": "QA Button Pattern",
+      "category": "general",
+      "is_archived": true
+    },
+    {
+      "id": "c5e4e531-f3ba-418a-897c-de7592000b9b",
+      "name": "תחומי עשייה — כרטיסיות",
+      "category": "cards",
+      "is_archived": true
+    },
+    {
+      "id": "9c08618d-59df-46aa-8fc4-cdc7508357ef",
+      "name": "צוות ומנטורינג — כרטיסיות",
+      "category": "cards",
+      "is_archived": true
+    },
+    {
+      "id": "540754f7-8c85-4134-811c-fd4026025cca",
+      "name": "פרויקטים — כרטיסיות",
+      "category": "project",
+      "is_archived": true
+    },
+    {
+      "id": "01419159-97a4-475e-863b-af78a2a052d9",
+      "name": "תחומי עשייה — כרטיסיות",
+      "category": "cards",
+      "is_archived": true
+    },
+    {
+      "id": "b9466b4c-5834-47a1-9ca1-2cefa6ce5584",
+      "name": "צוות ומנטורינג — כרטיסיות",
+      "category": "cards",
+      "is_archived": true
+    },
+    {
+      "id": "7bf506dd-6172-4ceb-9c3b-64d28f02edc2",
+      "name": "תחומי עשייה — כרטיסיות",
+      "category": "cards",
+      "is_archived": true
+    },
+    {
+      "id": "dfc3ce0d-3ee6-443a-9a1c-ad1a668071c4",
+      "name": "צוות ומנטורינג — כרטיסיות",
+      "category": "cards",
+      "is_archived": true
+    }
+  ]
+}

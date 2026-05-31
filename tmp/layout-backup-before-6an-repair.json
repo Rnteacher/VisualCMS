@@ -1,0 +1,1840 @@
+{
+  "createdAt": "2026-05-31T16:09:00.284Z",
+  "pages": [
+    {
+      "id": "908ce6a5-1a65-4a52-8676-3ac08ba83e4a",
+      "slug": "about",
+      "title": "מי אנחנו — החממה",
+      "layout": {
+        "version": 1,
+        "sections": [
+          {
+            "id": "vlo1r6t6",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 3,
+                  "widgetId": "ytuksmhq"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "ytuksmhq"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 12,
+                  "rowSpan": 2,
+                  "widgetId": "ytuksmhq"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "ytuksmhq",
+                "type": "nav",
+                "props": {
+                  "links": [
+                    {
+                      "href": "/preview/home-draft",
+                      "label": "בית"
+                    },
+                    {
+                      "href": "/preview/about",
+                      "label": "מי אנחנו"
+                    },
+                    {
+                      "href": "#projects",
+                      "label": "פרויקטים"
+                    },
+                    {
+                      "href": "#contact",
+                      "label": "צרו קשר"
+                    }
+                  ],
+                  "title": "החממה",
+                  "layout": "horizontal"
+                }
+              }
+            ],
+            "settings": {
+              "maxWidth": "full",
+              "paddingY": "none",
+              "background": "default"
+            }
+          },
+          {
+            "id": "5d177862",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "3na0o1gb"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 4,
+                  "rowSpan": 3,
+                  "widgetId": "cm655jtl"
+                },
+                {
+                  "col": 1,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "ejoepeha"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "3na0o1gb"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 3,
+                  "widgetId": "cm655jtl"
+                },
+                {
+                  "col": 1,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "ejoepeha"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 10,
+                  "rowSpan": 2,
+                  "widgetId": "3na0o1gb"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 3,
+                  "widgetId": "cm655jtl"
+                },
+                {
+                  "col": 1,
+                  "row": 6,
+                  "colSpan": 3,
+                  "rowSpan": 2,
+                  "widgetId": "ejoepeha"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "3na0o1gb",
+                "type": "heading",
+                "props": {
+                  "text": "מי אנחנו",
+                  "level": "h1"
+                }
+              },
+              {
+                "id": "cm655jtl",
+                "type": "text",
+                "props": {
+                  "text": "החממה היא תיכון יוטוגוגי בהוד השרון — מרחב שבו בני נוער לומדים לקחת בעלות על הדרך שלהם, ליצור פרויקטים אמיתיים, ולבנות זהות לומדת, יוצרת ואחראית."
+                }
+              },
+              {
+                "id": "ejoepeha",
+                "type": "button",
+                "props": {
+                  "href": "#",
+                  "label": "איך זה עובד",
+                  "variant": "primary"
+                }
+              }
+            ],
+            "settings": {
+              "maxWidth": "normal",
+              "paddingY": "xl",
+              "background": "default"
+            }
+          },
+          {
+            "id": "vkdznyk1",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "dmivztlc"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 4,
+                  "rowSpan": 4,
+                  "widgetId": "8bm63q96"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "dmivztlc"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 4,
+                  "widgetId": "8bm63q96"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 12,
+                  "rowSpan": 2,
+                  "widgetId": "dmivztlc"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 10,
+                  "rowSpan": 4,
+                  "widgetId": "8bm63q96"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "dmivztlc",
+                "type": "heading",
+                "props": {
+                  "text": "מה הופך אותנו לבית ספר אחר?",
+                  "level": "h2"
+                }
+              },
+              {
+                "id": "8bm63q96",
+                "type": "richText",
+                "props": {
+                  "html": "<p>החממה לא בנויה על תכנית לימודים קבועה, שעות שיעור סטנדרטיות, או מבחנים שמגדירים מי אתה. אנחנו בנויים על עיקרון אחר: <strong>הלמידה הטובה ביותר מתחילה בשאלות שהחניך שואל את עצמו.</strong></p><p>כשחניך בוחר פרויקט, קובע יעד, נכשל ומנסה שוב — הוא לא רק רוכש ידע. הוא לומד אחריות, בחירה, ועמידה מול המציאות. הצוות שלנו לא מלמד — הוא מלווה, שואל, ומחזיק מסגרת שמאפשרת לכל אחד ואחת למצוא את הדרך שלהם.</p>"
+                }
+              }
+            ],
+            "settings": {
+              "anchorId": "manifesto",
+              "maxWidth": "normal",
+              "paddingY": "xl",
+              "background": "muted"
+            }
+          },
+          {
+            "id": "vz8jc919",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 3,
+                  "widgetId": "gktf4bzg"
+                },
+                {
+                  "col": 1,
+                  "row": 4,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "inee0nj9"
+                },
+                {
+                  "col": 1,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 3,
+                  "widgetId": "fb5jre00"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 4,
+                  "widgetId": "gktf4bzg"
+                },
+                {
+                  "col": 1,
+                  "row": 5,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "inee0nj9"
+                },
+                {
+                  "col": 1,
+                  "row": 7,
+                  "colSpan": 8,
+                  "rowSpan": 3,
+                  "widgetId": "fb5jre00"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 5,
+                  "rowSpan": 5,
+                  "widgetId": "gktf4bzg"
+                },
+                {
+                  "col": 7,
+                  "row": 1,
+                  "colSpan": 6,
+                  "rowSpan": 2,
+                  "widgetId": "inee0nj9"
+                },
+                {
+                  "col": 7,
+                  "row": 3,
+                  "colSpan": 6,
+                  "rowSpan": 3,
+                  "widgetId": "fb5jre00"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "gktf4bzg",
+                "type": "image",
+                "props": {
+                  "alt": "תמונה",
+                  "src": "",
+                  "caption": null,
+                  "objectFit": "cover",
+                  "aspectRatio": "4/3"
+                }
+              },
+              {
+                "id": "inee0nj9",
+                "type": "heading",
+                "props": {
+                  "text": "איך נראים החיים בחממה?",
+                  "level": "h2"
+                }
+              },
+              {
+                "id": "fb5jre00",
+                "type": "text",
+                "props": {
+                  "text": "בחממה, הלמידה לא מופרדת מהעשייה. חניכים עובדים על פרויקטים, פוגשים מנטורים, יוצרים, חוקרים, מייצרים, בונים ומשקפים — כל יום. אין שיעורי חובה שמישהו אחר קבע בשבילך. יש כוונה, יש ליווי, ויש מרחב אמיתי לטעות ולנסות שוב."
+                }
+              }
+            ],
+            "settings": {
+              "anchorId": "projects",
+              "maxWidth": "wide",
+              "paddingY": "lg",
+              "background": "default"
+            }
+          },
+          {
+            "id": "hvn43cpb",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "hhx4actq"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 4,
+                  "rowSpan": 4,
+                  "widgetId": "brotrrwa"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "hhx4actq"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 4,
+                  "widgetId": "brotrrwa"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 12,
+                  "rowSpan": 2,
+                  "widgetId": "hhx4actq"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 10,
+                  "rowSpan": 4,
+                  "widgetId": "brotrrwa"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "hhx4actq",
+                "type": "heading",
+                "props": {
+                  "text": "צוות שמחזיק חופש",
+                  "level": "h2"
+                }
+              },
+              {
+                "id": "brotrrwa",
+                "type": "richText",
+                "props": {
+                  "html": "<p>ככל שיש לחניכים יותר חופש, לצוות יש יותר אחריות: להחזיק מסגרת, לשאול שאלות מדויקות, לזהות צרכים, לפתוח אפשרויות, וללוות כל חניך בדרך שמתאימה לו.</p><p>בחממה אין מחנכת כיתה במובן הסטנדרטי. יש מנטורים שעובדים עם כל חניך על הפרויקטים, הספקות, וגם הדברים שמחוץ לפרויקט — כי לפעמים מה שחוסם את הפרויקט הוא משהו אחר לגמרי.</p>"
+                }
+              }
+            ],
+            "settings": {
+              "maxWidth": "normal",
+              "paddingY": "xl",
+              "background": "default"
+            }
+          },
+          {
+            "id": "4r4ejm3a",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "pxegykjj"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 4,
+                  "rowSpan": 3,
+                  "widgetId": "0vbzbow0"
+                },
+                {
+                  "col": 1,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "ufklpivk"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "pxegykjj"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 3,
+                  "widgetId": "0vbzbow0"
+                },
+                {
+                  "col": 3,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "ufklpivk"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 3,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "pxegykjj"
+                },
+                {
+                  "col": 3,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 3,
+                  "widgetId": "0vbzbow0"
+                },
+                {
+                  "col": 5,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "ufklpivk"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "pxegykjj",
+                "type": "heading",
+                "props": {
+                  "text": "רוצים להבין אם החממה מתאימה לכם?",
+                  "level": "h2"
+                }
+              },
+              {
+                "id": "0vbzbow0",
+                "type": "text",
+                "props": {
+                  "text": "הדרך הכי טובה להכיר אותנו היא לדבר, לשאול, ולראות מקרוב איך המקום הזה עובד."
+                }
+              },
+              {
+                "id": "ufklpivk",
+                "type": "button",
+                "props": {
+                  "href": "#contact",
+                  "label": "דברו איתנו",
+                  "variant": "primary"
+                }
+              }
+            ],
+            "settings": {
+              "anchorId": "contact",
+              "maxWidth": "normal",
+              "paddingY": "xl",
+              "background": "brand"
+            }
+          },
+          {
+            "id": "zq0tcteq",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "63t7chvv"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 4,
+                  "rowSpan": 5,
+                  "widgetId": "x06uglp9"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "63t7chvv"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 5,
+                  "widgetId": "x06uglp9"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 10,
+                  "rowSpan": 2,
+                  "widgetId": "63t7chvv"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 10,
+                  "rowSpan": 5,
+                  "widgetId": "x06uglp9"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "63t7chvv",
+                "type": "heading",
+                "props": {
+                  "text": "החממה",
+                  "level": "h3"
+                }
+              },
+              {
+                "id": "x06uglp9",
+                "type": "richText",
+                "props": {
+                  "html": "<p>תיכון יוטוגוגי בהוד השרון — מרחב ללמידה, יצירה ובעלות.</p><p><a href=\"mailto:info@chamama.org\">info@chamama.org</a> &nbsp;·&nbsp; <a href=\"tel:0978845490\">09-7884549</a></p><p><a href=\"/preview/home-draft\">בית</a> &nbsp;·&nbsp; <a href=\"/preview/about\">מי אנחנו</a> &nbsp;·&nbsp; <a href=\"#projects\">פרויקטים</a> &nbsp;·&nbsp; <a href=\"#contact\">צרו קשר</a></p>"
+                }
+              }
+            ],
+            "settings": {
+              "maxWidth": "normal",
+              "paddingY": "xl",
+              "background": "muted"
+            }
+          }
+        ]
+      },
+      "status": "published",
+      "updated_at": "2026-05-31T16:08:54.455042+00:00",
+      "created_at": "2026-05-31T13:33:23.871426+00:00"
+    },
+    {
+      "id": "297536a9-8411-4e67-9227-4e11965c3efb",
+      "slug": "home-draft",
+      "title": "בית — החממה — טיוטה",
+      "layout": {
+        "version": 1,
+        "sections": [
+          {
+            "id": "qrsmwzoh",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 3,
+                  "widgetId": "tkyxx0ps"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "tkyxx0ps"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 12,
+                  "rowSpan": 2,
+                  "widgetId": "tkyxx0ps"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "tkyxx0ps",
+                "type": "nav",
+                "props": {
+                  "links": [
+                    {
+                      "href": "/preview/home-draft",
+                      "label": "בית"
+                    },
+                    {
+                      "href": "#manifesto",
+                      "label": "מי אנחנו"
+                    },
+                    {
+                      "href": "#projects",
+                      "label": "פרויקטים"
+                    },
+                    {
+                      "href": "#contact",
+                      "label": "צרו קשר"
+                    }
+                  ],
+                  "title": "החממה",
+                  "layout": "horizontal"
+                }
+              }
+            ],
+            "settings": {
+              "maxWidth": "full",
+              "paddingY": "none",
+              "background": "default"
+            }
+          },
+          {
+            "id": "hrne3vqw",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "ll0rmg9h"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 4,
+                  "rowSpan": 3,
+                  "widgetId": "4ky9gxzh"
+                },
+                {
+                  "col": 1,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "7k30f6zc"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "ll0rmg9h"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 3,
+                  "widgetId": "4ky9gxzh"
+                },
+                {
+                  "col": 1,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "7k30f6zc"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 10,
+                  "rowSpan": 2,
+                  "widgetId": "ll0rmg9h"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 3,
+                  "widgetId": "4ky9gxzh"
+                },
+                {
+                  "col": 1,
+                  "row": 6,
+                  "colSpan": 3,
+                  "rowSpan": 2,
+                  "widgetId": "7k30f6zc"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "ll0rmg9h",
+                "type": "heading",
+                "props": {
+                  "text": "תיכון החממה",
+                  "level": "h1"
+                }
+              },
+              {
+                "id": "4ky9gxzh",
+                "type": "text",
+                "props": {
+                  "text": "בית ספר תיכוני שבו בני נוער לומדים לבחור, ליצור, לחקור ולבנות — כל אחד את הדרך שלו."
+                }
+              },
+              {
+                "id": "7k30f6zc",
+                "type": "button",
+                "props": {
+                  "href": "#manifesto",
+                  "label": "מי אנחנו",
+                  "variant": "primary"
+                }
+              }
+            ],
+            "settings": {
+              "maxWidth": "normal",
+              "paddingY": "xl",
+              "background": "default"
+            }
+          },
+          {
+            "id": "fzerz05z",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "v33ljfkb"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 4,
+                  "rowSpan": 4,
+                  "widgetId": "4bxzvyfq"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "v33ljfkb"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 4,
+                  "widgetId": "4bxzvyfq"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 12,
+                  "rowSpan": 2,
+                  "widgetId": "v33ljfkb"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 10,
+                  "rowSpan": 4,
+                  "widgetId": "4bxzvyfq"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "v33ljfkb",
+                "type": "heading",
+                "props": {
+                  "text": "למידה שמתחילה בבעלות",
+                  "level": "h2"
+                }
+              },
+              {
+                "id": "4bxzvyfq",
+                "type": "richText",
+                "props": {
+                  "html": "<p>החממה היא בית ספר תיכוני שמאמין שלמידה אמיתית מתחילה בשאלה: <strong>מה אני רוצה להיות?</strong></p><p>כאן החניכים לא רק בוחרים מה ללמוד — הם בונים את תהליך הלמידה שלהם, לוקחים אחריות, ויוצרים פרויקטים שמשמעותיים להם באמת.</p>"
+                }
+              }
+            ],
+            "settings": {
+              "anchorId": "manifesto",
+              "maxWidth": "normal",
+              "paddingY": "xl",
+              "background": "muted"
+            }
+          },
+          {
+            "id": "g15760rw",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 3,
+                  "widgetId": "cqbizcqm"
+                },
+                {
+                  "col": 1,
+                  "row": 4,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "zr5ju5ko"
+                },
+                {
+                  "col": 1,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 3,
+                  "widgetId": "q3emkvd0"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 4,
+                  "widgetId": "cqbizcqm"
+                },
+                {
+                  "col": 1,
+                  "row": 5,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "zr5ju5ko"
+                },
+                {
+                  "col": 1,
+                  "row": 7,
+                  "colSpan": 8,
+                  "rowSpan": 3,
+                  "widgetId": "q3emkvd0"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 5,
+                  "rowSpan": 5,
+                  "widgetId": "cqbizcqm"
+                },
+                {
+                  "col": 7,
+                  "row": 1,
+                  "colSpan": 6,
+                  "rowSpan": 2,
+                  "widgetId": "zr5ju5ko"
+                },
+                {
+                  "col": 7,
+                  "row": 3,
+                  "colSpan": 6,
+                  "rowSpan": 3,
+                  "widgetId": "q3emkvd0"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "cqbizcqm",
+                "type": "image",
+                "props": {
+                  "alt": "תמונה",
+                  "src": "",
+                  "caption": null,
+                  "objectFit": "cover",
+                  "aspectRatio": "4/3"
+                }
+              },
+              {
+                "id": "zr5ju5ko",
+                "type": "heading",
+                "props": {
+                  "text": "מקום שבו רעיונות הופכים למעשה",
+                  "level": "h2"
+                }
+              },
+              {
+                "id": "q3emkvd0",
+                "type": "text",
+                "props": {
+                  "text": "מפרויקטים יזמיים, דרך אמנות ועיצוב, ועד מחקר מדעי ותכנות — החממה היא מקום שבו רעיון לא נשאר רעיון."
+                }
+              }
+            ],
+            "settings": {
+              "anchorId": "projects",
+              "maxWidth": "wide",
+              "paddingY": "lg",
+              "background": "default"
+            }
+          },
+          {
+            "id": "yyi4c82x",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "sxd3atqq"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 4,
+                  "rowSpan": 3,
+                  "widgetId": "bukglpqe"
+                },
+                {
+                  "col": 1,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "44907dvu"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "sxd3atqq"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 3,
+                  "widgetId": "bukglpqe"
+                },
+                {
+                  "col": 3,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "44907dvu"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 3,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "sxd3atqq"
+                },
+                {
+                  "col": 3,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 3,
+                  "widgetId": "bukglpqe"
+                },
+                {
+                  "col": 5,
+                  "row": 6,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "44907dvu"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "sxd3atqq",
+                "type": "heading",
+                "props": {
+                  "text": "רוצים לדעת יותר?",
+                  "level": "h2"
+                }
+              },
+              {
+                "id": "bukglpqe",
+                "type": "text",
+                "props": {
+                  "text": "פתוחים לשיחה עם תלמידים, הורים וכל מי שסקרן לדעת איך נראה בית ספר שמאמין בלמידה עצמאית."
+                }
+              },
+              {
+                "id": "44907dvu",
+                "type": "button",
+                "props": {
+                  "href": "#contact",
+                  "label": "צרו קשר",
+                  "variant": "primary"
+                }
+              }
+            ],
+            "settings": {
+              "anchorId": "contact",
+              "maxWidth": "normal",
+              "paddingY": "xl",
+              "background": "brand"
+            }
+          },
+          {
+            "id": "7k3mf0rl",
+            "type": "gridSection",
+            "layouts": {
+              "mobile": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 4,
+                  "rowSpan": 2,
+                  "widgetId": "okz194a0"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 4,
+                  "rowSpan": 5,
+                  "widgetId": "w0xak29s"
+                }
+              ],
+              "tablet": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 8,
+                  "rowSpan": 2,
+                  "widgetId": "okz194a0"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 8,
+                  "rowSpan": 5,
+                  "widgetId": "w0xak29s"
+                }
+              ],
+              "desktop": [
+                {
+                  "col": 1,
+                  "row": 1,
+                  "colSpan": 10,
+                  "rowSpan": 2,
+                  "widgetId": "okz194a0"
+                },
+                {
+                  "col": 1,
+                  "row": 3,
+                  "colSpan": 10,
+                  "rowSpan": 5,
+                  "widgetId": "w0xak29s"
+                }
+              ]
+            },
+            "widgets": [
+              {
+                "id": "okz194a0",
+                "type": "heading",
+                "props": {
+                  "text": "החממה",
+                  "level": "h3"
+                }
+              },
+              {
+                "id": "w0xak29s",
+                "type": "richText",
+                "props": {
+                  "html": "<p>תיכון יוטוגוגי בהוד השרון — מרחב ללמידה, יצירה ובעלות.</p><p><a href=\"mailto:info@chamama.org\">info@chamama.org</a> &nbsp;·&nbsp; <a href=\"tel:0978845490\">09-7884549</a></p><p><a href=\"/preview/home-draft\">בית</a> &nbsp;·&nbsp; <a href=\"/preview/about\">מי אנחנו</a> &nbsp;·&nbsp; <a href=\"#projects\">פרויקטים</a> &nbsp;·&nbsp; <a href=\"#contact\">צרו קשר</a></p>"
+                }
+              }
+            ],
+            "settings": {
+              "maxWidth": "normal",
+              "paddingY": "xl",
+              "background": "muted"
+            }
+          }
+        ]
+      },
+      "status": "published",
+      "updated_at": "2026-05-31T16:08:54.465959+00:00",
+      "created_at": "2026-05-29T19:09:29.014055+00:00"
+    }
+  ],
+  "activeSectionPatterns": [
+    {
+      "id": "6ba5db6d-0bc9-447b-990e-6016d87ecf4e",
+      "name": "הצהרת פתיחה — החממה",
+      "description": "כותרת ראשית המקדישה את זהות בית הספר: כותרת h1, תיאור קצר וכפתור קריאה לפעולה.",
+      "category": "hero",
+      "section_json": [
+        {
+          "id": "6ed4c93c-86a6-41e3-a76d-d9338447b322",
+          "type": "gridSection",
+          "layouts": {
+            "mobile": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "56a9004b-c87c-4958-8dd9-ed881b2b99f8"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 4,
+                "rowSpan": 3,
+                "widgetId": "d1a4fff5-dd6a-43d9-a8a5-a8fbc44250c8"
+              },
+              {
+                "col": 1,
+                "row": 6,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "564aad8d-a7a6-448f-81c0-c41297222519"
+              }
+            ],
+            "tablet": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 8,
+                "rowSpan": 2,
+                "widgetId": "56a9004b-c87c-4958-8dd9-ed881b2b99f8"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 8,
+                "rowSpan": 3,
+                "widgetId": "d1a4fff5-dd6a-43d9-a8a5-a8fbc44250c8"
+              },
+              {
+                "col": 1,
+                "row": 6,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "564aad8d-a7a6-448f-81c0-c41297222519"
+              }
+            ],
+            "desktop": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 10,
+                "rowSpan": 2,
+                "widgetId": "56a9004b-c87c-4958-8dd9-ed881b2b99f8"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 8,
+                "rowSpan": 3,
+                "widgetId": "d1a4fff5-dd6a-43d9-a8a5-a8fbc44250c8"
+              },
+              {
+                "col": 1,
+                "row": 6,
+                "colSpan": 3,
+                "rowSpan": 2,
+                "widgetId": "564aad8d-a7a6-448f-81c0-c41297222519"
+              }
+            ]
+          },
+          "widgets": [
+            {
+              "id": "56a9004b-c87c-4958-8dd9-ed881b2b99f8",
+              "type": "heading",
+              "props": {
+                "text": "תיכון החממה",
+                "level": "h1"
+              }
+            },
+            {
+              "id": "d1a4fff5-dd6a-43d9-a8a5-a8fbc44250c8",
+              "type": "text",
+              "props": {
+                "text": "מרחב יוטוגוגי שבו בני נוער לומדים לבחור, ליצור, לחקור ולבנות את הדרך שלהם בעולם."
+              }
+            },
+            {
+              "id": "564aad8d-a7a6-448f-81c0-c41297222519",
+              "type": "button",
+              "props": {
+                "href": "#",
+                "label": "גלו איך זה עובד",
+                "variant": "primary"
+              }
+            }
+          ],
+          "settings": {
+            "maxWidth": "normal",
+            "paddingY": "xl",
+            "background": "default"
+          }
+        }
+      ],
+      "is_archived": false,
+      "sort_order": 0,
+      "created_at": "2026-05-29T18:56:06.038022+00:00",
+      "updated_at": "2026-05-29T18:56:06.038022+00:00"
+    },
+    {
+      "id": "2f63f94e-80cc-40ac-8f71-3d0115e5f876",
+      "name": "בלוק מניפסט יוטוגוגי",
+      "description": "סעיף פילוסופיה וערכים: כותרת h2 וטקסט עשיר על הגישה היוטוגוגית של החממה.",
+      "category": "content",
+      "section_json": [
+        {
+          "id": "c0de0e17-3302-4b6d-9cd1-00e05c0e075b",
+          "type": "gridSection",
+          "layouts": {
+            "mobile": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "e3b34265-2d8f-4b6f-b0ac-4a52ea8121ac"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 4,
+                "rowSpan": 4,
+                "widgetId": "1f55cda3-c4a3-4e52-9eaa-85ed81f84bd6"
+              }
+            ],
+            "tablet": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 8,
+                "rowSpan": 2,
+                "widgetId": "e3b34265-2d8f-4b6f-b0ac-4a52ea8121ac"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 8,
+                "rowSpan": 4,
+                "widgetId": "1f55cda3-c4a3-4e52-9eaa-85ed81f84bd6"
+              }
+            ],
+            "desktop": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 12,
+                "rowSpan": 2,
+                "widgetId": "e3b34265-2d8f-4b6f-b0ac-4a52ea8121ac"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 10,
+                "rowSpan": 4,
+                "widgetId": "1f55cda3-c4a3-4e52-9eaa-85ed81f84bd6"
+              }
+            ]
+          },
+          "widgets": [
+            {
+              "id": "e3b34265-2d8f-4b6f-b0ac-4a52ea8121ac",
+              "type": "heading",
+              "props": {
+                "text": "למידה שמתחילה בבעלות",
+                "level": "h2"
+              }
+            },
+            {
+              "id": "1f55cda3-c4a3-4e52-9eaa-85ed81f84bd6",
+              "type": "richText",
+              "props": {
+                "html": "<p>בית הספר החממה מאמין בלמידה יוטוגוגית — גישה שבה החניכים לא רק שואלים מה הם לומדים, אלא איך, למה ולקראת איזה אדם הם רוצים להפוך.</p><p>הלמידה פה לא מתחילה במה שהמורה מחליט להעביר — היא מתחילה בשאלות שהחניך שואל את עצמו.</p>"
+              }
+            }
+          ],
+          "settings": {
+            "maxWidth": "normal",
+            "paddingY": "xl",
+            "background": "muted"
+          }
+        }
+      ],
+      "is_archived": false,
+      "sort_order": 0,
+      "created_at": "2026-05-29T18:56:06.05274+00:00",
+      "updated_at": "2026-05-29T18:56:06.05274+00:00"
+    },
+    {
+      "id": "2760709a-f0ea-4630-a540-7cdd89a48b48",
+      "name": "תמונה וטקסט — רעיון למעשה",
+      "description": "פריסה דו-עמודית: תמונה משמאל + כותרת וטקסט מימין בשולחן העריכה הרטלית.",
+      "category": "content",
+      "section_json": [
+        {
+          "id": "179178b5-6d32-4559-867e-0198fcf7a979",
+          "type": "gridSection",
+          "layouts": {
+            "mobile": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 4,
+                "rowSpan": 3,
+                "widgetId": "bdb80a46-e644-479a-a518-ffca044aa90a"
+              },
+              {
+                "col": 1,
+                "row": 4,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "a28b4b50-cd04-45a0-841a-3cbd601e63a7"
+              },
+              {
+                "col": 1,
+                "row": 6,
+                "colSpan": 4,
+                "rowSpan": 3,
+                "widgetId": "97741a84-28a1-42d9-825c-6ba76bcee3df"
+              }
+            ],
+            "tablet": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 8,
+                "rowSpan": 4,
+                "widgetId": "bdb80a46-e644-479a-a518-ffca044aa90a"
+              },
+              {
+                "col": 1,
+                "row": 5,
+                "colSpan": 8,
+                "rowSpan": 2,
+                "widgetId": "a28b4b50-cd04-45a0-841a-3cbd601e63a7"
+              },
+              {
+                "col": 1,
+                "row": 7,
+                "colSpan": 8,
+                "rowSpan": 3,
+                "widgetId": "97741a84-28a1-42d9-825c-6ba76bcee3df"
+              }
+            ],
+            "desktop": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 5,
+                "rowSpan": 5,
+                "widgetId": "bdb80a46-e644-479a-a518-ffca044aa90a"
+              },
+              {
+                "col": 7,
+                "row": 1,
+                "colSpan": 6,
+                "rowSpan": 2,
+                "widgetId": "a28b4b50-cd04-45a0-841a-3cbd601e63a7"
+              },
+              {
+                "col": 7,
+                "row": 3,
+                "colSpan": 6,
+                "rowSpan": 3,
+                "widgetId": "97741a84-28a1-42d9-825c-6ba76bcee3df"
+              }
+            ]
+          },
+          "widgets": [
+            {
+              "id": "bdb80a46-e644-479a-a518-ffca044aa90a",
+              "type": "image",
+              "props": {
+                "alt": "תמונה",
+                "src": "",
+                "caption": null,
+                "objectFit": "cover",
+                "aspectRatio": "4/3"
+              }
+            },
+            {
+              "id": "a28b4b50-cd04-45a0-841a-3cbd601e63a7",
+              "type": "heading",
+              "props": {
+                "text": "מקום שבו רעיונות הופכים למעשה",
+                "level": "h2"
+              }
+            },
+            {
+              "id": "97741a84-28a1-42d9-825c-6ba76bcee3df",
+              "type": "text",
+              "props": {
+                "text": "פרויקטים, יצירה, מחקר, אמנות וטכנולוגיה — בחממה כל רעיון יכול להפוך למעשה אמיתי."
+              }
+            }
+          ],
+          "settings": {
+            "maxWidth": "wide",
+            "paddingY": "lg",
+            "background": "default"
+          }
+        }
+      ],
+      "is_archived": false,
+      "sort_order": 0,
+      "created_at": "2026-05-29T18:56:06.057042+00:00",
+      "updated_at": "2026-05-29T18:56:06.057042+00:00"
+    },
+    {
+      "id": "1d4b35ac-c30b-41d3-81f9-61064073def8",
+      "name": "רצועת קריאה לפעולה",
+      "description": "רצועת CTA עם רקע מיתוג בראנד, כותרת, תיאור וכפתור צרו קשר.",
+      "category": "cta",
+      "section_json": [
+        {
+          "id": "a9b55cb2-48b5-447b-835f-c23975b52268",
+          "type": "gridSection",
+          "layouts": {
+            "mobile": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "def654bb-7045-4983-9df7-f5d037264e0e"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 4,
+                "rowSpan": 3,
+                "widgetId": "cd62ff34-5a82-47a2-831e-2a74af6f9326"
+              },
+              {
+                "col": 1,
+                "row": 6,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "b5a027c6-812c-4435-8e92-30398b0e5cbf"
+              }
+            ],
+            "tablet": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 8,
+                "rowSpan": 2,
+                "widgetId": "def654bb-7045-4983-9df7-f5d037264e0e"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 8,
+                "rowSpan": 3,
+                "widgetId": "cd62ff34-5a82-47a2-831e-2a74af6f9326"
+              },
+              {
+                "col": 3,
+                "row": 6,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "b5a027c6-812c-4435-8e92-30398b0e5cbf"
+              }
+            ],
+            "desktop": [
+              {
+                "col": 3,
+                "row": 1,
+                "colSpan": 8,
+                "rowSpan": 2,
+                "widgetId": "def654bb-7045-4983-9df7-f5d037264e0e"
+              },
+              {
+                "col": 3,
+                "row": 3,
+                "colSpan": 8,
+                "rowSpan": 3,
+                "widgetId": "cd62ff34-5a82-47a2-831e-2a74af6f9326"
+              },
+              {
+                "col": 5,
+                "row": 6,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "b5a027c6-812c-4435-8e92-30398b0e5cbf"
+              }
+            ]
+          },
+          "widgets": [
+            {
+              "id": "def654bb-7045-4983-9df7-f5d037264e0e",
+              "type": "heading",
+              "props": {
+                "text": "רוצים להכיר את החממה מקרוב?",
+                "level": "h2"
+              }
+            },
+            {
+              "id": "cd62ff34-5a82-47a2-831e-2a74af6f9326",
+              "type": "text",
+              "props": {
+                "text": "בואו לראות איך נראה בית ספר שבו למידה היא לא מסלול קבוע אלא דרך שנבנית מבפנים."
+              }
+            },
+            {
+              "id": "b5a027c6-812c-4435-8e92-30398b0e5cbf",
+              "type": "button",
+              "props": {
+                "href": "#contact",
+                "label": "צרו קשר",
+                "variant": "primary"
+              }
+            }
+          ],
+          "settings": {
+            "maxWidth": "normal",
+            "paddingY": "xl",
+            "background": "brand"
+          }
+        }
+      ],
+      "is_archived": false,
+      "sort_order": 0,
+      "created_at": "2026-05-29T18:56:06.060519+00:00",
+      "updated_at": "2026-05-29T18:56:06.060519+00:00"
+    },
+    {
+      "id": "0b3deb98-f6f8-4c6e-afa9-3588be236548",
+      "name": "פתיח פרויקט",
+      "description": "סעיף מבוא לפרויקט עם שדה דינמי — מוכן לחיבור עתידי למנוע התוכן.",
+      "category": "project",
+      "section_json": [
+        {
+          "id": "78502f4d-e038-4896-98f3-a0d18e4d80e0",
+          "type": "gridSection",
+          "layouts": {
+            "mobile": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "290511e3-21a9-47df-9e14-f5d1933f8865"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "2f31070b-705b-4e5f-9c2b-d4d6c3e2df5e"
+              },
+              {
+                "col": 1,
+                "row": 5,
+                "colSpan": 4,
+                "rowSpan": 3,
+                "widgetId": "1c7f6445-c0b2-45aa-93ca-f16ed1ba890b"
+              }
+            ],
+            "tablet": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 8,
+                "rowSpan": 2,
+                "widgetId": "290511e3-21a9-47df-9e14-f5d1933f8865"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 8,
+                "rowSpan": 2,
+                "widgetId": "2f31070b-705b-4e5f-9c2b-d4d6c3e2df5e"
+              },
+              {
+                "col": 1,
+                "row": 5,
+                "colSpan": 8,
+                "rowSpan": 3,
+                "widgetId": "1c7f6445-c0b2-45aa-93ca-f16ed1ba890b"
+              }
+            ],
+            "desktop": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 12,
+                "rowSpan": 2,
+                "widgetId": "290511e3-21a9-47df-9e14-f5d1933f8865"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 8,
+                "rowSpan": 2,
+                "widgetId": "2f31070b-705b-4e5f-9c2b-d4d6c3e2df5e"
+              },
+              {
+                "col": 1,
+                "row": 5,
+                "colSpan": 10,
+                "rowSpan": 3,
+                "widgetId": "1c7f6445-c0b2-45aa-93ca-f16ed1ba890b"
+              }
+            ]
+          },
+          "widgets": [
+            {
+              "id": "290511e3-21a9-47df-9e14-f5d1933f8865",
+              "type": "heading",
+              "props": {
+                "text": "פרויקט נבחר",
+                "level": "h2"
+              }
+            },
+            {
+              "id": "2f31070b-705b-4e5f-9c2b-d4d6c3e2df5e",
+              "type": "dynamicField",
+              "props": {
+                "display": "plain",
+                "fallbackText": "שם הפרויקט"
+              }
+            },
+            {
+              "id": "1c7f6445-c0b2-45aa-93ca-f16ed1ba890b",
+              "type": "text",
+              "props": {
+                "text": "סעיף זה מיועד לתצוגת מבוא לפרויקט. ניתן לחבר אותו בעתיד לנתוני פרויקט דרך מנוע התוכן."
+              }
+            }
+          ],
+          "settings": {
+            "maxWidth": "normal",
+            "paddingY": "lg",
+            "background": "default"
+          }
+        }
+      ],
+      "is_archived": false,
+      "sort_order": 0,
+      "created_at": "2026-05-29T18:56:06.063861+00:00",
+      "updated_at": "2026-05-29T18:56:06.063861+00:00"
+    },
+    {
+      "id": "ee17f0f8-ff7e-458f-a99a-8abe6d9a6f4d",
+      "name": "פוטר בסיסי — החממה",
+      "description": "פוטר בסיסי עם שם בית הספר, קישורים ופרטי קשר.",
+      "category": "footer",
+      "section_json": [
+        {
+          "id": "sjtisl88",
+          "type": "gridSection",
+          "layouts": {
+            "mobile": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 4,
+                "rowSpan": 2,
+                "widgetId": "bpq85r4h"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 4,
+                "rowSpan": 5,
+                "widgetId": "lhiasfff"
+              }
+            ],
+            "tablet": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 8,
+                "rowSpan": 2,
+                "widgetId": "bpq85r4h"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 8,
+                "rowSpan": 5,
+                "widgetId": "lhiasfff"
+              }
+            ],
+            "desktop": [
+              {
+                "col": 1,
+                "row": 1,
+                "colSpan": 10,
+                "rowSpan": 2,
+                "widgetId": "bpq85r4h"
+              },
+              {
+                "col": 1,
+                "row": 3,
+                "colSpan": 10,
+                "rowSpan": 5,
+                "widgetId": "lhiasfff"
+              }
+            ]
+          },
+          "widgets": [
+            {
+              "id": "bpq85r4h",
+              "type": "heading",
+              "props": {
+                "text": "החממה",
+                "level": "h3"
+              }
+            },
+            {
+              "id": "lhiasfff",
+              "type": "richText",
+              "props": {
+                "html": "<p>תיכון יוטוגוגי בהוד השרון — מרחב ללמידה, יצירה ובעלות.</p><p><a href=\"mailto:info@chamama.org\">info@chamama.org</a> &nbsp;·&nbsp; <a href=\"tel:0978845490\">09-7884549</a></p><p><a href=\"/preview/home-draft\">בית</a> &nbsp;·&nbsp; <a href=\"/preview/about\">מי אנחנו</a> &nbsp;·&nbsp; <a href=\"#projects\">פרויקטים</a> &nbsp;·&nbsp; <a href=\"#contact\">צרו קשר</a></p>"
+              }
+            }
+          ],
+          "settings": {
+            "maxWidth": "normal",
+            "paddingY": "xl",
+            "background": "muted"
+          }
+        }
+      ],
+      "is_archived": false,
+      "sort_order": 100,
+      "created_at": "2026-05-31T14:43:14.264505+00:00",
+      "updated_at": "2026-05-31T14:43:14.264505+00:00"
+    }
+  ]
+}

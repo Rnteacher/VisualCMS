@@ -68,7 +68,23 @@ export type GetContentEntryBySlugAndContentTypeIdInput = {
   /** UUID of the content type (from content_templates.content_type_id). */
   contentTypeId: string;
   slug: string;
+  /**
+   * When true, only entries with status = "published" are returned.
+   * Use on the public single route.  Leave false (default) for admin
+   * preview routes that need draft entries.
+   */
+  publishedOnly?: boolean;
 };
+
+export type UpdateContentEntryStatusInput = {
+  siteSlug: string;
+  entryId: string;
+  status: "draft" | "published" | "archived";
+};
+
+export type UpdateContentEntryStatusResult =
+  | { ok: true; entry: ContentEntry }
+  | { ok: false; error: ContentEntryError };
 
 export type GetContentEntryByIdInput = {
   siteSlug: string;
@@ -286,13 +302,20 @@ export async function getContentEntryBySlugAndContentTypeId(
   const supabase = createServerClient();
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any)
+  let query = (supabase as any)
     .from("content_entries")
     .select("*")
     .eq("site_id", site.id)
     .eq("content_type_id", contentTypeId)
-    .eq("slug", slug)
-    .maybeSingle();
+    .eq("slug", slug);
+
+  if (input.publishedOnly) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    query = (query as any).eq("status", "published");
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (query as any).maybeSingle();
 
   if (error) {
     console.error("[getContentEntryBySlugAndContentTypeId]", error.message);
@@ -548,6 +571,72 @@ export async function listContentEntries(
     ok: true,
     entries: ((data ?? []) as ContentEntryRow[]).map(mapContentEntryRow),
   };
+}
+
+// ---------------------------------------------------------------------------
+// updateContentEntryStatus / publishContentEntry / archiveContentEntry
+// ---------------------------------------------------------------------------
+
+/**
+ * Internal helper: updates the `status` column on a content entry.
+ *
+ * Verifies the entry belongs to the site before updating.
+ * Returns the updated entry or a typed error.
+ */
+async function updateContentEntryStatus(
+  input: UpdateContentEntryStatusInput,
+): Promise<UpdateContentEntryStatusResult> {
+  const entryId = input.entryId.trim();
+  if (!entryId) return { ok: false, error: "entry_not_found" };
+
+  const siteResult = await resolveSite(input.siteSlug);
+  if (!siteResult.ok) return siteResult;
+  const { site } = siteResult;
+
+  const supabase = createServerClient();
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any)
+    .from("content_entries")
+    .update({ status: input.status })
+    .eq("site_id", site.id)
+    .eq("id", entryId)
+    .select("*")
+    .maybeSingle();
+
+  if (error) {
+    console.error("[updateContentEntryStatus]", error.message);
+    return { ok: false, error: "database_error" };
+  }
+  if (!data) return { ok: false, error: "entry_not_found" };
+
+  return { ok: true, entry: mapContentEntryRow(data as ContentEntryRow) };
+}
+
+/**
+ * Sets a content entry's status to "published".
+ *
+ * Called by `POST /admin/content-engine/entries/[entryId]/publish`.
+ */
+export async function publishContentEntry(input: {
+  siteSlug: string;
+  entryId: string;
+}): Promise<UpdateContentEntryStatusResult> {
+  return updateContentEntryStatus({ ...input, status: "published" });
+}
+
+/**
+ * Sets a content entry's status to "archived".
+ *
+ * Archived entries are hidden from public single routes.
+ * They remain visible in admin and can still be edited.
+ * Called by `POST /admin/content-engine/entries/[entryId]/archive`.
+ */
+export async function archiveContentEntry(input: {
+  siteSlug: string;
+  entryId: string;
+}): Promise<UpdateContentEntryStatusResult> {
+  return updateContentEntryStatus({ ...input, status: "archived" });
 }
 
 // ---------------------------------------------------------------------------

@@ -200,6 +200,7 @@ export function VisualPageEditorShell({
     copyBreakpointLayout: handleCopyBreakpointLayout,
     deleteSelectedWidget: handleDeleteSelectedWidget,
     duplicateSelectedWidget: handleDuplicateSelectedWidget,
+    insertSectionsFromPattern: handleInsertSectionsFromPattern,
     isDirty,
     layout,
     publishPage: handlePublish,
@@ -271,6 +272,7 @@ export function VisualPageEditorShell({
           }}
           onAddSection={handleAddSection}
           onCopyBreakpointLayout={handleCopyBreakpointLayout}
+          onInsertSections={handleInsertSectionsFromPattern}
         />
 
         <main className="min-h-0 flex-1 overflow-hidden">

@@ -23,6 +23,7 @@ import type {
 } from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
 import { EditorNavigatorPanel } from "../EditorNavigatorPanel";
+import { InsertSectionPatternPanel } from "../section-patterns/InsertSectionPatternPanel";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -103,6 +104,42 @@ const WIDGET_ENTRIES: { type: WidgetType; icon: ReactNode; label: string }[] = [
       </svg>
     ),
   },
+  {
+    type: "dynamicField",
+    label: widgetLabels.dynamicField,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+        <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+        <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+        <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+        <path d="M9 12h6M12 9v6" />
+      </svg>
+    ),
+  },
+  {
+    type: "nav",
+    label: widgetLabels.nav,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <line x1="3" y1="6" x2="21" y2="6" />
+        <line x1="3" y1="12" x2="21" y2="12" />
+        <line x1="3" y1="18" x2="15" y2="18" />
+      </svg>
+    ),
+  },
+  {
+    type: "cards",
+    label: widgetLabels.cards,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="2" y="2" width="9" height="9" rx="1.5" />
+        <rect x="13" y="2" width="9" height="9" rx="1.5" />
+        <rect x="2" y="13" width="9" height="9" rx="1.5" />
+        <rect x="13" y="13" width="9" height="9" rx="1.5" />
+      </svg>
+    ),
+  },
 ];
 
 /** Responsive copy button pairs: [from, to]. */
@@ -133,6 +170,8 @@ type Props = {
   onSelectWidget: (sectionId: string, widgetId: string) => void;
   onAddSection: () => void;
   onCopyBreakpointLayout: (from: BreakpointName, to: BreakpointName) => void;
+  /** Called with cloned sections ready to insert — Phase 6AD. */
+  onInsertSections: (sections: GridSection[]) => void;
 };
 
 // ---------------------------------------------------------------------------
@@ -148,10 +187,12 @@ export function EditorLeftSidebar({
   onSelectWidget,
   onAddSection,
   onCopyBreakpointLayout,
+  onInsertSections,
 }: Props) {
   const [search, setSearch] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [responsiveOpen, setResponsiveOpen] = useState(false);
+  const [patternsOpen, setPatternsOpen] = useState(false);
 
   const filteredWidgets = WIDGET_ENTRIES.filter(
     (w) => !search || w.label.includes(search),
@@ -316,6 +357,38 @@ export function EditorLeftSidebar({
                   </button>
                 ))}
               </div>
+            </div>
+          )}
+        </div>
+
+        {/* Section patterns — collapsible (Phase 6AD) */}
+        <div className="border-t border-gray-100">
+          <button
+            type="button"
+            onClick={() => setPatternsOpen((v) => !v)}
+            className="flex w-full items-center justify-between px-4 py-2.5 text-left"
+          >
+            <span className="text-[12.5px] font-semibold text-slate-700">
+              {t.sectionPattern.patternsPanelTitle}
+            </span>
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`shrink-0 text-slate-400 transition-transform ${patternsOpen ? "rotate-0" : "-rotate-90"}`}
+              aria-hidden
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          {patternsOpen && (
+            <div className="px-4 pb-4">
+              <InsertSectionPatternPanel onInsertSections={onInsertSections} />
             </div>
           )}
         </div>

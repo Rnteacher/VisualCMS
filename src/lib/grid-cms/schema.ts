@@ -22,7 +22,10 @@ export type WidgetType =
   | "cta"
   | "heading"
   | "text"
-  | "button";
+  | "button"
+  | "dynamicField"
+  | "nav"
+  | "cards";
 
 // ---------------------------------------------------------------------------
 // Section settings
@@ -40,6 +43,19 @@ export type GridSectionSettings = {
   background: "default" | "muted" | "dark" | "brand";
   /** Vertical padding token (top and bottom). */
   paddingY: "none" | "sm" | "md" | "lg" | "xl";
+  /**
+   * Optional HTML `id` attribute for this section, enabling anchor navigation
+   * (e.g. a nav link with `href="#manifesto"` scrolls to the section with
+   * `anchorId="manifesto"`).
+   *
+   * Must contain only letters, digits, hyphens, or underscores.
+   * Leading `#` and unsafe characters are stripped by
+   * `normalizeSectionAnchorId` before the id is emitted in the public renderer.
+   *
+   * Generic — not hard-coded to any specific Chamama section name.
+   * Existing layouts without this field render unchanged.
+   */
+  anchorId?: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -140,6 +156,95 @@ export type ButtonWidgetProps = {
 };
 
 /**
+ * A single item in a `cards` widget.
+ *
+ * All fields except `title` are optional so authors can compose minimal cards
+ * (title-only) or richly-composed cards with image, body text, and a CTA link.
+ */
+export type CardsWidgetItem = {
+  /** Required visible title for this card. */
+  title: string;
+  /** Optional short body text below the title. */
+  text?: string;
+  /** Optional link destination. Sanitised by safeCardHref before rendering. */
+  href?: string;
+  /** Optional CTA label. Falls back to a generic locale string when omitted. */
+  linkLabel?: string;
+  /**
+   * Optional raw image URL.
+   * Phase 6AM: raw URLs only.  `mediaAssetId` support deferred to a later pass.
+   */
+  imageUrl?: string;
+};
+
+/**
+ * Props for the `cards` atomic widget.
+ *
+ * Renders a responsive grid of static cards.  Cards are authored manually in
+ * the inspector — there is no dynamic data source or Content Engine binding.
+ *
+ * MVP limitations:
+ *   - Max 6 cards (enforced by the inspector).
+ *   - No per-card design controls.
+ *   - No drag-reorder UI.
+ *   - `mediaAssetId` not yet supported (use `imageUrl` for now).
+ */
+export type CardsWidgetProps = {
+  /** Optional section heading rendered above the cards grid. */
+  title?: string;
+  /** Optional one-line intro text rendered below the section heading. */
+  intro?: string;
+  /** Number of columns on large (desktop) breakpoints. Clamped to 2–4. */
+  columns?: 2 | 3 | 4;
+  /** The card items. Filtered to non-empty titles before rendering. */
+  items?: CardsWidgetItem[];
+};
+
+/**
+ * Props for the `nav` atomic widget.
+ *
+ * Renders a simple horizontal site-navigation bar with an optional title and
+ * a flat list of links.  This is a plain widget in the page grid — there is
+ * no global navigation system, DB backing, or auto-sync across pages.
+ *
+ * Limitations (MVP):
+ *   - "horizontal" layout only (single row of links)
+ *   - No nested dropdowns
+ *   - No active-route detection
+ *   - No logo/media asset
+ *   - No hamburger / mobile collapse
+ *   - Links are capped at 6 by the inspector
+ */
+export type NavWidgetProps = {
+  /** Site name or short label displayed as the nav "logo". */
+  title?: string;
+  /** Flat list of navigation links.  Max 6 enforced by the inspector. */
+  links?: Array<{ label: string; href: string }>;
+  /** Layout variant.  Only "horizontal" is supported in the MVP. */
+  layout?: "horizontal";
+};
+
+/**
+ * Props for the `dynamicField` atomic widget.
+ *
+ * The field connection lives in `content_template_bindings` (propPath="value").
+ * `value` is injected by the server-side resolver before render — authors do
+ * not edit it directly.  Only `fallbackText` and `display` are author-editable.
+ */
+export type DynamicFieldWidgetProps = {
+  /** Shown when no resolved value is available. */
+  fallbackText?: string;
+  /** Rendering mode. Currently only "plain" is supported. */
+  display?: "plain";
+  /**
+   * Resolver output — patched by the server-side binding resolver before
+   * render. Never authored directly. Not stored in layout JSON for new widgets;
+   * only present in the resolved (in-memory) layout snapshot.
+   */
+  value?: string;
+};
+
+/**
  * Maps every WidgetType to its specific props shape.
  * Used to make WidgetInstance generic and type-safe.
  */
@@ -151,6 +256,9 @@ export type WidgetPropsByType = {
   heading: HeadingWidgetProps;
   text: TextWidgetProps;
   button: ButtonWidgetProps;
+  dynamicField: DynamicFieldWidgetProps;
+  nav: NavWidgetProps;
+  cards: CardsWidgetProps;
 };
 
 // ---------------------------------------------------------------------------

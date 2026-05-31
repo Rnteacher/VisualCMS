@@ -11,6 +11,7 @@ import {
   getSectionBackgroundStyle,
   getSectionMaxWidthClass,
   getSectionPaddingYClass,
+  normalizeSectionAnchorId,
 } from "@/lib/grid-cms/section-style";
 import { getPlacementForWidget } from "./responsive-placement";
 import { WidgetRenderer } from "./WidgetRenderer";
@@ -55,8 +56,13 @@ export function SectionRenderer({
   section: GridSection;
   mediaAssets?: MediaAssetMap;
 }) {
+  // Normalize defensively — the stored value is already normalized by the
+  // inspector, but we guard here in case of direct DB edits or old layouts.
+  const anchorId = normalizeSectionAnchorId(section.settings.anchorId);
+
   return (
     <section
+      id={anchorId}
       className={`${getSectionBackgroundClass(section.settings.background)} ${getSectionPaddingYClass(section.settings.paddingY)}`}
       style={getSectionBackgroundStyle(section.settings.background)}
     >

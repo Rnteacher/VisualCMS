@@ -29,8 +29,9 @@ import {
   createDefaultGridPageLayout,
   createDefaultGridSection,
 } from "./defaults";
+import { normalizeSectionAnchorId } from "./section-style";
 import { widgetRegistry } from "./widgets";
-import type { GridPageLayout, WidgetPlacement } from "./schema";
+import type { CardsWidgetProps, GridPageLayout, WidgetPlacement } from "./schema";
 
 // ---------------------------------------------------------------------------
 // Assertion helpers
@@ -418,6 +419,9 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
     "heading",
     "text",
     "button",
+    "dynamicField",
+    "nav",
+    "cards",
   ] as const;
 
   for (const type of WIDGET_TYPES) {
@@ -477,6 +481,10 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
   assertEqual("text default rowSpan", widgetRegistry.text.defaultPlacement.rowSpan, 3);
   assertEqual("button default colSpan", widgetRegistry.button.defaultPlacement.colSpan, 3);
   assertEqual("button default rowSpan", widgetRegistry.button.defaultPlacement.rowSpan, 2);
+  assertEqual("dynamicField default colSpan", widgetRegistry.dynamicField.defaultPlacement.colSpan, 6);
+  assertEqual("dynamicField default rowSpan", widgetRegistry.dynamicField.defaultPlacement.rowSpan, 2);
+  assertEqual("nav default colSpan", widgetRegistry.nav.defaultPlacement.colSpan, 12);
+  assertEqual("nav default rowSpan", widgetRegistry.nav.defaultPlacement.rowSpan, 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -530,4 +538,287 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
   )!;
   assertEqual("button constraint / max colSpan", buttonPlacement.colSpan, 6);
   assertEqual("button constraint / max rowSpan", buttonPlacement.rowSpan, 3);
+
+  const withDynamicField = addWidgetToTargetSection(layout, sectionId, "dynamicField");
+  const dfId = withDynamicField.widgetId;
+  const clampedDf = updateWidgetPlacement({
+    layout: withDynamicField.layout,
+    widgetId: dfId,
+    breakpoint: "desktop",
+    nextPlacement: { colSpan: 1, rowSpan: 99 },
+  });
+  const dfSection = clampedDf.sections.find((s) => s.id === sectionId)!;
+  const dfPlacement = (dfSection.layouts.desktop ?? []).find(
+    (p) => p.widgetId === dfId,
+  )!;
+  assertEqual("dynamicField constraint / min colSpan", dfPlacement.colSpan, 2);
+  assertEqual("dynamicField constraint / max rowSpan", dfPlacement.rowSpan, 6);
+
+  // nav: clamp to minColSpan=4, maxRowSpan=4
+  const withNav = addWidgetToTargetSection(layout, sectionId, "nav");
+  const navId = withNav.widgetId;
+  const clampedNav = updateWidgetPlacement({
+    layout: withNav.layout,
+    widgetId: navId,
+    breakpoint: "desktop",
+    nextPlacement: { colSpan: 1, rowSpan: 99 },
+  });
+  const navSection = clampedNav.sections.find((s) => s.id === sectionId)!;
+  const navPlacement = (navSection.layouts.desktop ?? []).find(
+    (p) => p.widgetId === navId,
+  )!;
+  assertEqual("nav constraint / min colSpan", navPlacement.colSpan, 4);
+  assertEqual("nav constraint / max rowSpan", navPlacement.rowSpan, 4);
+}
+
+// ---------------------------------------------------------------------------
+// 9. normalizeSectionAnchorId — anchor ID normalization helper
+// ---------------------------------------------------------------------------
+
+{
+  // Valid simple anchors pass through unchanged.
+  assertEqual("anchor / 'manifesto'", normalizeSectionAnchorId("manifesto"), "manifesto");
+  assertEqual("anchor / 'contact'", normalizeSectionAnchorId("contact"), "contact");
+  assertEqual("anchor / 'projects'", normalizeSectionAnchorId("projects"), "projects");
+  assertEqual("anchor / 'my-section'", normalizeSectionAnchorId("my-section"), "my-section");
+  assertEqual("anchor / 'section_1'", normalizeSectionAnchorId("section_1"), "section_1");
+
+  // Leading '#' is stripped.
+  assertEqual("anchor / '#contact'", normalizeSectionAnchorId("#contact"), "contact");
+  assertEqual("anchor / '#manifesto'", normalizeSectionAnchorId("#manifesto"), "manifesto");
+
+  // Uppercase is lowercased.
+  assertEqual("anchor / 'Manifesto'", normalizeSectionAnchorId("Manifesto"), "manifesto");
+  assertEqual("anchor / 'MySection'", normalizeSectionAnchorId("MySection"), "mysection");
+
+  // Spaces are converted to hyphens.
+  assertEqual("anchor / ' my section '", normalizeSectionAnchorId(" my section "), "my-section");
+  assertEqual("anchor / 'my  section'", normalizeSectionAnchorId("my  section"), "my-section");
+
+  // Combined: '#' + spaces + uppercase.
+  assertEqual("anchor / '#My Section'", normalizeSectionAnchorId("#My Section"), "my-section");
+
+  // Invalid characters are stripped.
+  assertEqual("anchor / 'hello!'", normalizeSectionAnchorId("hello!"), "hello");
+  assertEqual("anchor / 'a/b/c'", normalizeSectionAnchorId("a/b/c"), "abc");
+
+  // javascript: scheme is defanged (dangerous chars removed, not a valid HTML id anyway).
+  const jsResult = normalizeSectionAnchorId("javascript:alert(1)");
+  assertTrue("anchor / javascript: scheme is not undefined or safe", jsResult === undefined || !/[:()]/.test(jsResult));
+
+  // data: scheme is defanged.
+  const dataResult = normalizeSectionAnchorId("data:text/html,x");
+  assertTrue("anchor / data: scheme has no colon or comma", dataResult === undefined || !/:/.test(dataResult));
+
+  // Non-ASCII characters are stripped.
+  const nonAsciiAnchor = "\u05de\u05e0\u05d9\u05e4\u05e1\u05d8";
+  assertEqual("anchor / non-ASCII is stripped", normalizeSectionAnchorId(nonAsciiAnchor), undefined);
+  assertEqual("anchor / mixed non-ASCII+ASCII", normalizeSectionAnchorId(`section-${nonAsciiAnchor}`), "section");
+
+  // Empty / whitespace / null / undefined all return undefined.
+  assertEqual("anchor / empty string", normalizeSectionAnchorId(""), undefined);
+  assertEqual("anchor / whitespace only", normalizeSectionAnchorId("   "), undefined);
+  assertEqual("anchor / null", normalizeSectionAnchorId(null), undefined);
+  assertEqual("anchor / undefined", normalizeSectionAnchorId(undefined), undefined);
+
+  // Only '#' returns undefined.
+  assertEqual("anchor / only '#'", normalizeSectionAnchorId("#"), undefined);
+  assertEqual("anchor / '# '", normalizeSectionAnchorId("# "), undefined);
+
+  // Leading/trailing hyphens are stripped.
+  assertEqual("anchor / leading hyphen", normalizeSectionAnchorId("-section"), "section");
+  assertEqual("anchor / trailing hyphen", normalizeSectionAnchorId("section-"), "section");
+
+  // Truncation: input longer than 80 chars.
+  const longInput = "a".repeat(100);
+  const longResult = normalizeSectionAnchorId(longInput);
+  assertTrue("anchor / truncated to max 80 chars", (longResult?.length ?? 0) <= 80);
+  assertTrue("anchor / non-empty after truncation", !!longResult);
+}
+
+// ---------------------------------------------------------------------------
+// 11. Nav widget — default props and all-breakpoint placements
+// ---------------------------------------------------------------------------
+
+{
+  const { layout, sectionId } = makeFixture();
+  const result = addWidgetToTargetSection(layout, sectionId, "nav");
+  const section = result.layout.sections.find((s) => s.id === sectionId)!;
+  const widgetId = result.widgetId;
+
+  // Widget created with correct type.
+  assertEqual("nav / widget type", section.widgets[0]!.type, "nav");
+
+  // Default props: title is a non-empty string.
+  const props = section.widgets[0]!.props as {
+    title?: string;
+    links?: Array<{ label: string; href: string }>;
+    layout?: string;
+  };
+  assertTrue("nav / default title is non-empty string", typeof props.title === "string" && props.title.length > 0);
+
+  // Default props: links is a non-empty array.
+  assertTrue("nav / default links is array", Array.isArray(props.links));
+  assertTrue("nav / default links non-empty", (props.links ?? []).length > 0);
+
+  // Default props: each link has label and href.
+  for (const link of props.links ?? []) {
+    assertTrue("nav / link has label", typeof link.label === "string");
+    assertTrue("nav / link has href", typeof link.href === "string");
+  }
+
+  // Default props: layout is "horizontal".
+  assertEqual("nav / default layout", props.layout, "horizontal");
+
+  // All three breakpoints receive a placement.
+  assertTrue(
+    "nav / desktop placement exists",
+    (section.layouts.desktop ?? []).some((p) => p.widgetId === widgetId),
+  );
+  assertTrue(
+    "nav / tablet placement exists",
+    (section.layouts.tablet ?? []).some((p) => p.widgetId === widgetId),
+  );
+  assertTrue(
+    "nav / mobile placement exists",
+    (section.layouts.mobile ?? []).some((p) => p.widgetId === widgetId),
+  );
+
+  // No raw RGL fields (x/y/w/h) on any placement.
+  const allPlacements = [
+    ...(section.layouts.desktop ?? []),
+    ...(section.layouts.tablet ?? []),
+    ...(section.layouts.mobile ?? []),
+  ].filter((p) => p.widgetId === widgetId);
+
+  for (const p of allPlacements) {
+    const raw = p as Record<string, unknown>;
+    assertTrue("nav / no raw x field", !("x" in raw));
+    assertTrue("nav / no raw y field", !("y" in raw));
+    assertTrue("nav / no raw w field", !("w" in raw));
+    assertTrue("nav / no raw h field", !("h" in raw));
+  }
+
+  // Default colSpan is 12 (full width).
+  const desktopP = (section.layouts.desktop ?? []).find(
+    (p) => p.widgetId === widgetId,
+  )!;
+  assertEqual("nav / default desktop colSpan", desktopP.colSpan, 12);
+
+  // Tablet colSpan is clamped to ≤ 8.
+  const tabletP = (section.layouts.tablet ?? []).find(
+    (p) => p.widgetId === widgetId,
+  )!;
+  assertTrue(
+    "nav / tablet colSpan <= 8",
+    tabletP.col + tabletP.colSpan - 1 <= 8,
+  );
+
+  // Mobile colSpan is clamped to ≤ 4.
+  const mobileP = (section.layouts.mobile ?? []).find(
+    (p) => p.widgetId === widgetId,
+  )!;
+  assertTrue(
+    "nav / mobile colSpan <= 4",
+    mobileP.col + mobileP.colSpan - 1 <= 4,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 12. cards widget — default props and registry constraints
+// ---------------------------------------------------------------------------
+
+{
+  const { layout, sectionId } = makeFixture();
+  const result = addWidgetToTargetSection(layout, sectionId, "cards");
+  const section = result.layout.sections.find((s) => s.id === sectionId)!;
+  const widgetId = result.widgetId;
+
+  // Widget type.
+  assertEqual("cards / widget type", section.widgets[0]!.type, "cards");
+
+  // Default props shape.
+  const props = section.widgets[0]!.props as CardsWidgetProps;
+  assertTrue("cards / default title is string", typeof props.title === "string");
+  assertTrue("cards / default title non-empty", (props.title?.length ?? 0) > 0);
+  assertTrue("cards / default items is array", Array.isArray(props.items));
+  assertTrue("cards / default items non-empty", (props.items?.length ?? 0) > 0);
+  assertTrue("cards / default columns is number", typeof props.columns === "number");
+  assertTrue("cards / default columns in range", [2, 3, 4].includes(props.columns ?? 0));
+  assertEqual("cards / default columns is 3", props.columns, 3);
+
+  // Default items: each has a title.
+  for (const item of props.items ?? []) {
+    assertTrue("cards / default item has title string", typeof item.title === "string");
+    assertTrue("cards / default item title non-empty", item.title.length > 0);
+  }
+
+  // Registry spot-checks.
+  assertEqual("cards / registry colSpan", widgetRegistry.cards.defaultPlacement.colSpan, 12);
+  assertEqual("cards / registry rowSpan", widgetRegistry.cards.defaultPlacement.rowSpan, 6);
+  assertEqual("cards / constraint minColSpan", widgetRegistry.cards.constraints.minColSpan, 4);
+  assertEqual("cards / constraint maxColSpan", widgetRegistry.cards.constraints.maxColSpan, 12);
+  assertEqual("cards / constraint minRowSpan", widgetRegistry.cards.constraints.minRowSpan, 3);
+  assertEqual("cards / constraint maxRowSpan", widgetRegistry.cards.constraints.maxRowSpan, 20);
+
+  // All three breakpoints get a placement.
+  assertTrue(
+    "cards / desktop placement exists",
+    (section.layouts.desktop ?? []).some((p) => p.widgetId === widgetId),
+  );
+  assertTrue(
+    "cards / tablet placement exists",
+    (section.layouts.tablet ?? []).some((p) => p.widgetId === widgetId),
+  );
+  assertTrue(
+    "cards / mobile placement exists",
+    (section.layouts.mobile ?? []).some((p) => p.widgetId === widgetId),
+  );
+
+  // No raw RGL fields on any placement.
+  const allPlacements = [
+    ...(section.layouts.desktop ?? []),
+    ...(section.layouts.tablet ?? []),
+    ...(section.layouts.mobile ?? []),
+  ].filter((p) => p.widgetId === widgetId);
+
+  for (const p of allPlacements) {
+    const raw = p as Record<string, unknown>;
+    assertTrue("cards / no raw x field", !("x" in raw));
+    assertTrue("cards / no raw y field", !("y" in raw));
+    assertTrue("cards / no raw w field", !("w" in raw));
+    assertTrue("cards / no raw h field", !("h" in raw));
+  }
+
+  // Default desktop colSpan is 12.
+  const desktopP = (section.layouts.desktop ?? []).find(
+    (p) => p.widgetId === widgetId,
+  )!;
+  assertEqual("cards / default desktop colSpan", desktopP.colSpan, 12);
+
+  // Tablet colSpan is ≤ 8.
+  const tabletPc = (section.layouts.tablet ?? []).find(
+    (p) => p.widgetId === widgetId,
+  )!;
+  assertTrue("cards / tablet colSpan <= 8", tabletPc.col + tabletPc.colSpan - 1 <= 8);
+
+  // Mobile colSpan is ≤ 4.
+  const mobilePc = (section.layouts.mobile ?? []).find(
+    (p) => p.widgetId === widgetId,
+  )!;
+  assertTrue("cards / mobile colSpan <= 4", mobilePc.col + mobilePc.colSpan - 1 <= 4);
+
+  // Constraint clamping: colSpan below minimum is raised to minColSpan=4.
+  const clampedCards = updateWidgetPlacement({
+    layout: result.layout,
+    widgetId,
+    breakpoint: "desktop",
+    nextPlacement: { colSpan: 1, rowSpan: 99 },
+  });
+  const clampedSection = clampedCards.sections.find((s) => s.id === sectionId)!;
+  const clampedP = (clampedSection.layouts.desktop ?? []).find(
+    (p) => p.widgetId === widgetId,
+  )!;
+  assertEqual("cards / clamp min colSpan → 4", clampedP.colSpan, 4);
+  assertEqual("cards / clamp max rowSpan → 20", clampedP.rowSpan, 20);
 }
