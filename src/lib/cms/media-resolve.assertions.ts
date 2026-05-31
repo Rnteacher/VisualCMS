@@ -159,6 +159,28 @@ assert(
   ["uuid-shared"],
 );
 
+// Cards widget with per-item mediaAssetId
+assert(
+  "cards item mediaAssetId values are collected",
+  collectMediaAssetIds(
+    makeLayout([
+      {
+        type: "cards",
+        props: {
+          title: "Cards",
+          columns: 3,
+          items: [
+            { title: "A", mediaAssetId: "uuid-card-a" },
+            { title: "B", imageUrl: "https://example.com/b.jpg" },
+            { title: "C", mediaAssetId: "uuid-card-c" },
+          ],
+        },
+      },
+    ]),
+  ),
+  ["uuid-card-a", "uuid-card-c"],
+);
+
 // Non-image/hero widgets are ignored
 assert(
   "richText and cta widgets do not contribute IDs",

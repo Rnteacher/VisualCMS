@@ -9,7 +9,12 @@
  * `src/lib/cms/media-resolve.ts`.
  */
 
-import type { GridPageLayout, ImageWidgetProps, HeroWidgetProps } from "./schema";
+import type {
+  CardsWidgetProps,
+  GridPageLayout,
+  ImageWidgetProps,
+  HeroWidgetProps,
+} from "./schema";
 
 /**
  * Walks a GridPageLayout and returns all distinct media asset IDs referenced
@@ -21,6 +26,7 @@ import type { GridPageLayout, ImageWidgetProps, HeroWidgetProps } from "./schema
  * Collected IDs:
  *   - `ImageWidgetProps.mediaAssetId`
  *   - `HeroWidgetProps.backgroundMediaAssetId`
+ *   - `CardsWidgetProps.items[].mediaAssetId`
  */
 export function collectMediaAssetIds(layout: GridPageLayout): string[] {
   const ids = new Set<string>();
@@ -34,6 +40,12 @@ export function collectMediaAssetIds(layout: GridPageLayout): string[] {
       if (widget.type === "hero") {
         const props = widget.props as HeroWidgetProps;
         if (props.backgroundMediaAssetId) ids.add(props.backgroundMediaAssetId);
+      }
+      if (widget.type === "cards") {
+        const props = widget.props as CardsWidgetProps;
+        for (const item of props.items ?? []) {
+          if (item.mediaAssetId) ids.add(item.mediaAssetId);
+        }
       }
     }
   }

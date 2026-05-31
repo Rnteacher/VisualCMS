@@ -5,6 +5,82 @@ Current state lives in [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ---
 
+## Session 166 — Phase 6AQ: Reusable Components & Global Slots (docs-only)
+
+**Date:** 2026-05-31
+**Phase:** 6AQ — architecture clarification, no application code
+
+### Trigger
+
+The owner clarified a conceptual gap revealed by the Phase 6AN/6AO cards work:
+the current "section pattern" feature inserts a full section and exposes its
+internal widgets as ordinary page widgets. That is useful, but it is **not** the
+intended model for reusable complex elements (CTA, Hero, header, footer). The
+owner wants some created elements to be inserted **as a single locked item** that
+moves/resizes as one unit, is **not** editable internally inside the host page,
+and is edited at its **source** (double-click → open source editor). Header and
+footer additionally need **assignment rules** so they appear automatically on
+selected/all pages rather than being inserted manually into each.
+
+### Work done
+
+Created `docs/reusable-components-and-global-slots-plan.md` — a 14-section
+architecture document that separates three concepts:
+
+1. **Copy-on-insert section patterns** (today): clone `GridSection[]` with fresh
+   IDs via `cloneSectionsForPatternInsert`; internals become normal page widgets;
+   unlinked + fully editable. Kept as-is.
+2. **Reusable component / instance** (future): a `reusable_components` source
+   edited in its own editor; a thin `componentInstance` widget references it by
+   `componentId`; inserted as one locked, resizable outer grid item; internals
+   sealed in the host page; linked to source. Rendered as read-only nested CSS
+   Grid (never active-RGL-in-active-RGL; public renderer stays RGL-free).
+3. **Global header/footer slots** (future): `site_layout_assignments`
+   (slot=header/footer, scope=all/pages/routeBase/contentType, priority,
+   is_active) resolved by the renderer to compose assigned-header + page +
+   assigned-footer.
+
+Document also covers: comparison table across atomic widget / section pattern /
+reusable component / content single template / header-footer assignment;
+proposed (not implemented) data model; a versioning decision (linked-live vs
+frozen-version vs copy-on-insert, with linked-live recommended for slots);
+phased MVP path X1–X6; explicit "what not to do now"; specific implications for
+Hero/CTA (temporary scaffolding → reusable components) and header/footer
+(Phase 6AL footer pattern is an acceptable stopgap); seven open owner questions;
+and a final recommendation.
+
+### Files read
+
+PROJECT_STATE.md, AGENT_RULES.md, COLLABORATION_MODEL.md,
+chamama-static-site-reference.md, chamama-cards-patterns-retry.md,
+chamama-footer-pattern.md, chamama-homepage-assembly.md,
+chamama-about-page-assembly.md, content-template-single-model-plan.md,
+phase-6ae-patterns-next-direction.md, src/lib/grid-cms/schema.ts,
+src/lib/grid-cms/widgets.ts, src/lib/content-engine/section-pattern-helpers.ts,
+InsertSectionPatternPanel.tsx, usePageEditorState.ts.
+
+### Files changed
+
+- **Created:** `docs/reusable-components-and-global-slots-plan.md`
+- **Updated:** `docs/state/PROJECT_STATE.md` (concise Phase 6AQ note; header date)
+- **Updated:** `docs/state/SESSION_ARCHIVE.md` (this entry)
+
+### Validation
+
+Docs-only. No application code, migrations, routes, widgets, schema, renderer, or
+packages changed. No build/typecheck needed (no source files touched).
+
+### Recommendation
+
+Keep section patterns as copy-on-insert; do not retrofit the locked-component
+model onto them. Build the reusable component / instance model and header/footer
+slots later via phases X2–X6, only after the owner confirms the model and the
+current page-building workflow stabilizes. Immediate next step is unchanged
+(Phase 6AP media workflow or Phase 6AK third page), or an owner decision to
+schedule the component-slot work.
+
+---
+
 ## Session 161 — Phase 6AM-QA: Cards Responsiveness Bugfix
 
 **Date:** 2026-05-31
@@ -9572,3 +9648,196 @@ Proceed to **Phase 6AN-cautious retry**: recreate card patterns using a
 validated script or authenticated browser editor, validate every section JSON
 before any DB write, write first to a scratch page, and only then update
 `home-draft` / `about`.
+
+---
+
+## Session 164 - Phase 6AN-cautious retry
+
+**Date:** 2026-05-31
+
+### Goal
+
+Retry Chamama cards authoring without repeating the malformed-layout failure.
+The workflow required validation before writes, a scratch page gate, then real
+page updates only after scratch preview passed.
+
+### Implementation
+
+- Added temporary validator/writer scripts under `tmp/`.
+- Created/updated two active valid `cards` patterns:
+  `תחומי עשייה — כרטיסיות` and `צוות ומנטורינג — כרטיסיות`.
+- Created/reused published scratch page `cards-retry-scratch` with both cloned
+  card sections.
+- Inserted learning area cards into `home-draft` after the projects/practice
+  image+text section; section count is now 7.
+- Inserted team/mentoring cards into `about` after the existing team text
+  section; section count is now 8.
+- Added `docs/chamama-cards-patterns-retry.md`.
+- Updated `PROJECT_STATE.md` with the completed retry and next recommendation.
+
+### Validation
+
+- Source sections validated before any DB write.
+- Pattern rows validated after readback.
+- Scratch cloned sections and full scratch layout validated before write and
+  after readback.
+- Real page layouts validated before write and after readback.
+- Read-only post-browser QA passed for scratch/home/about: no duplicate section
+  or widget IDs, no raw RGL keys, all breakpoint layouts present, placements
+  valid, active `cards` patterns valid.
+- Public previews passed:
+  `/preview/cards-retry-scratch`, `/preview/home-draft`, and `/preview/about`
+  returned HTTP 200 with expected card titles and no RGL/runtime markers.
+
+### Browser QA
+
+Authenticated Chrome profile `chamama.org` opened all three editors:
+
+- Scratch rendered 2 sections.
+- Home rendered 7 sections.
+- About rendered 8 sections.
+- Desktop/tablet/mobile switches kept card content visible.
+- Cards widget selection opened the cards inspector.
+- Save draft and publish succeeded.
+- Console logs had no `Cannot read properties of undefined` crash and no
+  `Grid section is missing complete breakpoint layouts` diagnostics.
+
+### Next Step
+
+Recommended next step: **Phase 6AO cards visual polish/image media assignment**.
+Alternatives: Phase 6AK third page assembly or Phase 6AP real media workflow.
+
+---
+
+## Session 165 - Phase 6AO cards visual polish
+
+**Date:** 2026-05-31
+
+### Goal
+
+Improve the practical visual quality of the existing static/manual `cards`
+widget without adding dynamic listing behavior, Content Engine connections,
+routes, packages, DB migrations, or a design-system overhaul.
+
+### Implementation
+
+- Updated `src/lib/grid-cms/renderer/widgets/CardsWidget.tsx` only.
+- No schema change: existing `title`, `text`, `href`, `linkLabel`,
+  `imageUrl`, and `columns` fields were sufficient.
+- Improved renderer hierarchy:
+  - larger constrained section header,
+  - muted intro/body text via theme variables,
+  - 8px cards with theme-aware accent strip,
+  - subtle card shadow and CSS-only hover lift,
+  - cleaner optional image treatment,
+  - compact bordered CTA links.
+- Inspector behavior was unchanged because no new fields were added.
+- Added `docs/chamama-cards-visual-polish.md`.
+- Updated `PROJECT_STATE.md` with the completed phase and next recommendation.
+
+### QA
+
+Authenticated Chrome editor QA passed:
+
+- `home-draft` editor opened with 7 sections.
+- `about` editor opened with 8 sections.
+- Cards sections rendered in desktop, tablet, and mobile modes.
+- Cards widget inspector opened on both real pages.
+- Save draft and publish succeeded on both pages.
+- Console logs had no `Cannot read properties of undefined` crash and no
+  `Grid section is missing complete breakpoint layouts` diagnostics.
+
+Public preview QA passed:
+
+- `/preview/home-draft`, `/preview/about`, and `/preview/cards-retry-scratch`
+  rendered expected card titles.
+- Home/about retained nav, footer content, and anchors.
+- No public output contained `react-grid-layout`.
+- No runtime crash markers or `javascript:` hrefs were found.
+
+### Validation
+
+- `npx tsc --noEmit` passed after the renderer edit.
+- Full final validation was run after documentation updates: typegen, strict
+  TypeScript, production build, assertion suites, Hebrew scan, RGL scans, and
+  package/migration/media/theme/content-engine diff checks.
+
+### Remaining Gaps
+
+No real card images were assigned. The existing `imageUrl` field can render raw
+images, but real media assignment should be handled through the established
+media workflow in Phase 6AP.
+
+### Next Step
+
+Recommended next step: **Phase 6AP real media/image assignment workflow**.
+Alternative: Phase 6AK third real Chamama page if content breadth is preferred.
+
+---
+
+## Session 167 - Phase 6AP card media assignment workflow
+
+**Date:** 2026-05-31
+
+### Goal
+
+Allow static card items to use existing CMS media assets safely, reusing the
+Image/Hero media pipeline and assigning real Chamama imagery where local assets
+exist.
+
+### Implementation
+
+- Added `mediaAssetId?: string | null` to `CardsWidgetItem`.
+- Extended `WidgetRenderer` so card items prefer resolved media assets from
+  `MediaAssetMap` and fall back to `imageUrl`.
+- Extended `collectMediaAssetIds` to include `cards.items[].mediaAssetId`.
+- Extended visual editor media-map construction so selected card images render
+  through `/admin/media/[assetId]/thumbnail` in the canvas.
+- Added per-card choose/clear media controls to `CardsContentEditor` using the
+  existing `MediaAssetPickerModal`.
+- Added cards media labels to `src/lib/i18n/he.ts`.
+- Added `docs/chamama-media-assignment-workflow.md`.
+
+No routes, packages, migrations, RGL behavior changes, dynamic listing behavior,
+Content Engine wiring, staff/project/news systems, Chamama-specific behavior,
+or reusable/global-slot changes were added.
+
+### Browser QA
+
+Authenticated Chrome opened `home-draft` editor, selected the cards section,
+and showed the new per-card media controls. The picker opened successfully but
+displayed the empty media state because local `media_assets` has zero image
+assets. No real card image was assigned.
+
+### Programmatic QA
+
+- `media-resolve.assertions.ts`: 9/9 passed, including card item media IDs.
+- Synthetic renderer assertion passed: `mediaAssetId` takes precedence over
+  fallback `imageUrl`, while raw `imageUrl` still renders when no asset is set.
+- DB inspection confirmed `imageAssetCount: 0` and no card `mediaAssetId`
+  values on `cards-retry-scratch`, `home-draft`, or `about`.
+- Public previews for `home-draft`, `about`, and `cards-retry-scratch` returned
+  HTTP 200, retained cards, and had no RGL markers.
+
+### Validation
+
+- `npx next typegen` passed.
+- `npx tsc --noEmit` passed after rerun; the first concurrent run raced with
+  build/type artifacts and reported missing `.next/types/routes.js`.
+- `npm run build` passed.
+- All `*.assertions.ts` suites under `src` passed.
+- Hebrew scan passed.
+- RGL boundary scan passed; full RGL scan showed only the known editor-only
+  `GridVisualSectionEditor.tsx` matches.
+- Package/migration/theme/content-engine/media-surface diff checks showed no
+  unintended changes.
+- Editor first-section scan still reports existing non-rendering selection
+  helpers (`sections[0]`, `remainingSections[0]`, `id.slice(...)`), not a
+  public/editor render limitation.
+
+### Remaining Gap
+
+The workflow is ready, but real visual assignment requires image rows in
+`media_assets`. Register or sync image assets through the existing media admin
+flow, then assign them through the cards inspector and verify save/refresh,
+publish, and preview image rendering through `/media/[assetId]`.

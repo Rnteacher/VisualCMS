@@ -172,9 +172,16 @@ export type CardsWidgetItem = {
   linkLabel?: string;
   /**
    * Optional raw image URL.
-   * Phase 6AM: raw URLs only.  `mediaAssetId` support deferred to a later pass.
+   * Used as a fallback when `mediaAssetId` is absent or cannot be resolved.
    */
   imageUrl?: string;
+  /**
+   * Optional reference to a registered media asset.
+   * When present and the asset can be resolved, the renderer prefers the
+   * asset's URL over `imageUrl`. Raw URL fallback is preserved.
+   * Additive — existing layouts without this field continue to work unchanged.
+   */
+  mediaAssetId?: string | null;
 };
 
 /**
@@ -187,7 +194,6 @@ export type CardsWidgetItem = {
  *   - Max 6 cards (enforced by the inspector).
  *   - No per-card design controls.
  *   - No drag-reorder UI.
- *   - `mediaAssetId` not yet supported (use `imageUrl` for now).
  */
 export type CardsWidgetProps = {
   /** Optional section heading rendered above the cards grid. */

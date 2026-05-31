@@ -40,14 +40,19 @@ const sectionTitleStyle = {
 };
 
 const introStyle = {
-  color: "var(--cms-color-text, #0f172a)",
-  opacity: 0.75,
+  color: "var(--cms-color-muted-text, #475569)",
   fontFamily: "var(--cms-font-body, 'Heebo', sans-serif)",
 };
 
 const cardStyle = {
   borderColor: "var(--cms-color-border, #e2e8f0)",
   backgroundColor: "var(--cms-color-surface, #ffffff)",
+  boxShadow: "0 12px 28px rgba(15, 23, 42, 0.07)",
+};
+
+const cardAccentStyle = {
+  background:
+    "linear-gradient(90deg, var(--cms-color-primary, #2563eb), var(--cms-color-accent, #f97316))",
 };
 
 const cardTitleStyle = {
@@ -56,8 +61,13 @@ const cardTitleStyle = {
 };
 
 const cardTextStyle = {
-  color: "var(--cms-color-text, #0f172a)",
-  opacity: 0.8,
+  color: "var(--cms-color-muted-text, #475569)",
+  fontFamily: "var(--cms-font-body, 'Heebo', sans-serif)",
+};
+
+const cardLinkStyle = {
+  color: "var(--cms-color-primary, #2563eb)",
+  borderColor: "var(--cms-color-border, #e2e8f0)",
   fontFamily: "var(--cms-font-body, 'Heebo', sans-serif)",
 };
 
@@ -114,7 +124,8 @@ const MIN_CARD_WIDTH: Record<2 | 3 | 4, string> = {
  * - No client-side JS.
  * - No RGL.
  * - No Content Engine connection (static/manual cards only).
- * - `imageUrl` is rendered directly; `mediaAssetId` is deferred to Phase 6AM+.
+ * - `mediaAssetId` is resolved upstream by WidgetRenderer; `imageUrl` is the
+ *   already-effective image source at this boundary.
  */
 export function CardsWidget({ props }: { props: CardsWidgetProps }) {
   const { title, intro, items = [] } = props;
@@ -136,17 +147,17 @@ export function CardsWidget({ props }: { props: CardsWidgetProps }) {
     <div dir="rtl" className="w-full">
       {/* Section title / intro */}
       {hasHeader ? (
-        <div className="mb-8">
+        <div className="mb-7 max-w-3xl">
           {title?.trim() ? (
             <h2
-              className="mb-2 text-2xl font-bold leading-tight"
+              className="mb-3 text-3xl font-bold leading-tight"
               style={sectionTitleStyle}
             >
               {title.trim()}
             </h2>
           ) : null}
           {intro?.trim() ? (
-            <p className="text-base leading-relaxed" style={introStyle}>
+            <p className="text-base leading-7" style={introStyle}>
               {intro.trim()}
             </p>
           ) : null}
@@ -168,24 +179,26 @@ export function CardsWidget({ props }: { props: CardsWidgetProps }) {
             return (
               <article
                 key={idx}
-                className="flex flex-col overflow-hidden rounded-xl border"
+                className="group flex min-h-full flex-col overflow-hidden rounded-lg border transition-transform duration-200 hover:-translate-y-0.5"
                 style={cardStyle}
               >
+                <div className="h-1 w-full" style={cardAccentStyle} />
+
                 {/* Optional image */}
                 {imageSrc ? (
-                  <div className="aspect-video overflow-hidden bg-gray-100">
+                  <div className="aspect-video overflow-hidden bg-slate-100">
                     <img
                       src={imageSrc}
                       alt={item.title.trim()}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                     />
                   </div>
                 ) : null}
 
-                <div className="flex flex-1 flex-col gap-2 p-4">
+                <div className="flex flex-1 flex-col gap-3 p-5">
                   {/* Card title */}
                   <h3
-                    className="text-base font-bold leading-snug"
+                    className="text-lg font-bold leading-snug"
                     style={cardTitleStyle}
                   >
                     {item.title.trim()}
@@ -193,7 +206,7 @@ export function CardsWidget({ props }: { props: CardsWidgetProps }) {
 
                   {/* Optional card body text */}
                   {item.text?.trim() ? (
-                    <p className="text-sm leading-relaxed" style={cardTextStyle}>
+                    <p className="text-sm leading-6" style={cardTextStyle}>
                       {item.text.trim()}
                     </p>
                   ) : null}
@@ -203,7 +216,8 @@ export function CardsWidget({ props }: { props: CardsWidgetProps }) {
                     <div className="mt-auto pt-3">
                       <a
                         href={href}
-                        className="cms-themed-button inline-block px-4 py-1.5 text-sm font-medium"
+                        className="inline-flex items-center rounded-md border bg-white/70 px-3 py-1.5 text-sm font-semibold transition-colors hover:bg-slate-50 hover:underline"
+                        style={cardLinkStyle}
                       >
                         {item.linkLabel?.trim() || defaults.cardsItemLinkLabel}
                       </a>

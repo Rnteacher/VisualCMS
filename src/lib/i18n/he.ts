@@ -615,6 +615,8 @@ export const he = {
               cardHrefLabel: "קישור",
               cardLinkLabelLabel: "תווית קישור",
               cardImageUrlLabel: "כתובת תמונה (URL)",
+              cardMediaAssetLabel: "תמונה מספריית מדיה",
+              cardImagePreviewAlt: "תצוגה מקדימה של תמונת כרטיסייה",
               addCard: "הוסף כרטיסייה",
               removeCard: "הסר",
               maxCardsHint: "הגעתם למספר המרבי (6 כרטיסיות).",

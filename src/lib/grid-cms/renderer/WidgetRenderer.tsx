@@ -103,6 +103,31 @@ function resolveHeroBackground(
   return props.backgroundImageUrl;
 }
 
+/**
+ * Resolves card item images from media assets while preserving raw image URL
+ * fallback. CardsWidget remains unaware of MediaAssetMap and receives regular
+ * imageUrl values.
+ */
+function resolveCardsProps(
+  props: CardsWidgetProps,
+  mediaAssets: MediaAssetMap | undefined,
+): CardsWidgetProps {
+  if (!props.items?.length) return props;
+
+  return {
+    ...props,
+    items: props.items.map((item) => {
+      if (!item.mediaAssetId) return item;
+      const asset = mediaAssets?.[item.mediaAssetId];
+      if (!asset) return item;
+      return {
+        ...item,
+        imageUrl: pickAssetUrl(asset) ?? item.imageUrl,
+      };
+    }),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // WidgetRenderer
 // ---------------------------------------------------------------------------
@@ -153,8 +178,10 @@ export function WidgetRenderer({
       );
     case "nav":
       return <NavWidget props={widget.props as NavWidgetProps} />;
-    case "cards":
-      return <CardsWidget props={widget.props as CardsWidgetProps} />;
+    case "cards": {
+      const props = widget.props as CardsWidgetProps;
+      return <CardsWidget props={resolveCardsProps(props, mediaAssets)} />;
+    }
     default:
       return null;
   }

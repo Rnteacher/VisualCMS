@@ -118,6 +118,16 @@ function buildEditorMediaAssetsForWidget(
     if (assetId) mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
   }
 
+  if (widget.type === "cards" && "items" in props && Array.isArray(props.items)) {
+    for (const item of props.items) {
+      if (!item || typeof item !== "object") continue;
+      const assetId = (item as { mediaAssetId?: unknown }).mediaAssetId;
+      if (typeof assetId === "string" && assetId) {
+        mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
+      }
+    }
+  }
+
   return Object.keys(mediaAssets).length > 0 ? mediaAssets : undefined;
 }
 

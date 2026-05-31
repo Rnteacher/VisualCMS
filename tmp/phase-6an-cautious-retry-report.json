@@ -1,0 +1,48 @@
+{
+  "ok": true,
+  "timestamp": "2026-05-31T16:34:44.583Z",
+  "patterns": [
+    {
+      "id": "e16d682f-cb71-4c6f-8038-84ba1ce52533",
+      "name": "תחומי עשייה — כרטיסיות",
+      "category": "cards"
+    },
+    {
+      "id": "2793f361-35d0-4661-b65e-4f6791112065",
+      "name": "צוות ומנטורינג — כרטיסיות",
+      "category": "cards"
+    }
+  ],
+  "scratch": {
+    "id": "d686678b-2466-44b1-899b-310140dd0d4b",
+    "slug": "cards-retry-scratch",
+    "sections": 2
+  },
+  "pages": {
+    "home-draft": {
+      "id": "297536a9-8411-4e67-9227-4e11965c3efb",
+      "sections": 7
+    },
+    "about": {
+      "id": "908ce6a5-1a65-4a52-8676-3ac08ba83e4a",
+      "sections": 8
+    }
+  },
+  "previews": [
+    {
+      "slug": "cards-retry-scratch",
+      "status": 200,
+      "bytes": 61376
+    },
+    {
+      "slug": "home-draft",
+      "status": 200,
+      "bytes": 101952
+    },
+    {
+      "slug": "about",
+      "status": 200,
+      "bytes": 109709
+    }
+  ]
+}
