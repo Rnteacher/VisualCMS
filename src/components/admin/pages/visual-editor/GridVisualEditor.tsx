@@ -9,6 +9,8 @@ import type {
   GridSection,
   WidgetType,
 } from "@/lib/grid-cms/schema";
+import type { MediaAssetMap } from "@/lib/media/media-assets";
+import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import { he } from "@/lib/i18n/he";
 import { GridVisualSectionEditor } from "./GridVisualSectionEditor";
 
@@ -54,6 +56,8 @@ type Props = {
   variant?: "panel" | "canvas";
   /** Called when a widget is dropped onto a section from the palette. */
   onAddWidget?: (widgetType: WidgetType, sectionId: string) => void;
+  mediaAssets?: MediaAssetMap;
+  reusableComponents?: ReusableComponentMap;
 };
 
 export function GridVisualEditor({
@@ -68,6 +72,8 @@ export function GridVisualEditor({
   zoom = 100,
   variant = "panel",
   onAddWidget,
+  mediaAssets,
+  reusableComponents,
 }: Props) {
   const [localLayout, setLocalLayout] =
     useState<GridPageLayout>(initialLayout);
@@ -138,6 +144,8 @@ export function GridVisualEditor({
               ? (widgetType) => onAddWidget(widgetType, section.id)
               : undefined
           }
+          mediaAssets={mediaAssets}
+          reusableComponents={reusableComponents}
         />
       ))}
     </div>
@@ -281,6 +289,8 @@ export function GridVisualEditor({
                             ? (widgetType) => onAddWidget(widgetType, section.id)
                             : undefined
                         }
+                        mediaAssets={mediaAssets}
+                        reusableComponents={reusableComponents}
                       />
                     </div>
                   );

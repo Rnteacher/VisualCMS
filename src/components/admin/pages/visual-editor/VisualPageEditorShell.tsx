@@ -25,6 +25,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
+import type { MediaAssetMap } from "@/lib/media/media-assets";
+import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import type { ActiveEntryContext } from "@/components/admin/pages/inspector/bindings/WidgetPropBindingPanel";
 import { he } from "@/lib/i18n/he";
 import { GridVisualEditor } from "./GridVisualEditor";
@@ -50,6 +52,8 @@ type Props = {
   status: "draft" | "published" | "archived";
   seoTitle?: string | null;
   seoDescription?: string | null;
+  mediaAssets?: MediaAssetMap;
+  reusableComponents?: ReusableComponentMap;
 };
 
 // ---------------------------------------------------------------------------
@@ -64,6 +68,8 @@ export function VisualPageEditorShell({
   status,
   seoTitle,
   seoDescription,
+  mediaAssets,
+  reusableComponents,
 }: Props) {
   const t = he.admin.pages.detail.fullScreenEditor;
   const responsiveToolsT = t.responsiveTools;
@@ -288,6 +294,8 @@ export function VisualPageEditorShell({
             zoom={zoom}
             variant="canvas"
             onAddWidget={handleAddWidget}
+            mediaAssets={mediaAssets}
+            reusableComponents={reusableComponents}
           />
         </main>
 
@@ -308,6 +316,7 @@ export function VisualPageEditorShell({
           onDeleteWidget={handleDeleteSelectedWidget}
           onRemoveSection={handleRemoveSelectedSection}
           activeEntryContext={activeEntryContext}
+          reusableComponents={reusableComponents}
         />
       </div>
 

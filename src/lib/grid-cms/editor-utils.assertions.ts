@@ -422,6 +422,7 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
     "dynamicField",
     "nav",
     "cards",
+    "componentInstance",
   ] as const;
 
   for (const type of WIDGET_TYPES) {

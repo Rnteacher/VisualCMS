@@ -319,4 +319,24 @@ export const widgetRegistry = {
       canLink: true,
     },
   },
+
+  componentInstance: {
+    type: "componentInstance",
+    // Full-width by default; 4 rows gives enough height to show inner content.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 4 },
+    defaultProps: {
+      label: widgetDefaults.componentInstanceLabel,
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 20,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
 } as const satisfies WidgetRegistry;

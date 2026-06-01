@@ -140,6 +140,18 @@ const WIDGET_ENTRIES: { type: WidgetType; icon: ReactNode; label: string }[] = [
       </svg>
     ),
   },
+  {
+    type: "componentInstance",
+    label: widgetLabels.componentInstance,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <path d="M9 9h6M9 12h6M9 15h4" />
+        <circle cx="18.5" cy="18.5" r="3.5" fill="white" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M17 18.5h3M18.5 17v3" strokeWidth="1.5" />
+      </svg>
+    ),
+  },
 ];
 
 /** Responsive copy button pairs: [from, to]. */

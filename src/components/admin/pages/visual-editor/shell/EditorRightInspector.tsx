@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { WidgetPropsEditor } from "@/components/admin/pages/WidgetPropsEditor";
 import type { ActiveEntryContext } from "@/components/admin/pages/inspector/bindings/WidgetPropBindingPanel";
+import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import type { WidgetPartialProps } from "@/lib/grid-cms/editor-utils";
 import type {
   GridSection,
@@ -82,6 +83,7 @@ type Props = {
   onRemoveSection: () => void;
   /** Optional page-level active entry context. See WidgetPropBindingPanel. */
   activeEntryContext?: ActiveEntryContext;
+  reusableComponents?: ReusableComponentMap;
 };
 
 // ---------------------------------------------------------------------------
@@ -105,6 +107,7 @@ export function EditorRightInspector({
   onDeleteWidget,
   onRemoveSection,
   activeEntryContext,
+  reusableComponents,
 }: Props) {
   const [activeTab, setActiveTab] = useState(0);
 
@@ -264,6 +267,7 @@ export function EditorRightInspector({
             activeTab={activeTab}
             tabsT={tabsT}
             activeEntryContext={activeEntryContext}
+            reusableComponents={reusableComponents}
           />
         ) : selectedSection ? (
           <SectionInspector
@@ -295,6 +299,7 @@ function WidgetInspector({
   activeTab,
   tabsT,
   activeEntryContext,
+  reusableComponents,
 }: {
   pageId: string;
   pageSlug: string;
@@ -303,6 +308,7 @@ function WidgetInspector({
   activeTab: number;
   tabsT: typeof he.admin.pages.detail.fullScreenEditor.inspectorTabs;
   activeEntryContext?: ActiveEntryContext;
+  reusableComponents?: ReusableComponentMap;
 }) {
   if (activeTab === 1) {
     return (
@@ -326,6 +332,7 @@ function WidgetInspector({
       pageId={pageId}
       pageSlug={pageSlug}
       activeEntryContext={activeEntryContext}
+      reusableComponents={reusableComponents}
     />
   );
 }

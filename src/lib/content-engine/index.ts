@@ -115,3 +115,36 @@ export {
   isValidPatternCategory,
   cloneSectionsForPatternInsert,
 } from "./section-pattern-helpers";
+
+// Reusable component DB row types and mapper (pure — no server-only)
+export type {
+  ReusableComponentStatus,
+  ReusableComponentRow,
+  ReusableComponent,
+} from "./reusable-component-db-types";
+export { mapReusableComponentRow } from "./reusable-component-db-types";
+
+// Site layout assignment DB row types and mapper (pure — no server-only)
+export type {
+  SiteLayoutSlot,
+  SiteLayoutAssignmentScope,
+  SiteLayoutAssignmentRow,
+  SiteLayoutAssignment,
+} from "./site-layout-assignment-db-types";
+export { mapSiteLayoutAssignmentRow } from "./site-layout-assignment-db-types";
+
+// Reusable component / site layout assignment pure helpers (no server-only)
+export type { ReusableComponentLayoutValidation } from "./reusable-component-helpers";
+export {
+  normalizeReusableComponentName,
+  normalizeReusableComponentCategory,
+  isValidReusableComponentName,
+  isValidReusableComponentCategory,
+  isValidReusableComponentStatus,
+  isValidSiteLayoutSlot,
+  isValidSiteLayoutAssignmentScope,
+  normalizeAssignmentRouteBase,
+  isValidAssignmentRouteBase,
+  isValidAssignmentPriority,
+  validateReusableComponentLayoutJson,
+} from "./reusable-component-helpers";

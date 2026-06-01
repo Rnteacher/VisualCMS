@@ -25,7 +25,8 @@ export type WidgetType =
   | "button"
   | "dynamicField"
   | "nav"
-  | "cards";
+  | "cards"
+  | "componentInstance";
 
 // ---------------------------------------------------------------------------
 // Section settings
@@ -231,6 +232,31 @@ export type NavWidgetProps = {
 };
 
 /**
+ * Props for the `componentInstance` widget.
+ *
+ * A component instance places a reusable component SOURCE into a page as a
+ * single, read-only outer grid item. The host page holds only this reference
+ * (`componentId`); the actual inner layout is resolved from the
+ * `reusable_components` table at render time.
+ *
+ * Phase X3 scope (MVP):
+ *   - No overrides.
+ *   - No version pinning (always renders the current source).
+ *   - Inner widgets are NOT editable from the host page.
+ *   - The component editor route is deferred to Phase X4.
+ *
+ * `label` is an optional author-supplied display name shown in the editor canvas
+ * and inspector as a fallback when the referenced component cannot be resolved.
+ * It is NOT rendered publicly.
+ */
+export type ComponentInstanceWidgetProps = {
+  /** UUID of the `reusable_components` row to render. */
+  componentId?: string;
+  /** Optional editor-only label for display in the canvas / inspector. */
+  label?: string;
+};
+
+/**
  * Props for the `dynamicField` atomic widget.
  *
  * The field connection lives in `content_template_bindings` (propPath="value").
@@ -265,6 +291,7 @@ export type WidgetPropsByType = {
   dynamicField: DynamicFieldWidgetProps;
   nav: NavWidgetProps;
   cards: CardsWidgetProps;
+  componentInstance: ComponentInstanceWidgetProps;
 };
 
 // ---------------------------------------------------------------------------

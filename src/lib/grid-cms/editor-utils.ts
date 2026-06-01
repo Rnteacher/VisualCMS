@@ -15,6 +15,7 @@ import type {
   BreakpointName,
   ButtonWidgetProps,
   CardsWidgetProps,
+  ComponentInstanceWidgetProps,
   CtaWidgetProps,
   DynamicFieldWidgetProps,
   GridPageLayout,
@@ -49,7 +50,8 @@ export type WidgetPartialProps =
   | Partial<ButtonWidgetProps>
   | Partial<DynamicFieldWidgetProps>
   | Partial<NavWidgetProps>
-  | Partial<CardsWidgetProps>;
+  | Partial<CardsWidgetProps>
+  | Partial<ComponentInstanceWidgetProps>;
 
 export function findWidgetById(
   layout: GridPageLayout,

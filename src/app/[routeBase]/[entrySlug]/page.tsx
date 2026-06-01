@@ -32,9 +32,16 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { ThemeVariables } from "@/components/theme/ThemeVariables";
 import { getSiteTheme } from "@/lib/cms/site-theme";
-import { resolveMediaAssets } from "@/lib/cms/media-resolve";
+import {
+  collectMediaAssetIds,
+  collectMediaAssetIdsFromSections,
+  resolveMediaAssetsByIds,
+} from "@/lib/cms/media-resolve";
 import { resolvePageBindingsForEntry } from "@/lib/cms/content-binding-resolver";
-import { GridPageRenderer } from "@/lib/grid-cms/renderer/GridPageRenderer";
+import { resolveReusableComponents } from "@/lib/cms/reusable-components";
+import { resolveSiteLayoutSlotsForPage } from "@/lib/cms/site-layout-assignments";
+import { SiteLayoutComposition } from "@/lib/grid-cms/renderer/SiteLayoutComposition";
+import { collectReusableComponentIds } from "@/lib/grid-cms/component-instance-ids";
 import { getActiveSingleTemplateByRouteBase } from "@/lib/cms/content-templates";
 import { getPublishedPageById } from "@/lib/cms/pages";
 import { getContentEntryBySlugAndContentTypeId } from "@/lib/cms/content-entries";
@@ -158,10 +165,32 @@ export default async function SingleEntryPage({ params }: Props) {
     layout = resolved.layout as GridPageLayout;
   }
 
-  // ── Step 6: resolve media assets + theme (parallel) ──────────────────────
-  const [theme, mediaAssets] = await Promise.all([
+  // ── Step 6: resolve theme, page componentInstances, and header/footer slots
+  // Slot resolution uses the routeBase + content type + template page context.
+  const componentIds = collectReusableComponentIds(layout);
+  const [theme, reusableComponents, slots] = await Promise.all([
     getSiteTheme(SITE_SLUG),
-    resolveMediaAssets(layout),
+    resolveReusableComponents(componentIds),
+    resolveSiteLayoutSlotsForPage({
+      siteSlug: SITE_SLUG,
+      pageId: page.id,
+      routeBase: template.routeBase,
+      contentTypeId: template.contentTypeId,
+    }),
+  ]);
+
+  // Collect media IDs from header + page + footer + resolved page components.
+  const mediaAssets = await resolveMediaAssetsByIds([
+    ...(slots.header
+      ? collectMediaAssetIdsFromSections(slots.header.layoutJson)
+      : []),
+    ...collectMediaAssetIds(layout),
+    ...(slots.footer
+      ? collectMediaAssetIdsFromSections(slots.footer.layoutJson)
+      : []),
+    ...Object.values(reusableComponents).flatMap((component) =>
+      collectMediaAssetIdsFromSections(component.layoutJson),
+    ),
   ]);
 
   // ── Step 7: render ────────────────────────────────────────────────────────
@@ -171,7 +200,13 @@ export default async function SingleEntryPage({ params }: Props) {
         <header className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
           <h1 className="text-4xl font-bold tracking-normal">{entry.title}</h1>
         </header>
-        <GridPageRenderer layout={layout} mediaAssets={mediaAssets} />
+        <SiteLayoutComposition
+          layout={layout}
+          mediaAssets={mediaAssets}
+          reusableComponents={reusableComponents}
+          headerSections={slots.header?.layoutJson}
+          footerSections={slots.footer?.layoutJson}
+        />
       </main>
     </ThemeVariables>
   );

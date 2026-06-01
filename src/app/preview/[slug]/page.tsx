@@ -2,9 +2,16 @@ import { connection } from "next/server";
 import { ThemeVariables } from "@/components/theme/ThemeVariables";
 import { getPublishedPageBySlug } from "@/lib/cms/pages";
 import { getSiteTheme } from "@/lib/cms/site-theme";
-import { resolveMediaAssets } from "@/lib/cms/media-resolve";
+import {
+  collectMediaAssetIds,
+  collectMediaAssetIdsFromSections,
+  resolveMediaAssetsByIds,
+} from "@/lib/cms/media-resolve";
 import { resolvePageBindingsForEntry } from "@/lib/cms/content-binding-resolver";
-import { GridPageRenderer } from "@/lib/grid-cms/renderer/GridPageRenderer";
+import { resolveReusableComponents } from "@/lib/cms/reusable-components";
+import { resolveSiteLayoutSlotsForPage } from "@/lib/cms/site-layout-assignments";
+import { SiteLayoutComposition } from "@/lib/grid-cms/renderer/SiteLayoutComposition";
+import { collectReusableComponentIds } from "@/lib/grid-cms/component-instance-ids";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
 
@@ -74,11 +81,30 @@ export default async function PreviewPage({
     layout = resolved.layout as GridPageLayout;
   }
 
-  // Resolver runs BEFORE resolveMediaAssets so media bindings can be added
-  // in a later phase without changing this ordering.
-  const [theme, mediaAssets] = await Promise.all([
+  // Collect page-level componentInstance IDs, resolve those components, and
+  // resolve the assigned header/footer slot components (Phase X5) — all in
+  // parallel with the theme load.
+  const componentIds = collectReusableComponentIds(layout);
+
+  const [theme, reusableComponents, slots] = await Promise.all([
     getSiteTheme("local-site"),
-    resolveMediaAssets(layout),
+    resolveReusableComponents(componentIds),
+    resolveSiteLayoutSlotsForPage({ siteSlug: "local-site", pageId: page.id }),
+  ]);
+
+  // Collect media IDs from header + page + footer + resolved page components,
+  // then resolve them once into a single shared map.
+  const mediaAssets = await resolveMediaAssetsByIds([
+    ...(slots.header
+      ? collectMediaAssetIdsFromSections(slots.header.layoutJson)
+      : []),
+    ...collectMediaAssetIds(layout),
+    ...(slots.footer
+      ? collectMediaAssetIdsFromSections(slots.footer.layoutJson)
+      : []),
+    ...Object.values(reusableComponents).flatMap((component) =>
+      collectMediaAssetIdsFromSections(component.layoutJson),
+    ),
   ]);
 
   return (
@@ -87,7 +113,13 @@ export default async function PreviewPage({
         <header className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
           <h1 className="text-4xl font-bold tracking-normal">{page.title}</h1>
         </header>
-        <GridPageRenderer layout={layout} mediaAssets={mediaAssets} />
+        <SiteLayoutComposition
+          layout={layout}
+          mediaAssets={mediaAssets}
+          reusableComponents={reusableComponents}
+          headerSections={slots.header?.layoutJson}
+          footerSections={slots.footer?.layoutJson}
+        />
       </main>
     </ThemeVariables>
   );

@@ -5,6 +5,649 @@ Current state lives in [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ---
 
+## Session 182 — Phase X5.6A: Unified Component Model Reframing (Docs-Only)
+
+**Date:** 2026-06-01
+**Phase:** X5.6A — conceptual/product-model correction, documentation only
+
+### Goal
+
+Correct the product/conceptual model after X2–X6 and the X5.5 global nav/footer
+migration. The owner clarified that pages and reusable components (and section
+patterns and site layout assignments) were separated too strongly: at the
+user/editor level, pages, sections, heroes, CTAs, cards, forms, headers, footers,
+single/archive templates, and custom blocks should all be treated as one family
+of **typed design units** edited in **one editor** in different contexts. Also
+record future-facing awareness of multiple projects/sites and a shared/workspace
+component library — without implementing either now.
+
+### Constraints honored
+
+Docs-only. No application code, DB migrations, routes, widgets, schema, renderer,
+editor, data changes, or packages. X5.5 global slots not rolled back; no manual
+nav/footer reinserted; no DB tables merged; no multi-project/sharing built.
+
+### Changes
+
+- **Created `docs/unified-component-model-plan.md`** — 17 sections: Purpose; Owner
+  clarification; Current technical model (pages.layout, reusable_components.
+  layout_json, section_patterns.section_json, site_layout_assignments,
+  componentInstance, SiteLayoutComposition — what works / what feels wrong);
+  Target product model (`DesignUnit` terminology chosen over `SiteComponent` /
+  `ComponentUnit`, with type-varying settings); What remains true (all hard
+  invariants preserved); Revised page↔component relationship; Revised reusable-
+  component↔section-pattern relationship ("insert linked" vs "insert copy");
+  Revised header/footer model (assignment settings inside the unit's own settings;
+  `/admin/site-layout` as overview only; locked slots visible in editor); Future
+  multi-project + shared/workspace library model (project/workspace/shared scoping
+  tiers; `site_id` as a future project boundary); Main creation/home screen
+  implications (typed quick-create tiles, one library with filters); Editor
+  experience implications (one editor shell, context-varying settings, no nested
+  active RGL); Recursion/containment rules (no self/indirect cycles, bounded depth
+  generalizing the depth-1 `componentInstance` cap, type containment constraints,
+  resolver cycle-skipping, editor-time prevention); Migration implications (keep
+  tables, defer consolidation, no rollback); Recommended sequence
+  (X5.6B → X7A → X7B → X7C → X7D, plus deferred futures); What NOT to do next;
+  Open questions (13); Recommendation.
+- **Updated `docs/state/PROJECT_STATE.md`** — header line (session 182), concise
+  Current Phase note for X5.6A, and revised Next Recommended Step pointing at
+  X5.6B.
+- **Updated `docs/state/SESSION_ARCHIVE.md`** — this entry.
+
+### Key conceptual outcome
+
+The engine/storage is sound and stays; only the over-separated *framing* is
+corrected. Pages, components, templates, headers, footers, and blocks become one
+family of typed design units edited in one editor. Header/footer assignment is a
+property of the unit, not a separate admin product. `site_id` is treated as a
+future project boundary, not a permanent singleton. Multi-project and shared
+component library are recorded as direction only and explicitly deferred.
+
+### Validation
+
+Docs-only — `git diff -- docs/unified-component-model-plan.md
+docs/state/PROJECT_STATE.md docs/state/SESSION_ARCHIVE.md` confirms only the three
+intended documentation files changed. No code, scans, or build required.
+
+### Next Step Recommendation
+
+**Phase X5.6B** — editor/admin UX alignment: show global header/footer as locked
+slots in the page editor; reframe `/admin/site-layout` as an overview/debug
+surface; align `/admin/components/[componentId]` as "same editor, different
+context." Then X7A (unified creation/library screen). Multi-project and shared
+component library remain deferred.
+
+---
+
+## Session 181 — Phase X5.5: Global Nav/Footer Slots Migration
+
+**Date:** 2026-06-01
+**Phase:** X5.5 — controlled data/runtime migration + QA validation
+
+### Goal
+
+Migrate the four real Chamama pages (`home-draft`, `about`, `projects`, `contact`) from manuals nav/footer sections to all-scoped global site layout slots. Establish active `scope="all"` layout assignments, safely strip manual section duplicates, verify precedence overrides on the scratch page, and confirm strict Next.js build health.
+
+### Implementation
+
+- **Backup first (Part A & B):** Retrieved the current layouts for all target pages and saved them to a raw backup file: `tmp/x5-5-before-global-slots-backup.json`. Confirmed Section 0 is manual nav and final section is manual footer on all pages. Verified no raw RGL keys exist.
+- **Global Reusable Components (Part C & D):** Created, validated (via `validateReusableComponentLayoutJson`), and published:
+  - `Header — החממה — Global` (`0b73989b-ebbf-4e9d-b6ef-6939f80271af`) containing a clean, responsive `nav` widget with previews cross-page navigation links.
+  - `Footer — החממה — Global` (`30154f99-41b3-46ff-8765-ad1515e20c2d`) containing a `heading` ("החממה") and a preview-aligned richText menu structure.
+- **Site Layout Assignments (Part E):** Created active `scope="all"` assignments at priority `100`:
+  - Slot: `header` ➡️ `Header — החממה — Global` (`914fdd6e-ab66-4345-8171-2c1a9f55a214`)
+  - Slot: `footer` ➡️ `Footer — החממה — Global` (`aeea8705-917f-4633-9f35-c966e7c3ca89`)
+- **Duplication Check (Part F):** Ran a diagnostic script (`tmp/test-duplication.ts`) confirming global slots render concurrently with manual body nav/footers before removal.
+- **Manual Section Removal (Part G):** Safely stripped Section 0 (nav) and the final section (footer) from all four real pages in the database. Saved layouts and kept them `published`. Target section counts successfully decreased by 2:
+  - `contact`: 6 ➡️ 4 sections
+  - `home-draft`: 7 ➡️ 5 sections
+  - `about`: 8 ➡️ 6 sections
+  - `projects`: 7 ➡️ 5 sections
+- **Post-Migration QA (Part H):** Ran a verification script (`tmp/post-migration-qa.ts`) confirming:
+  - All previews return `200 OK` with zero RGL or runtime errors.
+  - Global `header` and `footer` render exactly once responsive-wise (taking into account Next.js three-breakpoint rendering and RSC inline script payload).
+  - Page body content, custom anchors, card items, images, and contact tel/mailto links are fully intact and functional.
+  - Scratch page (`component-instance-scratch`) page-scoped assignments correctly override the global assignments (precedence check passed).
+- **Rollback Safety (Part J):** Created an absolute rollback script `tmp/x5-5-rollback.ts` that reverts the layout changes and deactivates global assignments.
+- **Clean Repository:** Removed all temporary diagnostic scripts.
+
+### Code Validation (Part K)
+
+- `npx next typegen`: Completed successfully.
+- `npx tsc --noEmit`: Completed with **0 errors**.
+- `npm run build`: Optimization build completed cleanly with all routes compiled.
+- Automated scans: Hebrew scan clean, RGL boundary scan clean, package diff clean.
+- Resolver assertions: `site-layout-assignment-resolve.assertions.ts` run via tsx, **29/29 assertions passed**.
+
+### Files Created / Updated
+
+| File | Action |
+|------|--------|
+| `docs/global-nav-footer-migration.md` | Created |
+| `tmp/x5-5-before-global-slots-backup.json` | Created (Page backup JSON) |
+| `tmp/x5-5-rollback.ts` | Created (Rollback script) |
+| `docs/state/PROJECT_STATE.md` | UpdatedCurrent Phase + header |
+| `docs/state/SESSION_ARCHIVE.md` | This entry |
+
+### Next Step Recommendation
+
+Option (A) Phase 6AT staff/team page; Option (B) Phase X7 component/assignment UX polish; Option (C) pause for product owner review of the fully integrated four-page site.
+
+---
+
+## Session 180 — Phase X6-QA: Site Layout Assignment UI QA
+
+**Date:** 2026-06-01
+**Phase:** X6-QA — QA + validation + previews, no code changes
+
+### Goal
+
+Verify the `/admin/site-layout` UI in an authenticated browser session/programmatic environment, run automated baselines and scans, test high precedence override slots composition, test safe creation/deactivation flows, and verify public preview regression safety.
+
+### Implementation
+
+This was a 100% QA session with **no code changes** in the codebase. All tests successfully passed.
+
+- **Precedence Layout Resolution:** Verified `/preview/component-instance-scratch` correctly composes active header and footer slots around the page contents with the correct rendered Hebrew text ("X5 כותרת עליונה מוקצית", "X5 כותרת תחתונה מוקצית").
+- **Real-Page Isolation QA:** Verified that all four real Chamama website pages (`home-draft`, `about`, `projects`, `contact`) are safely isolated from slot composition and render their manual navigation bar and footer perfectly.
+- **Simulated Form Validation & Precedence Override:** Programmatically simulated creating a safe page-scoped test assignment with priority `200`. Fetching the scratch page preview confirmed that the higher priority slot assignment successfully overrode the original slot assignment (precedence victory).
+- **Soft Deactivation Flow:** Verified soft deactivation by calling `deactivateSiteLayoutAssignment` on the test assignment. Scratch preview correctly restored the original `X5 Header — QA` component.
+- **Final DB Sanity:** Verified that 0 active `scope="all"` assignments exist, 0 assignments target real pages, and any temporary test assignment created during QA is safely deactivated.
+- **Types & Build Baselines:**
+  * `npx next typegen`: Completed successfully.
+  * `npx tsc --noEmit`: Completed successfully with 0 type errors.
+  * `npm run build`: Production bundle built successfully with 0 errors and all dynamic/static routes compiled.
+  * 165/165 assertions passed across all 6 typescript test suites.
+  * Hebrew scan: Verified 0 matches outside `src/lib/i18n/he.ts`.
+  * RGL boundary & full scans: Verified 0 matches in public/preview/schema boundaries.
+
+### Next Step
+
+Recommended next step: **Phase X5.5 — migrate real-page manual nav/footer to `all`-scoped slot components** (requires owner approval, removes per-page manual components). Alternatively, continue with **Phase X7 component/assignment UX polish** or resume real page building.
+
+---
+
+## Session 179 — Phase X6: Site Layout Assignment UI
+
+**Date:** 2026-06-01
+**Phase:** X6 — admin UI for header/footer slot assignments
+
+### Trigger
+
+X5/X5-QA completed the runtime slot resolver and confirmed page-scoped QA assignments work. All assignment management still required DB scripts or the Supabase admin panel. X6 adds a minimal protected admin UI.
+
+### Work done
+
+**Hebrew strings (`src/lib/i18n/he.ts`):** added `he.admin.siteLayout` — all labels for the admin page, assignments table, component list, create form, scope options, safety warning, status badges.
+
+**Route handlers:**
+- `GET /admin/site-layout/assignments` — lists all assignments (active + inactive) for `local-site`.
+- `POST /admin/site-layout/assignments` — creates assignment; validates component published + not archived before delegating to `createSiteLayoutAssignment`.
+- `POST /admin/site-layout/assignments/[assignmentId]/deactivate` — calls `deactivateSiteLayoutAssignment`.
+
+**Client components:**
+- `DeactivateAssignmentButton` — POSTs to deactivate route, `router.refresh()` on success.
+- `CreateAssignmentForm` — controlled form with conditional target field per scope, safety warning for `scope=all`, POST to create route, `router.refresh()` on success.
+
+**Admin page `src/app/admin/site-layout/page.tsx`:**
+- `force-dynamic`, server-rendered.
+- Loads assignments (incl. inactive) + published components in parallel.
+- Shows: (1) assignments table with deactivate button, (2) components list with editor links, (3) create form.
+
+### QA (39/39 checks)
+
+- No active `scope=all` assignments.
+- No active assignments targeting real pages.
+- Scratch page still has active header + footer assignments (page-scoped), both components published+valid.
+- `GET /admin/site-layout/assignments` route exists (200 or 3xx).
+- `/preview/component-instance-scratch`: HTTP 200, header before page before footer, componentInstance renders, no RGL/errors/credentials.
+- All 4 real pages: HTTP 200, no X5 QA header/footer injected, no RGL, no errors.
+
+Browser QA not performed (OAuth not refreshed). Route-level and DB checks confirmed all behavior.
+
+### Validation
+
+`npx next typegen` ✅, `npx tsc --noEmit` ✅, `npm run build` ✅. Hebrew scan ✅ (fixed one raw string in form and one in page). RGL scans ✅. Package diff ✅ none. No migration.
+
+### Files created / updated
+
+| File | Action |
+|------|--------|
+| `src/lib/i18n/he.ts` | Updated — `siteLayout` section |
+| `src/app/admin/site-layout/page.tsx` | Created |
+| `src/app/admin/site-layout/assignments/route.ts` | Created |
+| `src/app/admin/site-layout/assignments/[assignmentId]/deactivate/route.ts` | Created |
+| `src/components/admin/site-layout/DeactivateAssignmentButton.tsx` | Created |
+| `src/components/admin/site-layout/CreateAssignmentForm.tsx` | Created |
+| `docs/site-layout-assignment-ui.md` | Created |
+| `docs/state/PROJECT_STATE.md` | Updated |
+| `docs/state/SESSION_ARCHIVE.md` | This entry |
+
+### What is NOT in this phase
+
+No migration, no packages, no renderer changes, no RGL changes, no real-page nav/footer migration, no component creation UI, no `scope=all` QA assignment, no inline component preview on the assignments page.
+
+### Recommendation
+
+(A) X6-QA browser QA of `/admin/site-layout`; (B) X5.5 migrate real-page manual nav/footer to `all`-scoped slot components (needs owner approval); (C) X7 polish; (D) pause component work.
+
+---
+
+## Session 178 — Phase X5-QA: Header/Footer Assignment Resolver QA
+
+**Date:** 2026-06-01
+**Phase:** X5-QA — browser/public QA, assignment sanity, no feature work
+
+### Goal
+
+Verify the Phase X5 site layout assignment resolver in browser/public contexts, confirm scratch-scoped header/footer composition, and ensure the four real Chamama pages remain unaffected. No assignment UI, picker UI, migrations, packages, schema changes, RGL changes, real-page migration, or all-site assignments.
+
+### Automated validation
+
+- `npx next typegen`: passed.
+- `npx tsc --noEmit`: passed.
+- `npm run build`: passed.
+- All `src/**/*.assertions.ts` suites passed, including `site-layout-assignment-resolve.assertions.ts` (29 assertions).
+- Hebrew scan: no matches outside `src/lib/i18n/he.ts`.
+- RGL boundary scan: no public/preview/schema matches.
+- RGL full-presence scan: only `GridVisualSectionEditor.tsx`.
+- Package diff and migration diff: no changes from this QA pass.
+
+### Public/browser QA
+
+- `/preview/component-instance-scratch` opened in browser and returned HTTP 200.
+- Assigned header content rendered before page content, assigned footer content rendered after page content.
+- DOM markers present and ordered: `data-site-layout-slot="header"` → `"page"` → `"footer"`.
+- Existing scratch page `componentInstance` content still rendered.
+- No RGL marker, runtime error marker, or credential leakage marker.
+
+### Real-page regression
+
+Fetched `/preview/home-draft`, `/preview/about`, `/preview/projects`, and `/preview/contact`.
+
+- All returned HTTP 200.
+- No X5 QA header or footer text appeared.
+- Existing manual nav/footer signals remained.
+- Existing media/card signals remained where expected.
+- Real pages had only the page slot wrapper, no injected header/footer wrappers.
+- No duplicate header/footer, RGL marker, runtime error marker, or credential leakage marker.
+
+### Assignment DB sanity
+
+A temporary read-only script verified:
+
+- Exactly two active site layout assignments exist.
+- Both X5 QA assignments are page-scoped to `component-instance-scratch` (`0b0e1c2f-259e-405b-8aa5-1b9720122631`).
+- No active `scope='all'` assignments exist.
+- No active assignment targets `home-draft`, `about`, `projects`, or `contact`.
+- `X5 Header — QA` and `X5 Footer — QA` are published, unarchived, and pass `validateReusableComponentLayoutJson`.
+- Temporary script was deleted after running.
+
+### Authenticated admin smoke
+
+Authenticated Chrome opened both X5 component editor routes and the scratch page editor without login redirect:
+
+- `/admin/components/ed01da09-27e9-438b-991b-140533be60b1`
+- `/admin/components/b04aa9ed-1bc4-49cb-b214-664deeffbb78`
+- `/admin/pages/0b0e1c2f-259e-405b-8aa5-1b9720122631/editor`
+
+All showed expected editor UI and no console warnings/errors. No edits were made.
+
+### Changes
+
+No application source bugfixes were required. Updated `docs/state/PROJECT_STATE.md` and this archive entry only.
+
+### Next Step
+
+Owner decision: **X6 assignment UI + component picker/list**, **X5.5 migrate real-page nav/footer to all-scoped slots**, pause component work for editor/media UX, or continue real-page building.
+
+---
+
+## Session 177 — Phase X5: Header/Footer Assignment Resolver
+
+**Date:** 2026-05-31
+**Phase:** X5 — site layout slot resolver + composition layer
+
+### Trigger
+
+X2 created `site_layout_assignments`; X3/X4 made reusable components renderable and editable. X5 adds the runtime layer that resolves the header/footer reusable component assigned to a page and composes assigned-header + page + assigned-footer around public rendering. No editor UI, no real-page changes.
+
+### Work done
+
+**Pure resolver (`src/lib/content-engine/site-layout-assignment-resolve.ts`):**
+- `SiteLayoutAssignmentContext { pageId?, routeBase?, contentTypeId? }`.
+- `assignmentMatchesContext(assignment, context)` — scope→target matching.
+- `compareSiteLayoutAssignmentPrecedence(a, b)` — scope precedence (page>content_type>route_base>all), then higher priority, then newer createdAt.
+- `orderSiteLayoutAssignmentCandidates(assignments, slot, context)` — filters active+slot+matching, returns precedence-sorted candidates. Pure, non-mutating.
+
+**Precedence decision:** kept **higher priority wins** for consistency with X2's shipped migration comment and `getActiveSiteLayoutAssignmentsForSlot` (`priority desc`). The X5 brief recommended "lower wins" but marked it choose-and-document; documented the deviation in `site-layout-assignment-resolver.md` §3.
+
+**Server resolver (`resolveSiteLayoutSlotsForPage` in `src/lib/cms/site-layout-assignments.ts`):**
+- Loads active assignments for the site (one query).
+- Batch-resolves referenced components via `resolveReusableComponents` (published + non-archived + layout-validated).
+- For each slot: orders candidates (pure helper), picks first whose component is in the validated map — skipping unusable top candidates.
+- Returns `ResolvedSiteLayoutSlots { header?, footer? }`. Never throws (returns `{}` on DB error).
+
+**Composition renderer (`src/lib/grid-cms/renderer/SiteLayoutComposition.tsx`):**
+- Renders `data-site-layout-slot="header"` / `"page"` / `"footer"` divs.
+- Header/footer rendered via `GridPageRenderer` (wrapping `GridSection[]` into `{version:1, sections}`) with an **empty** `reusableComponents` map → nested componentInstances in slots render nothing (one-level cap). RGL-free.
+- Shared `mediaAssets` passed to all three layers.
+
+**Route integration:**
+- `/preview/[slug]`: resolves slots with `{ siteSlug, pageId }`; collects media from header+page+footer+page-components; renders `SiteLayoutComposition`.
+- `/[routeBase]/[entrySlug]`: resolves slots with `{ siteSlug, pageId, routeBase, contentTypeId }` (full scope context); same media collection + composition.
+
+### QA (scratch-scoped only)
+
+Temporary script (deleted after run): created `X5 Header — QA` (`ed01da09-27e9-438b-991b-140533be60b1`) + `X5 Footer — QA` (`b04aa9ed-1bc4-49cb-b214-664deeffbb78`), both published, and **page-scoped** header/footer assignments targeting only `component-instance-scratch` (`0b0e1c2f-…`). **37/37 checks:**
+- Scratch `/preview/component-instance-scratch`: HTTP 200; header content before page content; footer after; slot markers ordered (header<page<footer); page componentInstance ("רכיב CTA לדוגמה") still renders; no RGL / credentials / error markers.
+- Real pages home-draft/about/projects/contact: all HTTP 200; no X5 QA header/footer injected (page-scoped isolation confirmed); no RGL / error markers.
+
+QA assignments left in DB (page-scoped to scratch → no effect on real pages). No `all`-scoped assignment created (would duplicate chrome on real pages, which keep their manual nav/footer).
+
+### Assertions / validation
+
+- New `site-layout-assignment-resolve.assertions.ts`: **29 assertions pass** (matching, precedence, ordering, inactive-ignored, no-mutation).
+- All existing suites pass; `npx next typegen` ✅, `npx tsc --noEmit` ✅, `npm run build` ✅.
+- Hebrew scan ✅ (no new strings — composition uses data attributes); RGL full-presence ✅ (editor only); RGL boundary ✅; package diff ✅ none; no new migration (X2 schema sufficient).
+
+### Files created / updated
+
+| File | Action |
+|------|--------|
+| `src/lib/content-engine/site-layout-assignment-resolve.ts` | Created (pure resolver) |
+| `src/lib/content-engine/site-layout-assignment-resolve.assertions.ts` | Created (29) |
+| `src/lib/cms/site-layout-assignments.ts` | Updated — `resolveSiteLayoutSlotsForPage` + types |
+| `src/lib/grid-cms/renderer/SiteLayoutComposition.tsx` | Created |
+| `src/app/preview/[slug]/page.tsx` | Updated — slot resolve + composition |
+| `src/app/[routeBase]/[entrySlug]/page.tsx` | Updated — slot resolve + composition |
+| `docs/site-layout-assignment-resolver.md` | Created |
+| `docs/state/PROJECT_STATE.md` | Updated |
+| `docs/state/SESSION_ARCHIVE.md` | This entry |
+
+### What is NOT in this phase
+
+No assignment UI / picker, no component list/picker, no migration, no packages, no RGL changes, no nested active RGL, no real-page nav/footer conversion, no host-page mutation, no Chamama-specific engine behavior.
+
+### Recommendation
+
+X5-QA (browser) if a session is available; then X6 assignment UI + component picker; or migrate real-page manual nav/footer to `all`-scoped slot components (needs owner approval — changes real-page composition).
+
+---
+
+## Session 176 — Phase X4-QA: Component Editor & Component Instance QA
+
+**Date:** 2026-05-31
+
+### Goal
+
+Verify Phase X4 end-to-end in an authenticated browser session and fix only scoped bugs found during QA.
+
+### QA Results
+
+- **Automated baseline:** `npx next typegen`, `npx tsc --noEmit`, and `npm run build` passed. All `src/**/*.assertions.ts` suites passed. Hebrew scan found no matches outside `src/lib/i18n/he.ts`. RGL boundary scan found no public/preview/schema matches; full RGL scan remained limited to `GridVisualSectionEditor.tsx`. Package diff was clean; no new migrations were added in this QA pass.
+- **Component editor route:** Authenticated Chrome opened `/admin/components/d1653608-8cd7-4980-a8a0-466230201bf3` without redirect. Component name/status/category/version rendered. Inner source widgets were selectable/editable. Heading text was changed to `רכיב CTA לדוגמה QA`, saved, refreshed, and persisted. Component version incremented to `2`. DB validation confirmed component `layout_json` is valid and contains no raw `x/y/w/h`.
+- **Scratch page editor:** Authenticated Chrome opened `/admin/pages/0b0e1c2f-259e-405b-8aa5-1b9720122631/editor`. The `componentInstance` preview rendered component content in the canvas. Click/double-click on inner content selected only the outer component instance; no inner heading/text editor appeared. Drag and resize moved/resized only the outer RGL item. Inspector showed component ID, label, resolved component name, and source-editor link. Save, publish, and refresh passed with no complete-breakpoint warnings or console errors.
+- **Public preview and regressions:** `/preview/component-instance-scratch`, `/preview/home-draft`, `/preview/about`, `/preview/projects`, and `/preview/contact` all returned HTTP 200. Public HTML stayed RGL-free, had no runtime error markers, no credential leakage markers, and real pages retained nav/footer/media signals. Scratch preview contained the updated component heading.
+- **Programmatic DB/layout QA:** A temporary read-only script verified the QA component, scratch page layout, componentInstance reference, canonical placements, complete desktop/tablet/mobile layouts, unique widget IDs, zero raw RGL keys, no host/component media IDs, and public preview content. The script was deleted after running.
+
+### Changes
+
+No application source bugfixes were required. Documentation was updated in `docs/state/PROJECT_STATE.md` and this archive. QA intentionally updated the QA component heading and scratch-page placement/version through the editor workflows.
+
+### Next Step
+
+Owner decision: **X5 header/footer assignment resolver**, **X4.5 component picker/list UX**, pause component work for media/editor UX, or continue real-page building.
+
+---
+
+## Session 174 — Phase X3: componentInstance Widget Foundation
+
+**Date:** 2026-05-31
+**Phase:** X3 — widget schema, resolution pipeline, renderer integration, editor integration, QA
+
+### Trigger
+
+Phase X2 created the DB/type/helper foundation for reusable components. X3 adds the runtime layer so a component can actually be placed in a page and rendered publicly.
+
+### Work done
+
+**Schema changes (`src/lib/grid-cms/schema.ts`):**
+- `"componentInstance"` added to `WidgetType`.
+- `ComponentInstanceWidgetProps { componentId?: string; label?: string }` added.
+- `WidgetPropsByType` updated.
+
+**i18n (`src/lib/i18n/he.ts`):** `widgetLabels.componentInstance`, `widgetDefaults.componentInstanceLabel`, `widgetEditor.componentInstance` (componentIdLabel, componentIdPlaceholder, labelInputLabel, readonlyNote, missingNote).
+
+**Widget registry (`widgets.ts`):** `componentInstance` entry — full-width (colSpan 12, rowSpan 4), minColSpan 2, maxRowSpan 20, no background/animate/link capabilities.
+
+**Pure helper (`src/lib/grid-cms/component-instance-ids.ts`):** `collectReusableComponentIds(layout: GridPageLayout): string[]` — walks widgets, collects unique non-empty `componentId` values from `componentInstance` widgets, deduplicates.
+
+**DB types:** `ReusableComponentMap = Record<string, ReusableComponent>` added to `reusable-component-db-types.ts`.
+
+**Server helper (`src/lib/cms/reusable-components.ts`):** `resolveReusableComponents(componentIds: string[]): Promise<ReusableComponentMap>` — queries `reusable_components` for published+non-archived rows, validates each with `validateReusableComponentLayoutJson`, skips invalid. Re-exports `ReusableComponentMap` type.
+
+**New renderer (`src/lib/grid-cms/renderer/widgets/ComponentInstanceWidget.tsx`):** Renders component `layoutJson` (GridSection[]) read-only inside the widget cell. Uses `ComponentSectionRenderer` (mirrors `SectionRenderer` but without `<section>` tag/anchorId). Depth guard: `depth >= 1` → renders nothing. Missing component → renders nothing. No RGL.
+
+**Renderer updates:**
+- `WidgetRenderer.tsx`: accepts `reusableComponents?: ReusableComponentMap` + `depth?: number`; handles `componentInstance` case by calling `ComponentInstanceWidget`.
+- `SectionRenderer.tsx`: accepts + threads `reusableComponents` prop; passes `depth={0}`.
+- `GridPageRenderer.tsx`: accepts + threads `reusableComponents` prop.
+
+**Preview routes updated:**
+- `src/app/preview/[slug]/page.tsx`: calls `collectReusableComponentIds` + `resolveReusableComponents` alongside media resolution (parallel); passes map to `GridPageRenderer`.
+- `src/app/[routeBase]/[entrySlug]/page.tsx`: same pattern added.
+
+**Editor integration:**
+- `ComponentInstanceContentEditor.tsx` (new): componentId text input, label input, read-only/missing notes.
+- `WidgetPropsEditor.tsx`: `componentInstance` case.
+- `EditorLeftSidebar.tsx`: palette entry with distinct icon.
+- `SectionEditorPanel.tsx`: WIDGET_LABELS entry.
+- `GridVisualSectionEditor.tsx`: narrowed `button.label` type check to `typeof === "string"` (avoids false TS error from optional label in ComponentInstanceWidgetProps).
+
+**editor-utils.ts**: `ComponentInstanceWidgetProps` added to `WidgetPartialProps` union; import added.
+
+**editor-utils.assertions.ts**: `componentInstance` added to WIDGET_TYPES loop.
+
+### QA
+
+Created via DB script (deleted after run):
+- QA component `d1653608-8cd7-4980-a8a0-466230201bf3` "CTA reusable component — QA" (status:published, heading+text+button, no media).
+- Scratch page `0b0e1c2f-259e-405b-8aa5-1b9720122631` (slug: `component-instance-scratch`), section with `componentInstance` widget referencing QA component.
+- 13/13 QA checks: component layout validates, DB insert + defaults, round-trip componentId, `/preview/component-instance-scratch` HTTP 200, no RGL, component heading in HTML, no credentials.
+
+### Assertions / validation
+
+- New `component-instance-ids.assertions.ts`: **17 assertions pass**.
+- `editor-utils.assertions.ts`: passes (componentInstance added to WIDGET_TYPES loop).
+- All existing assertion suites: pass.
+- `npx tsc --noEmit` ✅ 0 errors; `npm run build` ✅ clean.
+- Hebrew scan ✅; RGL full presence ✅ (only GridVisualSectionEditor.tsx); RGL boundary ✅; package diff ✅ none; no migration added.
+
+### Known limitations (documented in component-instance-widget-foundation.md)
+
+- No component editor (Phase X4).
+- No canvas preview of component content in editor (deferred to X4).
+- Component media assets not resolved (use media-free components until extended).
+- Draft components not publicly rendered (intentional).
+- No overrides (Phase X6).
+- No global slot resolution (Phase X5).
+- `componentId` input is plain text (no picker UI until protected JSON route exists).
+
+### Files created / updated
+
+| File | Action |
+|------|--------|
+| `src/lib/grid-cms/schema.ts` | Updated — `componentInstance` type + props |
+| `src/lib/i18n/he.ts` | Updated — componentInstance labels |
+| `src/lib/grid-cms/widgets.ts` | Updated — registry entry |
+| `src/lib/grid-cms/editor-utils.ts` | Updated — WidgetPartialProps |
+| `src/lib/grid-cms/component-instance-ids.ts` | Created |
+| `src/lib/grid-cms/component-instance-ids.assertions.ts` | Created |
+| `src/lib/content-engine/reusable-component-db-types.ts` | Updated — ReusableComponentMap type |
+| `src/lib/cms/reusable-components.ts` | Updated — resolveReusableComponents |
+| `src/lib/grid-cms/renderer/widgets/ComponentInstanceWidget.tsx` | Created |
+| `src/lib/grid-cms/renderer/WidgetRenderer.tsx` | Updated |
+| `src/lib/grid-cms/renderer/SectionRenderer.tsx` | Updated |
+| `src/lib/grid-cms/renderer/GridPageRenderer.tsx` | Updated |
+| `src/app/preview/[slug]/page.tsx` | Updated |
+| `src/app/[routeBase]/[entrySlug]/page.tsx` | Updated |
+| `src/components/admin/pages/inspector/widget-editors/ComponentInstanceContentEditor.tsx` | Created |
+| `src/components/admin/pages/inspector/WidgetPropsEditor.tsx` | Updated |
+| `src/components/admin/pages/visual-editor/shell/EditorLeftSidebar.tsx` | Updated |
+| `src/components/admin/pages/SectionEditorPanel.tsx` | Updated |
+| `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx` | Updated (label type narrowing) |
+| `src/lib/grid-cms/editor-utils.assertions.ts` | Updated |
+| `docs/component-instance-widget-foundation.md` | Created |
+| `docs/state/PROJECT_STATE.md` | Updated |
+| `docs/state/SESSION_ARCHIVE.md` | This entry |
+
+### Recommendation
+
+X4 (component editor route) is the natural next step. Or pause component work and continue Phase 6AR media UX polish / fifth Chamama page.
+
+---
+
+## Session 173 — Phase X2: Reusable Component Model DB Foundation
+
+**Date:** 2026-05-31
+**Phase:** X2 — DB/type/helper foundation, no UI/runtime integration
+
+### Trigger
+
+Four real Chamama pages were complete (home-draft, about, projects, contact). The owner chose to begin the reusable-component / global-slot path documented in Phase 6AQ (`reusable-components-and-global-slots-plan.md`). Phase X2 is the first implementation step: create the DB tables, pure types/helpers, assertions, and server-only CRUD helpers — without any UI, routes, `componentInstance` widget, editor integration, or renderer change.
+
+### Work done
+
+**Migration** `supabase/migrations/20260531120000_reusable_components_and_slots.sql` (applied to local DB via `supabase migration up --local`):
+
+- `public.reusable_components` — component SOURCE. Columns: `id`, `site_id`(→sites cascade), `name`, `description`, `category` default 'general', `layout_json` jsonb (array of GridSection; jsonb_typeof='array' CHECK), `status` default 'draft' (CHECK draft/published/archived), `version` default 1 (CHECK ≥1), `is_archived` default false, timestamps. 4 indexes (site+category, site+status, site+archived, site+created desc), `set_updated_at` trigger, RLS enabled (no public policies). Column named `layout_json` (not `section_json`) on purpose to signal it is NOT the copy-on-insert model.
+- `public.site_layout_assignments` — header/footer slot rules. Columns: `id`, `site_id`(→sites cascade), `slot` (CHECK header/footer), `component_id`(→reusable_components **on delete restrict**), `scope` default 'all' (CHECK all/page/route_base/content_type), nullable `page_id`(→pages cascade)/`route_base`/`content_type_id`(→content_types cascade), `priority` default 100 (CHECK ≥0), `is_active` default true, timestamps. Scope-targets CHECK: all→targets null, page→page_id, route_base→route_base, content_type→content_type_id. route_base format CHECK (`^[a-z][a-z0-9-]*$` or null). 6 indexes, `set_updated_at` trigger, RLS enabled. No uniqueness constraint yet (resolve-by-priority deferred to X5).
+
+**Pure types/mappers:**
+- `src/lib/content-engine/reusable-component-db-types.ts` — `ReusableComponentStatus`, `ReusableComponentRow`, `ReusableComponent`, `mapReusableComponentRow` (status unknown→'draft' fallback, description null→undefined, layout_json→GridSection[]).
+- `src/lib/content-engine/site-layout-assignment-db-types.ts` — `SiteLayoutSlot`, `SiteLayoutAssignmentScope`, `SiteLayoutAssignmentRow`, `SiteLayoutAssignment`, `mapSiteLayoutAssignmentRow` (slot unknown→'footer', scope unknown→'all', null targets→undefined).
+
+**Pure helpers:** `src/lib/content-engine/reusable-component-helpers.ts` — `normalizeReusableComponentName/Category`, `isValidReusableComponentName/Category`, `isValidReusableComponentStatus`, `isValidSiteLayoutSlot`, `isValidSiteLayoutAssignmentScope`, `normalizeAssignmentRouteBase`, `isValidAssignmentRouteBase`, `isValidAssignmentPriority`, and `validateReusableComponentLayoutJson` (strict: array of sections, unique section IDs, widgets array, unique widget IDs, complete desktop/tablet/mobile breakpoints, no raw x/y/w/h, non-empty widgetId referencing an existing widget — mirrors the Phase 6AN crash invariant).
+
+**Server-only helpers:**
+- `src/lib/cms/reusable-components.ts` — `createReusableComponent` (validates name/category/status/layout, returns `invalid_layout` + details), `listReusableComponents`, `getReusableComponentById`, `archiveReusableComponent`, `publishReusableComponent`.
+- `src/lib/cms/site-layout-assignments.ts` — `createSiteLayoutAssignment` (validates slot/scope/priority/target, forces non-required targets null), `listSiteLayoutAssignments`, `deactivateSiteLayoutAssignment`, `getActiveSiteLayoutAssignmentsForSlot` (read primitive for future X5 resolver — no page/route matching, no rendering).
+
+**Exports:** `src/lib/content-engine/index.ts` re-exports all new pure types and helpers. Server-only helpers intentionally NOT exported from the pure index.
+
+**Docs:** created `docs/reusable-components-foundation.md` (10 sections).
+
+### Assertions / validation
+
+- New assertion suites: `reusable-component-db-types.assertions.ts` (19), `site-layout-assignment-db-types.assertions.ts` (26), `reusable-component-helpers.assertions.ts` (66) = **111 new assertions, all pass**.
+- DB constraint smoke test (`tmp/verify-x2-tables.ts`, deleted after run): **13/13 checks pass** — valid insert + defaults (version=1, is_archived=false, is_active=true), reject invalid status / non-array layout_json / version<1, reject scope=all-with-target, reject scope=page-without-page_id, reject invalid slot, on-delete-restrict blocks deleting an assigned component, cleanup.
+- `npx next typegen` ✅, `npx tsc --noEmit` ✅ 0 errors, `npm run build` ✅ clean.
+- Hebrew scan ✅ no matches; RGL full presence ✅ only GridVisualSectionEditor.tsx; RGL boundary ✅ none; package diff ✅ none.
+
+### Files created / updated
+
+| File | Action |
+|------|--------|
+| `supabase/migrations/20260531120000_reusable_components_and_slots.sql` | Created + applied locally |
+| `src/lib/content-engine/reusable-component-db-types.ts` | Created |
+| `src/lib/content-engine/site-layout-assignment-db-types.ts` | Created |
+| `src/lib/content-engine/reusable-component-helpers.ts` | Created |
+| `src/lib/content-engine/reusable-component-db-types.assertions.ts` | Created |
+| `src/lib/content-engine/site-layout-assignment-db-types.assertions.ts` | Created |
+| `src/lib/content-engine/reusable-component-helpers.assertions.ts` | Created |
+| `src/lib/cms/reusable-components.ts` | Created |
+| `src/lib/cms/site-layout-assignments.ts` | Created |
+| `src/lib/content-engine/index.ts` | Updated (exports) |
+| `docs/reusable-components-foundation.md` | Created |
+| `docs/state/PROJECT_STATE.md` | Updated header + Phase X2 paragraph + next step |
+| `docs/state/SESSION_ARCHIVE.md` | This entry |
+
+### What is NOT in this phase
+
+No UI, no routes, no `componentInstance` widget, no editor integration, no public renderer change, no page composition (header+page+footer), no RGL change, no page schema change, no packages, no connection to existing pages, no conversion of section patterns / nav / footer / CTA. Creating a component or assignment has zero effect on rendered output yet.
+
+### Recommendation
+
+Owner decision: (A) X3 `componentInstance` widget foundation; (B) X4 component editor route; (C) X5 header/footer assignment resolver; (D) pause component work and continue real-page assembly / media UX polish.
+
+---
+
+## Session 172 — Phase 6AS: Contact Page Assembly (fourth real Chamama page)
+
+**Date:** 2026-05-31
+**Phase:** 6AS — authoring-only, no code changes
+
+### Trigger
+
+Phase 6AK-Link-Fix was complete. Three Chamama pages (home-draft, about, projects) were published and linked. The owner requested assembly of a fourth page — a Contact / Inquiry page — using existing CMS capabilities without adding any new infrastructure (no form widget, no new routes, no migrations).
+
+### Work done
+
+**Pre-flight reads:** PROJECT_STATE.md, AGENT_RULES.md, VALIDATION_COMMANDS.md, chamama-footer-pattern.md, section-pattern-helpers.ts, schema.ts. DB state confirmed: 8 active patterns, slug `contact` available, site_id `b6c026bd`.
+
+**Page assembled:** `צור קשר — החממה`, slug `contact`, ID `590a7b59-33d0-4995-9a3e-f1abc66d407d`. 6 sections:
+
+| # | Type | Source | Key content |
+|---|------|--------|-------------|
+| 1 | nav | manual | 4 links incl. `/preview/contact` |
+| 2 | heading+text+button | cloned הצהרת פתיחה | h1 "צור קשר", opening text, mailto button |
+| 3 | cards (3 items) | manual | אימייל / טלפון / ביקור והיכרות |
+| 4 | heading+richText | cloned בלוק מניפסט | "מה קורה אחרי שפונים?" |
+| 5 | heading+text+button | cloned רצועת קריאה לפעולה | brand bg, anchorId=contact, mailto CTA |
+| 6 | heading+richText | cloned פוטר בסיסי | standard footer |
+
+4 patterns cloned (`cloneSectionsForPatternInsert` with `crypto.randomUUID()` factory). 2 sections manual. No media assets assigned (contact channel cards are text-only).
+
+**Layout validation:** Full pre-write validator passed (0 errors): all 3 breakpoints present, no raw RGL x/y/w/h, all placement widgetIds valid, no duplicate IDs, JSON-serializable.
+
+**Nav alignment (Part G):** Updated "צרו קשר" link on home-draft, about, and projects from `#contact` to `/preview/contact`. All four pages now have a coherent 4-link nav.
+
+**Assembly script:** `tmp/assemble-contact-page-6as.ts` (created, run, deleted). Added `tsconfig.scripts.json` (CommonJS, nodeModuleResolution) for ts-node compatibility; also deleted after use.
+
+### Assertions
+
+56/56 assertions passed:
+- 16: layout structure pre-write
+- 6: DB round-trip
+- 1: publish confirmation
+- 3: nav update verification (3 existing pages)
+- 30: public preview QA (contact 13 + 3 pages × 3 + content checks)
+
+### QA
+
+| URL | Status |
+|-----|--------|
+| `/preview/contact` | ✅ HTTP 200, all content, no RGL, no credentials |
+| `/preview/home-draft` | ✅ HTTP 200 regression clean |
+| `/preview/about` | ✅ HTTP 200 regression clean |
+| `/preview/projects` | ✅ HTTP 200 regression clean |
+
+Content confirmed in contact preview: h1, opening text, cards title, all 3 card titles, `mailto:`, `tel:`, phone number, what-next heading, CTA heading, `id="contact"` anchor, footer.
+
+Browser QA: not attempted (Google OAuth session not refreshed). No code changes — editor behavior identical to Phases 6AJ/6AK which had full QA.
+
+### Code validation
+
+- `npx tsc --noEmit`: ✅ 0 errors
+- No source files changed
+- No DB migrations added
+- No packages added
+
+### Files created / updated
+
+| File | Action |
+|------|--------|
+| `docs/chamama-contact-page-assembly.md` | Created (new, 9 sections) |
+| `docs/state/PROJECT_STATE.md` | Updated header, added Phase 6AS paragraph, updated next step |
+| `docs/state/SESSION_ARCHIVE.md` | This entry |
+
+### Recommendation
+
+Four-page Chamama site complete. Owner decision needed: (A) Phase X2 reusable component model; (B) Phase 6AR media library UX polish; (C) Phase 6AT staff page; (D) Phase 6AU form widget planning.
+
+---
+
 ## Session 166 — Phase 6AQ: Reusable Components & Global Slots (docs-only)
 
 **Date:** 2026-05-31
@@ -78,6 +721,107 @@ slots later via phases X2–X6, only after the owner confirms the model and the
 current page-building workflow stabilizes. Immediate next step is unchanged
 (Phase 6AP media workflow or Phase 6AK third page), or an owner decision to
 schedule the component-slot work.
+
+---
+
+## Session 171 — Phase 6AK-Link-Fix: Cross-Page Navigation Link Repair
+
+**Date:** 2026-05-31
+**Phase:** 6AK-Link-Fix — page-data repair + QA validation, no code changes
+
+### Goal
+
+Repair the cross-page navigation links across all three real Chamama website pages (`home-draft`, `about`, and `projects`) now that the real Projects page exists. Verify the alignment of all navigation links and confirm layout integrity.
+
+### Changes
+
+- **Inspection:** Inspected layouts for `home-draft`, `about`, and `projects` in the local Supabase database. Verified all layouts have complete breakpoint layouts (`layouts.desktop/tablet/mobile`) and 0 raw React Grid Layout keys `x/y/w/h`.
+- **Database Update:** Updated the `nav` widget's `links` prop in the layouts of `home-draft` and `about` pages to fully align with the corrected cross-page navigation links:
+  - "בית" → `/preview/home-draft`
+  - "מי אנחנו" → `/preview/about`
+  - "פרויקטים" → `/preview/projects`
+  - "צרו קשר" → `#contact`
+- **Publish affected pages:** Saved and republished the affected draft pages so preview reflects the new layout data.
+- **Verification:** Created a database layout validator and a preview QA script to confirm status.
+- **Clean state:** Removed all temporary testing scripts from the repository.
+
+### Preview QA
+
+- `/preview/home-draft`, `/preview/about`, and `/preview/projects` all return HTTP `200 OK`.
+- The `<nav>` element is present on all three pages.
+- The "פרויקטים" link inside the nav on both `home-draft` and `about` successfully points to `/preview/projects` instead of the obsolete `#projects` anchor.
+- The `#contact` anchor remains available and target section exists on all pages.
+- Absolutely no React Grid Layout markers (`react-grid-layout`, `react-resizable`) are present in the public HTML.
+- Zero runtime error markers are found in preview HTML.
+- The footer and card links remain intact.
+
+### Validation
+
+- `npx tsc --noEmit` passed cleanly.
+- `npm run build` completed successfully, compiling all dynamic and static routes without error.
+- Hebrew string scan returned 0 hardcoded Hebrew matches outside `src/lib/i18n/he.ts`.
+- RGL boundary presence scan is completely clean.
+
+### Next Step
+
+Recommended next step: **Phase X2 — component-model DB foundation** (begin the reusable-component/global-slot database work defined in Phase 6AQ) or **Phase 6AR media library UX polish**.
+
+---
+
+## Session 170 — Phase 6AK: Third Real Chamama Page — Projects
+
+**Date:** 2026-05-31
+**Phase:** 6AK — authoring + QA + documentation, no code changes
+
+### Trigger
+
+Three pages are the minimum portfolio for a real school site demo: Home, About, Projects. Home and About are published with nav/cards/media/CTA/footer. The Projects page was the next natural content target — it showcases what learners create at Chamama and exercises the cards widget with 4-column layout and all 4 media assets.
+
+### Work done
+
+1. **Pre-flight DB read** — confirmed slug `projects` available, confirmed 4 registered media assets, confirmed 8 active patterns, reviewed home-draft (7 sections) and about (8 sections) current state.
+2. **Assembly script** (`tmp/assemble-projects-page-6ak.ts`, deleted after run) — strict validated-before-write approach (same as Phase 6AN-cautious retry):
+   - Fetched 4 source patterns from DB, cloned with `cloneSectionsForPatternInsert`
+   - Applied custom copy to opening (h1 "פרויקטים"), manifesto ("מה נחשב פרויקט?"), CTA ("רוצים לראות מה אפשר לבנות כאן?")
+   - Built manual sections: nav (4 links including `/preview/projects`), 4-column project-type cards with all 4 media `mediaAssetId` assignments, process section (heading+text)
+   - Full layout validator ran: 1,153 assertions passed before any DB write
+   - Page inserted (UUID `ea6922f0-d529-448f-9ef3-1a62af5fe332`) then published
+3. **HTTP QA** — fetched `/preview/projects`, `/preview/home-draft`, `/preview/about` — all HTTP 200
+4. **QA script** (`tmp/qa-projects-6ak.ts`, deleted after run) — 134 assertions: DB content, preview HTML (content + anchors + `/media/` URLs + no RGL + no credential leakage), regression checks
+5. **Validation** — `npx tsc --noEmit` clean, `git status` confirmed no source file changes
+6. **Documentation** — created `docs/chamama-projects-page-assembly.md`, updated PROJECT_STATE.md (header + Phase 6AK paragraph + next-step update), inserted this SESSION_ARCHIVE entry
+
+### Files read
+
+PROJECT_STATE.md, AGENT_RULES.md, chamama-real-media-assignment.md (not found — confirmed via DB read instead), chamama-cards-patterns-retry.md, chamama-cards-visual-polish.md, chamama-homepage-assembly.md, chamama-about-page-assembly.md, chamama-footer-pattern.md, schema.ts, widgets.ts, section-pattern-helpers.ts, he.ts (partial), plus DB reads of all patterns, pages, and media assets.
+
+### Files changed
+
+- **Created:** `docs/chamama-projects-page-assembly.md`
+- **Updated:** `docs/state/PROJECT_STATE.md` (session header, Phase 6AK paragraph, next-step entry)
+- **Updated:** `docs/state/SESSION_ARCHIVE.md` (this entry)
+- **DB only:** Created and published `projects` page (no source file migration, no schema change)
+
+### Validation
+
+No application code changed. `npx tsc --noEmit` clean. `git diff --stat` shows only prior-session docs modifications (SESSION_ARCHIVE.md + PROJECT_STATE.md from Phase 6AQ). No new packages, no DB migrations, no RGL changes, no renderer changes, no Hebrew in source files.
+
+### Page summary
+
+| Field | Value |
+|-------|-------|
+| ID | `ea6922f0-d529-448f-9ef3-1a62af5fe332` |
+| Slug | `projects` |
+| Sections | 7 (nav / opening / manifesto / cards / process / CTA / footer) |
+| Patterns cloned | 4 (הצהרת פתיחה, בלוק מניפסט, רצועת קריאה לפעולה, פוטר בסיסי) |
+| Manual sections | 3 (nav, cards, process) |
+| Media assets | All 4 assigned (one per project-type card) |
+| Assertions | 1,287 (1,153 assembly + 134 QA) |
+| Preview | HTTP 200, all content, anchors, `/media/` URLs, no RGL |
+
+### Recommendation
+
+Nav cross-page fix (low effort, no code): update home-draft and about nav "פרויקטים" links from `#projects` → `/preview/projects` so the three-page navigation is coherent. Then: owner decision between Phase X2 component model, Phase 6AR media polish, or fourth page assembly.
 
 ---
 
@@ -9841,3 +10585,98 @@ The workflow is ready, but real visual assignment requires image rows in
 `media_assets`. Register or sync image assets through the existing media admin
 flow, then assign them through the cards inspector and verify save/refresh,
 publish, and preview image rendering through `/media/[assetId]`.
+
+---
+
+## Session 168 — Phase 6AP-Assets: Real Media Sync & Assignment
+
+**Date:** 2026-05-31
+
+### Goal
+
+Implement Phase 6AP-Assets: sync and register real Chamama image assets from Google Drive into the local media library, then programmatically assign them to existing cards and image widgets on both real pages (`home-draft` and `about`), and verify end-to-end rendering and DB integrity.
+
+### Changes
+
+All work was completed programmatically using local ESM utility scripts without changing application code, migrations, packages, or visual editor components.
+
+- Populated `media_assets` by syncing 4 real image assets from Google Drive:
+  - `fc2f0971-d31b-47bb-a031-7338a668b1a5` ("129dc434-0f25-4d6f-8a3d-f3b3a3d27f83.png")
+  - `63cae488-aca0-4b55-bb86-e76684ff93ea` ("Gemini_Generated_Image_2r8ja82r8ja82r8j.png")
+  - `c6c5554b-9751-4099-b499-f0dcfe83d50b` ("Gemini_Generated_Image_vdba3rvdba3rvdba.png")
+  - `b0c75555-ae96-46ff-945a-25a725d0ab1c` ("Gemini_Generated_Image_4yriij4yriij4yri.png")
+- Assigned assets on `home-draft`:
+  - Section 3 image widget assigned `fc2f0971-d31b-47bb-a031-7338a668b1a5`
+  - Cards widget (learning areas) card 1 assigned `63cae488-aca0-4b55-bb86-e76684ff93ea`
+  - Cards widget (learning areas) card 2 assigned `c6c5554b-9751-4099-b499-f0dcfe83d50b`
+- Assigned assets on `about`:
+  - Section 4 image widget assigned `b0c75555-ae96-46ff-945a-25a725d0ab1c`
+  - Cards widget (team/mentoring) card 1 assigned `c6c5554b-9751-4099-b499-f0dcfe83d50b`
+  - Cards widget (team/mentoring) card 2 assigned `63cae488-aca0-4b55-bb86-e76684ff93ea`
+- Pages successfully saved and published.
+
+### Validation
+
+- **TypeScript strict check (`npx tsc --noEmit`):** Clean (0 errors).
+- **Next.js production build (`npm run build`):** Clean (Successfully generated optimized build, all routes compiled).
+- **Hebrew string scan:** Clean (0 matches outside `src/lib/i18n/he.ts`).
+- **RGL scans:** Clean (0 matches in public/preview directories).
+- **Public preview QA (`/preview/home-draft` & `/preview/about`):**
+  - Returned HTTP `200 OK`.
+  - All assigned card/image media rendered through `/media/[assetId]` successfully.
+  - Correct Hebrew content and nav/footer anchors present.
+  - Zero RGL elements or runtime error markers.
+- **Programmatic DB QA:**
+  - Breakpoints check: all sections on both pages correctly retain desktop/tablet/mobile layouts.
+  - Raw RGL check: zero placements contain raw `x`, `y`, `w`, `h` coordinates.
+  - Reference check: all widget and card item `mediaAssetId` properties are valid strings corresponding to actual database rows in `media_assets`.
+- **Git status:** Clean (0 modified files, working tree clean).
+
+### Next Step
+
+Recommended next step: **Phase 6AK — assemble a third real Chamama page** using our completed patterns and populated media library.
+
+---
+
+## Session 169 — Phase 6AP-Assets-QA: Media Alignment & Verification QA
+
+**Date:** 2026-05-31
+
+### Goal
+
+Verify the real media assets synced and assigned in Phase 6AP-Assets through the authenticated editor, public previews, and layout validation. Confirm that all media integration, same-origin delivery, and data privacy remain fully operational without new features, schema changes, or database migrations.
+
+### Changes
+
+This was a 100% QA-only session with **no code changes** in the codebase. All tests successfully passed.
+
+### QA Results
+
+- **Part A — Baseline Validation:**
+  * `npx next typegen`: Completed successfully.
+  * `npx tsc --noEmit`: Completed successfully with 0 type errors.
+  * `npm run build`: Production bundle built successfully with 0 errors and all dynamic/static routes compiled.
+  * Hebrew scan: Verified 0 matches outside `src/lib/i18n/he.ts`.
+  * RGL boundary & full scans: Verified 0 matches in public/preview/schema boundaries, and exactly 1 file match inside `GridVisualSectionEditor.tsx` (the editor-only component).
+  * Diff checks: Verified no package or migration changes.
+- **Part B — Media Library Sanity:**
+  * Verified 4 synced image assets in DB.
+  * Kinds and MIME types correctly identified as `image` and `image/png`.
+  * Thumbnail and preview links are valid, stable non-expiring links.
+  * Zero Google credentials or secrets leaked in database row records.
+- **Part C & D — Editor QA:**
+  * Visual editor protection verified across `/admin/pages/[pageId]/editor` for both Home and About pages (correctly returning `307 Temporary Redirect` to `/admin/login` for unauthenticated requests).
+  * Programmatically confirmed canvas-time preview URLs are correctly structured with same-origin proxies (`/admin/media/[assetId]/thumbnail`).
+- **Part E — Public Preview QA:**
+  * Both `/preview/home-draft` and `/preview/about` return `HTTP 200 OK`.
+  * Verified correct same-origin delivery routes (`/media/[assetId]`) are embedded in the public HTML.
+  * Verified zero `react-grid-layout` or `Cannot read properties of undefined` markers in output.
+  * All Hebrew navigation anchors and section texts are verified and render perfectly.
+- **Part F — Programmatic QA:**
+  * Layout references check: Verified 3 valid media references on `home-draft` and 3 on `about`.
+  * Raw RGL key presence: Verified 0 raw `x`, `y`, `w`, or `h` coordinates are persisted.
+  * Breakpoints existence: Verified all sections on both pages correctly retain desktop/tablet/mobile placement arrays.
+
+### Next Step
+
+Recommended next step: **Phase 6AK — assemble a third real Chamama page** using our completed patterns and populated media library.

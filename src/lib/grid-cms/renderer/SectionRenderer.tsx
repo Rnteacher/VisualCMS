@@ -6,6 +6,7 @@ import type {
   WidgetPlacement,
 } from "@/lib/grid-cms/schema";
 import type { MediaAssetMap } from "@/lib/media/media-assets";
+import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import {
   getSectionBackgroundClass,
   getSectionBackgroundStyle,
@@ -29,12 +30,14 @@ function ResponsiveWidgetPlacement({
   section,
   widget,
   mediaAssets,
+  reusableComponents,
 }: {
   breakpoint: BreakpointName;
   className: string;
   section: GridSection;
   widget: WidgetInstance;
   mediaAssets?: MediaAssetMap;
+  reusableComponents?: ReusableComponentMap;
 }) {
   const placement = getPlacementForWidget(section, widget.id, breakpoint);
 
@@ -44,7 +47,12 @@ function ResponsiveWidgetPlacement({
       className={className}
       style={placement ? getPlacementStyle(placement) : undefined}
     >
-      <WidgetRenderer widget={widget} mediaAssets={mediaAssets} />
+      <WidgetRenderer
+        widget={widget}
+        mediaAssets={mediaAssets}
+        reusableComponents={reusableComponents}
+        depth={0}
+      />
     </div>
   );
 }
@@ -52,9 +60,11 @@ function ResponsiveWidgetPlacement({
 export function SectionRenderer({
   section,
   mediaAssets,
+  reusableComponents,
 }: {
   section: GridSection;
   mediaAssets?: MediaAssetMap;
+  reusableComponents?: ReusableComponentMap;
 }) {
   // Normalize defensively — the stored value is already normalized by the
   // inspector, but we guard here in case of direct DB edits or old layouts.
@@ -86,6 +96,7 @@ export function SectionRenderer({
                   section={section}
                   widget={widget}
                   mediaAssets={mediaAssets}
+                  reusableComponents={reusableComponents}
                 />
                 <ResponsiveWidgetPlacement
                   breakpoint="tablet"
@@ -93,6 +104,7 @@ export function SectionRenderer({
                   section={section}
                   widget={widget}
                   mediaAssets={mediaAssets}
+                  reusableComponents={reusableComponents}
                 />
                 <ResponsiveWidgetPlacement
                   breakpoint="desktop"
@@ -100,6 +112,7 @@ export function SectionRenderer({
                   section={section}
                   widget={widget}
                   mediaAssets={mediaAssets}
+                  reusableComponents={reusableComponents}
                 />
               </div>
             );

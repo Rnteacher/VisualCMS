@@ -17,6 +17,7 @@ import type {
 } from "@/lib/grid-cms/schema";
 import { WidgetRenderer } from "@/lib/grid-cms/renderer/WidgetRenderer";
 import type { MediaAsset, MediaAssetMap } from "@/lib/media/media-assets";
+import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import {
   getSectionBackgroundClass,
   getSectionMaxWidthPx,
@@ -129,6 +130,16 @@ function buildEditorMediaAssetsForWidget(
   }
 
   return Object.keys(mediaAssets).length > 0 ? mediaAssets : undefined;
+}
+
+function mergeEditorMediaAssets(
+  globalMediaAssets: MediaAssetMap | undefined,
+  widget: WidgetInstance,
+): MediaAssetMap | undefined {
+  const editorMediaAssets = buildEditorMediaAssetsForWidget(widget);
+  if (!globalMediaAssets) return editorMediaAssets;
+  if (!editorMediaAssets) return globalMediaAssets;
+  return { ...globalMediaAssets, ...editorMediaAssets };
 }
 
 function arePlacementsEqual(
@@ -261,7 +272,7 @@ function getEditorPlaceholderType(widget: WidgetInstance) {
   }
 
   if (widget.type === "button") {
-    if (!("label" in props)) return null;
+    if (!("label" in props) || typeof props.label !== "string") return null;
     return props.label.trim() ? null : widget.type;
   }
 
@@ -334,6 +345,8 @@ type Props = {
   onSectionChange: (nextSection: GridSection) => void;
   /** Called when a widget is dragged from the palette and dropped onto this section. */
   onAddWidget?: (widgetType: WidgetType) => void;
+  mediaAssets?: MediaAssetMap;
+  reusableComponents?: ReusableComponentMap;
 };
 
 export function GridVisualSectionEditor({
@@ -346,6 +359,8 @@ export function GridVisualSectionEditor({
   onSelectSection,
   onSectionChange,
   onAddWidget,
+  mediaAssets,
+  reusableComponents,
 }: Props) {
   const { ref: editableSurfaceRef, width: measuredWidth } =
     useEditableSurfaceWidth(INITIAL_FALLBACK_WIDTH);
@@ -711,7 +726,11 @@ export function GridVisualSectionEditor({
                         ) : (
                           <WidgetRenderer
                             widget={widget}
-                            mediaAssets={buildEditorMediaAssetsForWidget(widget)}
+                            mediaAssets={mergeEditorMediaAssets(
+                              mediaAssets,
+                              widget,
+                            )}
+                            reusableComponents={reusableComponents}
                           />
                         )}
                       </div>

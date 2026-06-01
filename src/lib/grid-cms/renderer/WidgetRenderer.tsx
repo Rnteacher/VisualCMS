@@ -1,6 +1,7 @@
 import type {
   ButtonWidgetProps,
   CardsWidgetProps,
+  ComponentInstanceWidgetProps,
   CtaWidgetProps,
   DynamicFieldWidgetProps,
   HeadingWidgetProps,
@@ -13,7 +14,9 @@ import type {
 } from "@/lib/grid-cms/schema";
 import { ButtonWidget } from "./widgets/ButtonWidget";
 import type { MediaAsset, MediaAssetMap } from "@/lib/media/media-assets";
+import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import { CardsWidget } from "./widgets/CardsWidget";
+import { ComponentInstanceWidget } from "./widgets/ComponentInstanceWidget";
 import { CtaWidget } from "./widgets/CtaWidget";
 import { DynamicFieldWidget } from "./widgets/DynamicFieldWidget";
 import { HeadingWidget } from "./widgets/HeadingWidget";
@@ -136,16 +139,36 @@ function resolveCardsProps(
  * Renders a single widget instance.
  *
  * When `mediaAssets` is provided, Image and Hero widgets resolve their
- * effective URLs from the map before rendering.  Widget components
+ * effective URLs from the map before rendering. Widget components
  * (ImageWidget, HeroWidget) remain unaware of media assets and always
  * receive fully-resolved URL strings.
+ *
+ * When `reusableComponents` is provided, `componentInstance` widgets
+ * resolve and render the referenced component layout read-only. Components
+ * not present in the map (missing, unpublished, or failed validation) render
+ * nothing (safe public placeholder).
+ *
+ * `depth` is the recursion guard for nested component instances. It is 0 at
+ * the host-page level and incremented to 1 inside a component's inner layout.
+ * Any `componentInstance` widget encountered at depth >= 1 is a no-op
+ * (renders nothing) to prevent infinite recursion.
  */
 export function WidgetRenderer({
   widget,
   mediaAssets,
+  reusableComponents,
+  depth = 0,
 }: {
   widget: WidgetInstance;
   mediaAssets?: MediaAssetMap;
+  /** Map of resolved reusable components (keyed by component ID). */
+  reusableComponents?: ReusableComponentMap;
+  /**
+   * Recursion depth for componentInstance rendering.
+   * - 0 = host page level (resolve and render the component).
+   * - >= 1 = inside a component's inner layout (render nothing/placeholder).
+   */
+  depth?: number;
 }) {
   switch (widget.type) {
     case "hero": {
@@ -181,6 +204,18 @@ export function WidgetRenderer({
     case "cards": {
       const props = widget.props as CardsWidgetProps;
       return <CardsWidget props={resolveCardsProps(props, mediaAssets)} />;
+    }
+    case "componentInstance": {
+      const props = widget.props as ComponentInstanceWidgetProps;
+      return (
+        <ComponentInstanceWidget
+          componentId={props.componentId}
+          label={props.label}
+          reusableComponents={reusableComponents ?? {}}
+          mediaAssets={mediaAssets}
+          depth={depth}
+        />
+      );
     }
     default:
       return null;

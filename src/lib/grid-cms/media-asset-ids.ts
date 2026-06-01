@@ -12,6 +12,7 @@
 import type {
   CardsWidgetProps,
   GridPageLayout,
+  GridSection,
   ImageWidgetProps,
   HeroWidgetProps,
 } from "./schema";
@@ -29,9 +30,21 @@ import type {
  *   - `CardsWidgetProps.items[].mediaAssetId`
  */
 export function collectMediaAssetIds(layout: GridPageLayout): string[] {
+  return collectMediaAssetIdsFromSections(layout.sections);
+}
+
+/**
+ * Walks an array of GridSection objects and returns all distinct media asset IDs.
+ *
+ * This is useful for reusable component layouts, which are stored as
+ * `GridSection[]` rather than a full `GridPageLayout`.
+ */
+export function collectMediaAssetIdsFromSections(
+  sections: GridSection[],
+): string[] {
   const ids = new Set<string>();
 
-  for (const section of layout.sections) {
+  for (const section of sections) {
     for (const widget of section.widgets) {
       if (widget.type === "image") {
         const props = widget.props as ImageWidgetProps;

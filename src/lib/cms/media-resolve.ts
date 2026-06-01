@@ -26,7 +26,10 @@ import { collectMediaAssetIds } from "@/lib/grid-cms/media-asset-ids";
 import type { MediaAsset, MediaAssetMap } from "@/lib/media/media-assets";
 
 // Re-export so callers can import both from one place if needed.
-export { collectMediaAssetIds } from "@/lib/grid-cms/media-asset-ids";
+export {
+  collectMediaAssetIds,
+  collectMediaAssetIdsFromSections,
+} from "@/lib/grid-cms/media-asset-ids";
 
 // ---------------------------------------------------------------------------
 // resolveMediaAssets
@@ -50,6 +53,22 @@ export async function resolveMediaAssets(
 ): Promise<MediaAssetMap> {
   const layout = normalizeGridPageLayout(layoutRaw);
   const ids = collectMediaAssetIds(layout);
+
+  return resolveMediaAssetsByIds(ids);
+}
+
+/**
+ * Resolves an explicit list of media asset IDs into a map keyed by asset ID.
+ *
+ * Use this when IDs are collected from more than one layout source, e.g. a
+ * host page layout plus resolved reusable component layouts.
+ */
+export async function resolveMediaAssetsByIds(
+  mediaAssetIds: string[],
+): Promise<MediaAssetMap> {
+  const ids = Array.from(
+    new Set(mediaAssetIds.map((id) => id.trim()).filter(Boolean)),
+  );
 
   if (ids.length === 0) return {};
 

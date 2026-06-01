@@ -13,9 +13,11 @@
 
 import type { WidgetPartialProps } from "@/lib/grid-cms/editor-utils";
 import type { ActiveEntryContext } from "./bindings/WidgetPropBindingPanel";
+import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import type {
   ButtonWidgetProps,
   CardsWidgetProps,
+  ComponentInstanceWidgetProps,
   CtaWidgetProps,
   DynamicFieldWidgetProps,
   HeadingWidgetProps,
@@ -28,6 +30,7 @@ import type {
 } from "@/lib/grid-cms/schema";
 import { ButtonContentEditor } from "./widget-editors/ButtonContentEditor";
 import { CardsContentEditor } from "./widget-editors/CardsContentEditor";
+import { ComponentInstanceContentEditor } from "./widget-editors/ComponentInstanceContentEditor";
 import { CtaContentEditor } from "./widget-editors/CtaContentEditor";
 import { DynamicFieldContentEditor } from "./widget-editors/DynamicFieldContentEditor";
 import { HeadingContentEditor } from "./widget-editors/HeadingContentEditor";
@@ -54,9 +57,18 @@ type Props = {
   pageSlug?: string;
   /** Optional page-level active entry context. See WidgetPropBindingPanel. */
   activeEntryContext?: ActiveEntryContext;
+  /** Resolved reusable components, when available in the current editor. */
+  reusableComponents?: ReusableComponentMap;
 };
 
-export function WidgetPropsEditor({ widget, onChange, pageId, pageSlug, activeEntryContext }: Props) {
+export function WidgetPropsEditor({
+  widget,
+  onChange,
+  pageId,
+  pageSlug,
+  activeEntryContext,
+  reusableComponents,
+}: Props) {
   switch (widget.type) {
     case "hero":
       return (
@@ -136,6 +148,21 @@ export function WidgetPropsEditor({ widget, onChange, pageId, pageSlug, activeEn
           onChange={(next) => onChange(next)}
         />
       );
+    case "componentInstance": {
+      const componentProps = widget.props as ComponentInstanceWidgetProps;
+      const componentId = componentProps.componentId?.trim();
+      return (
+        <ComponentInstanceContentEditor
+          props={componentProps}
+          onChange={(next) => onChange(next)}
+          resolvedComponentName={
+            componentId
+              ? reusableComponents?.[componentId]?.name
+              : undefined
+          }
+        />
+      );
+    }
     default:
       return null;
   }
