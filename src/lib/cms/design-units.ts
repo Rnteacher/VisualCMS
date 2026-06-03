@@ -11,8 +11,9 @@ import "server-only";
 
 import { getAdminPagesForSite } from "@/lib/cms/admin-pages";
 import { listReusableComponents } from "@/lib/cms/reusable-components";
+import { getReusableComponentDesignUnitKind } from "@/lib/grid-cms/design-unit-profiles";
 
-export type DesignUnitKind = "page" | "component";
+export type DesignUnitKind = "page" | "component" | "header";
 
 /** UI-only list item — not a DB model. */
 export type DesignUnitListItem = {
@@ -25,6 +26,8 @@ export type DesignUnitListItem = {
   href: string;
   /** Secondary action: settings/details (pages only for now). */
   settingsHref?: string;
+  /** Secondary action for unit-specific assignment settings. */
+  assignmentHref?: string;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -54,17 +57,22 @@ export async function getDesignUnitsForSite(
   }));
 
   const componentItems: DesignUnitListItem[] = componentsResult.ok
-    ? componentsResult.components.map((component) => ({
-        id: component.id,
-        kind: "component",
-        title: component.name,
-        subtitle: component.category,
-        status: component.status,
-        // The component route IS the unified editor (component context).
-        href: `/admin/components/${component.id}`,
-        createdAt: component.createdAt,
-        updatedAt: component.updatedAt,
-      }))
+    ? componentsResult.components.map((component) => {
+        const kind = getReusableComponentDesignUnitKind(component.category);
+        return {
+          id: component.id,
+          kind,
+          title: component.name,
+          subtitle: component.category,
+          status: component.status,
+          // The component route IS the unified editor (component/header context).
+          href: `/admin/components/${component.id}`,
+          assignmentHref:
+            kind === "header" ? `/admin/components/${component.id}` : undefined,
+          createdAt: component.createdAt,
+          updatedAt: component.updatedAt,
+        };
+      })
     : [];
 
   return [...pageItems, ...componentItems].sort((a, b) =>

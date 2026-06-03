@@ -2,18 +2,43 @@ import {
   createReusableComponent,
   listReusableComponents,
 } from "@/lib/cms/reusable-components";
-import { createDefaultGridSection } from "@/lib/grid-cms/defaults";
+import {
+  createDefaultGridSection,
+  createDefaultHeaderSections,
+} from "@/lib/grid-cms/defaults";
 import { he } from "@/lib/i18n/he";
 
+type CreateComponentBody = {
+  kind?: string;
+};
+
 /**
- * Creates a new draft reusable component with a safe, complete default layout
- * (one empty section with full desktop/tablet/mobile placements, no raw RGL, no
- * componentInstance), then returns its id so the client can open it in the
- * unified editor. Writes only to `reusable_components`. Phase X7A.
+ * Creates a new draft reusable component with a safe, complete default layout,
+ * then returns its id so the client can open it in the unified editor. With
+ * `kind=header`, this same route creates a reusable-component-backed Header
+ * unit (`category: "header"`). Writes only to `reusable_components`.
  */
-export async function POST() {
+export async function POST(request: Request) {
   const siteSlug = "local-site";
-  const baseName = he.admin.designUnits.defaultComponentName;
+  const url = new URL(request.url);
+  let body: CreateComponentBody = {};
+
+  if (request.headers.get("content-type")?.includes("application/json")) {
+    try {
+      body = (await request.json()) as CreateComponentBody;
+    } catch {
+      return Response.json({ ok: false, error: "invalid_json" }, { status: 400 });
+    }
+  }
+
+  const isHeader = (body.kind ?? url.searchParams.get("kind")) === "header";
+  const baseName = isHeader
+    ? he.admin.designUnits.defaultHeaderName
+    : he.admin.designUnits.defaultComponentName;
+  const category = isHeader ? "header" : "general";
+  const layout = isHeader
+    ? createDefaultHeaderSections()
+    : [createDefaultGridSection()];
 
   // Numbered fallback so repeated "create" actions don't all share one name.
   let name: string = baseName;
@@ -33,8 +58,8 @@ export async function POST() {
   const result = await createReusableComponent({
     siteSlug,
     name,
-    category: "general",
-    layout: [createDefaultGridSection()],
+    category,
+    layout,
   });
 
   if (!result.ok) {

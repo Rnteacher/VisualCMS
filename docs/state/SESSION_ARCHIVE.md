@@ -5,6 +5,30 @@ Current state lives in [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ---
 
+## Session 209 — Phase X7E-Fix: Header Publish Unlocks Assignment
+
+**Date:** 2026-06-03
+
+Fixed the Header assignment workflow gap without weakening assignment safety. Root cause: Header layout save updates `layout_json`/version only; newly created Headers remain `draft`, and X7E correctly blocks assignment until a Header is published. Added a Header-only `POST /admin/components/[componentId]/publish` route that validates the component exists, is `category:"header"`, and is not archived, then reuses `publishReusableComponent` to set `status:"published"` without new version behavior. The Header assignment panel now shows current status, explains draft/published/archived states, provides an explicit publish action, refreshes status after publish, and only then reveals assignment creation. Publish and assignment remain separate; no automatic `scope=all`, no assignment creation, no page layout mutation, no renderer change, no migrations/packages/tables, and no separate Header editor. Assertions and programmatic QA cover draft-blocked-after-save, explicit publish, assignment after publish, deactivation, preview rendering, no real page changes, and no automatic global assignment. Authenticated Chrome QA remains blocked by the selected Chrome profile missing the Codex Chrome Extension.
+
+---
+
+## Session 208 — Phase X7E: Header Assignment Settings MVP
+
+**Date:** 2026-06-03
+
+Added an explicit Header assignment/settings MVP inside the existing Header editor context. Header creation still only creates a draft reusable component and never auto-assigns it. The Header editor now shows a Header-only inspector panel that lists active assignments, summarizes scope/target/priority, deactivates assignments, and creates new assignments with `slot` forced to `header`. Create scopes are intentionally limited to `page` and `all`: page scope uses the existing admin page list as a selector and validates the target; all-site scope shows a strong warning. Priority defaults to 100. Draft Headers cannot be assigned; the Header-specific route validates the component exists, is `category:"header"`, is not archived, and is `published` before calling the existing assignment helper. X7E reuses `site_layout_assignments` and the existing resolver; no new tables, migrations, packages, renderer changes, page SEO/settings changes, or alternate assignment system were added. `/admin/design-units` Header cards now include a secondary assignment action that opens the same editor/panel. Assertions cover pure Header assignment rules and route-source safety. Programmatic QA verified no automatic assignment on Header creation, assignment/deactivation side effects stay in `site_layout_assignments`, page layouts and real section counts remain unchanged, scratch preview renders the assigned Header slot and reverts after deactivation/cleanup, real previews remain unaffected, and public previews return HTTP 200. Authenticated Chrome QA remains blocked because the selected Chrome profile lacks the Codex Chrome Extension.
+
+---
+
+## Session 207 — Phase X7D: Activate Header Design Unit MVP
+
+**Date:** 2026-06-03
+
+Activated Header as the first future design-unit kind without adding tables, migrations, packages, DB consolidation, a separate editor, public-renderer changes, or automatic assignment. `header` is active in `design-unit-profiles.ts` with `header-wide-short` canvas, allowed widgets limited to `nav`, `image`, `text`, `heading`, `button`, and linked component insertion disabled. Header creation reuses `reusable_components` through `/admin/components/create?kind=header`, writes `category: "header"`, and seeds one valid default nav section with complete desktop/tablet/mobile layouts, no raw RGL, and no `componentInstance`. The existing component editor route detects the marker and feeds the Header profile into the same `DesignUnitVisualEditor`, giving the header canvas label/frame, limited palette, header save label, and no page-only controls or linked-components panel. `/admin/design-units` now has an active Header create tile and shows Header records as Header/כותרת; Footer/Form/Template/Project remain passive. Assignment is deferred and not automatic. Assertions cover Header activation, future inactive kinds, create presets, default layout validity, palette restrictions, and canvas resolver behavior. Programmatic QA created and cleaned up a scratch Header-equivalent row; verified no `pages.layout` changes, no site layout assignment creation, real page section counts intact, and previews for home-draft/about/projects/contact/component-instance-scratch HTTP 200. Authenticated Chrome QA was blocked because the selected Chrome profile (`Default`) lacks the Codex Chrome Extension.
+
+---
+
 ## Session 206 — Phase X7C: Real Per-Kind Canvas Sizing / Frames
 
 **Date:** 2026-06-03

@@ -26,6 +26,7 @@ import {
 
 const t = he.admin.pages.detail.fullScreenEditor;
 const componentT = he.admin.components.editor;
+const designUnitT = he.admin.designUnits;
 const breakpointT = t.breakpointSwitcher;
 
 const STATUS_CHIP: Record<"draft" | "published" | "archived", string> = {
@@ -167,6 +168,7 @@ export function EditorTopBar({
   metaLabels,
 }: Props) {
   const isPage = kind === "page";
+  const isHeader = kind === "header";
 
   // Save-status label — page and component use their own string sets.
   const saveLabel = isPage
@@ -219,9 +221,13 @@ export function EditorTopBar({
     ? saveStatus === "saving"
       ? t.saving
       : t.saveDraft
-    : saveStatus === "saving"
-      ? componentT.saving
-      : componentT.save;
+    : isHeader
+      ? saveStatus === "saving"
+        ? componentT.saving
+        : designUnitT.saveHeader
+      : saveStatus === "saving"
+        ? componentT.saving
+        : componentT.save;
 
   const publishBtnClass =
     publishStatus === "success"

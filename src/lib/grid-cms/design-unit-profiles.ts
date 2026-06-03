@@ -91,7 +91,7 @@ export type DesignUnitCreatePreset =
 
 export type DesignUnitProfile = {
   kind: DesignUnitKind;
-  /** Only `page` + `component` are usable today; others are future-only. */
+  /** Usable today when true; inactive kinds stay future-only. */
   active: boolean;
   canvas: DesignUnitCanvasProfile;
   /** Palette widgets allowed for this unit. Always registry-valid. */
@@ -101,6 +101,8 @@ export type DesignUnitProfile = {
   settingsGroups: DesignUnitSettingsGroup[];
   create: DesignUnitCreatePreset;
 };
+
+export type ReusableComponentDesignUnitKind = "component" | "header";
 
 // ---------------------------------------------------------------------------
 // Widget sets
@@ -219,16 +221,22 @@ const PROFILES: Record<DesignUnitKind, DesignUnitProfile> = {
     },
   },
 
-  // ---- Future-only profiles (active: false, no active create preset) -------
+  // ---- Reusable-component-backed units ------------------------------------
   header: {
     kind: "header",
-    active: false,
+    active: true,
     canvas: CANVAS_PROFILES["header-wide-short"],
     allowedWidgetTypes: ["nav", "image", "text", "button", "heading"],
     allowLinkedComponentInsertion: false,
-    settingsGroups: ["assignment", "componentMetadata"],
-    create: { active: false },
+    settingsGroups: ["componentMetadata", "assignment"],
+    create: {
+      active: true,
+      method: "POST",
+      createUrl: "/admin/components/create?kind=header",
+    },
   },
+
+  // ---- Future-only profiles (active: false, no active create preset) -------
   footer: {
     kind: "footer",
     active: false,
@@ -290,4 +298,15 @@ export function getDesignUnitProfile(kind: string): DesignUnitProfile {
  */
 export function getAllowedWidgetTypes(kind: string): WidgetType[] {
   return [...getDesignUnitProfile(kind).allowedWidgetTypes];
+}
+
+/**
+ * Reusable components are the temporary backing store for component-like design
+ * units. Category `header` activates the Header profile; all other categories
+ * remain normal reusable components.
+ */
+export function getReusableComponentDesignUnitKind(
+  category: string | null | undefined,
+): ReusableComponentDesignUnitKind {
+  return category?.trim().toLowerCase() === "header" ? "header" : "component";
 }

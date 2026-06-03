@@ -5,7 +5,7 @@
  *
  * "What do you want to create?" creation surface for the unified design-units
  * library, directionally aligned with the Claude Design / Visual CMS handoff.
- * Two active product cards (page / component) create with sensible defaults and
+ * Active product cards create with sensible defaults and
  * redirect straight into the unified editor. A muted "coming soon" row hints at
  * future unit types — those tiles are non-interactive and create nothing.
  */
@@ -14,7 +14,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { he } from "@/lib/i18n/he";
 
-type Creating = "page" | "component" | null;
+type Creating = "page" | "component" | "header" | null;
 
 const t = he.admin.designUnits;
 
@@ -24,7 +24,6 @@ const FUTURE_TILES: {
   hint: string;
   glyph: "layout" | "form" | "template" | "project";
 }[] = [
-  { key: "header", label: t.futureHeader, hint: t.futureCanvasHints.header, glyph: "layout" },
   { key: "footer", label: t.futureFooter, hint: t.futureCanvasHints.footer, glyph: "layout" },
   { key: "form", label: t.futureForm, hint: t.futureCanvasHints.form, glyph: "form" },
   { key: "template", label: t.futureTemplate, hint: t.futureCanvasHints.template, glyph: "template" },
@@ -80,12 +79,35 @@ export function DesignUnitCreateActions() {
     }
   }
 
+  async function createHeader() {
+    setCreating("header");
+    setErrored(false);
+    try {
+      const response = await fetch("/admin/components/create?kind=header", {
+        method: "POST",
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        componentId?: string;
+      };
+      if (!response.ok || !result.ok || !result.componentId) {
+        setCreating(null);
+        setErrored(true);
+        return;
+      }
+      router.push(`/admin/components/${result.componentId}`);
+    } catch {
+      setCreating(null);
+      setErrored(true);
+    }
+  }
+
   return (
     <section className="space-y-3">
       <h2 className="text-base font-bold text-zinc-900">{t.creationTitle}</h2>
 
       {/* Active create cards */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <CreateCard
           kind="page"
           title={t.createPage}
@@ -105,6 +127,17 @@ export function DesignUnitCreateActions() {
           busyLabel={t.creating}
           disabled={creating !== null}
           onClick={createComponent}
+        />
+        <CreateCard
+          kind="header"
+          title={t.createHeader}
+          description={t.createHeaderDescription}
+          helper={t.createHeaderHelper}
+          action={t.createAction}
+          busy={creating === "header"}
+          busyLabel={t.creating}
+          disabled={creating !== null}
+          onClick={createHeader}
         />
       </div>
 
@@ -152,15 +185,17 @@ function CreateCard({
   kind,
   title,
   description,
+  helper,
   action,
   busy,
   busyLabel,
   disabled,
   onClick,
 }: {
-  kind: "page" | "component";
+  kind: "page" | "component" | "header";
   title: string;
   description: string;
+  helper?: string;
   action: string;
   busy: boolean;
   busyLabel: string;
@@ -170,12 +205,21 @@ function CreateCard({
   const ring =
     kind === "page"
       ? "hover:border-indigo-300 hover:bg-indigo-50/40"
+      : kind === "header"
+        ? "hover:border-emerald-300 hover:bg-emerald-50/40"
       : "hover:border-cyan-300 hover:bg-cyan-50/40";
   const iconWrap =
     kind === "page"
       ? "border-indigo-200 bg-indigo-50 text-indigo-600"
+      : kind === "header"
+        ? "border-emerald-200 bg-emerald-50 text-emerald-600"
       : "border-cyan-200 bg-cyan-50 text-cyan-600";
-  const actionColor = kind === "page" ? "text-indigo-700" : "text-cyan-700";
+  const actionColor =
+    kind === "page"
+      ? "text-indigo-700"
+      : kind === "header"
+        ? "text-emerald-700"
+        : "text-cyan-700";
 
   return (
     <button
@@ -187,7 +231,13 @@ function CreateCard({
       <span
         className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border ${iconWrap}`}
       >
-        {kind === "page" ? <PageGlyph /> : <ComponentGlyph />}
+        {kind === "page" ? (
+          <PageGlyph />
+        ) : kind === "header" ? (
+          <HeaderGlyph />
+        ) : (
+          <ComponentGlyph />
+        )}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold text-zinc-900">
@@ -196,6 +246,11 @@ function CreateCard({
         <span className="mt-0.5 block text-xs leading-5 text-zinc-500">
           {description}
         </span>
+        {helper ? (
+          <span className="mt-1 block text-[11px] leading-5 text-zinc-400">
+            {helper}
+          </span>
+        ) : null}
         <span
           className={`mt-2 inline-flex items-center gap-1 text-xs font-semibold ${actionColor}`}
         >
@@ -222,6 +277,25 @@ function PageGlyph() {
     >
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
       <path d="M14 2v6h6M8 13h8M8 17h8M8 9h2" />
+    </svg>
+  );
+}
+
+function HeaderGlyph() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="3" y="4" width="18" height="5" rx="1.5" />
+      <path d="M6 15h12M6 19h8" />
     </svg>
   );
 }

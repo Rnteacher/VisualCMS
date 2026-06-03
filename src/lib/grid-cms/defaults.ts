@@ -17,6 +17,7 @@ import type {
   GridPageLayout,
   GridSection,
   GridSectionSettings,
+  WidgetPlacement,
   WidgetInstance,
   WidgetType,
 } from "./schema";
@@ -93,4 +94,44 @@ export function createDefaultGridPageLayout(): GridPageLayout {
     version: 1,
     sections: [],
   };
+}
+
+/**
+ * Creates the MVP default layout for a Header design unit. It is stored as a
+ * reusable component source (`reusable_components.layout_json`) but shaped as a
+ * normal array of GridSection objects: one section, one nav widget, complete
+ * desktop/tablet/mobile layouts, no editor/RGL coordinates.
+ */
+export function createDefaultHeaderSections(): GridSection[] {
+  const section = createDefaultGridSection();
+  const nav = createDefaultWidget("nav");
+  const navPlacement = widgetRegistry.nav.defaultPlacement;
+
+  function placement(): WidgetPlacement {
+    return {
+      widgetId: nav.id,
+      col: navPlacement.col,
+      row: navPlacement.row,
+      colSpan: navPlacement.colSpan,
+      rowSpan: navPlacement.rowSpan,
+    };
+  }
+
+  return [
+    {
+      ...section,
+      settings: {
+        ...section.settings,
+        maxWidth: "full",
+        paddingY: "none",
+        paddingX: "md",
+      },
+      widgets: [nav],
+      layouts: {
+        desktop: [placement()],
+        tablet: [placement()],
+        mobile: [placement()],
+      },
+    },
+  ];
 }

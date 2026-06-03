@@ -22,8 +22,10 @@ import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import {
   getAllowedWidgetTypes,
   getDesignUnitProfile,
+  getReusableComponentDesignUnitKind,
 } from "@/lib/grid-cms/design-unit-profiles";
 import { he } from "@/lib/i18n/he";
+import { HeaderAssignmentPanel } from "@/components/admin/components/HeaderAssignmentPanel";
 import { DesignUnitVisualEditor } from "@/components/admin/pages/visual-editor/shell/DesignUnitVisualEditor";
 import type {
   DesignUnitEditorCapabilities,
@@ -61,9 +63,12 @@ export function ComponentEditorShell({
   // Version is the only context-specific state; it is refreshed from the save
   // response (no router.refresh, so selection survives — same as page editor).
   const [version, setVersion] = useState(initialVersion);
+  const [currentStatus, setCurrentStatus] = useState(status);
+  const designUnitKind = getReusableComponentDesignUnitKind(category);
+  const isHeader = designUnitKind === "header";
 
   const config: EditorUnitConfig = {
-    kind: "component",
+    kind: designUnitKind,
     backHref,
     layoutSaveUrl: `/admin/components/${componentId}/layout`,
     buildLayoutBody: (nextLayout) => ({ layout: nextLayout.sections }),
@@ -78,13 +83,13 @@ export function ComponentEditorShell({
   // Allowed widgets + linked-component policy come from the component profile
   // (X7B). Behavior is unchanged: the standard palette is allowed and nested
   // linked-component insertion stays off (no recursion guard yet).
-  const profile = getDesignUnitProfile("component");
+  const profile = getDesignUnitProfile(designUnitKind);
   const capabilities: DesignUnitEditorCapabilities = {
     canPublish: false,
     canPreviewPublic: false,
     canEditPageSettings: false,
     canInsertLinkedComponents: profile.allowLinkedComponentInsertion,
-    allowedWidgetTypes: getAllowedWidgetTypes("component"),
+    allowedWidgetTypes: getAllowedWidgetTypes(designUnitKind),
   };
 
   return (
@@ -99,15 +104,35 @@ export function ComponentEditorShell({
         responsiveCopy: t.responsiveTools.copyConfirm,
       }}
       title={name}
-      status={status}
+      status={currentStatus}
       backLabel={backLabel}
       metaLabels={[
-        { label: componentT.categoryLabel, value: category },
+        {
+          label: componentT.categoryLabel,
+          value: isHeader ? he.admin.designUnits.typeHeader : category,
+        },
+        ...(isHeader
+          ? [
+              {
+                label: he.admin.designUnits.headerAssignmentMetaLabel,
+                value: he.admin.designUnits.headerAssignmentAvailable,
+              },
+            ]
+          : []),
         { label: componentT.versionLabel, value: String(version) },
       ]}
       initialLayout={initialLayout}
       mediaAssets={mediaAssets}
       reusableComponents={reusableComponents}
+      unitSettingsPanel={
+        isHeader ? (
+          <HeaderAssignmentPanel
+            componentId={componentId}
+            status={currentStatus}
+            onStatusChange={setCurrentStatus}
+          />
+        ) : undefined
+      }
     />
   );
 }

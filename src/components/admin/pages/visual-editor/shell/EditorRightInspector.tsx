@@ -11,7 +11,7 @@
  * Owns: active tab index + page settings form state (local UI state).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { WidgetPropsEditor } from "@/components/admin/pages/WidgetPropsEditor";
 import type { ActiveEntryContext } from "@/components/admin/pages/inspector/bindings/WidgetPropBindingPanel";
@@ -97,6 +97,8 @@ type Props = {
   /** Optional page-level active entry context. See WidgetPropBindingPanel. */
   activeEntryContext?: ActiveEntryContext;
   reusableComponents?: ReusableComponentMap;
+  /** Optional unit-level settings shown only by adapters that provide it. */
+  unitSettingsPanel?: ReactNode;
 };
 
 // ---------------------------------------------------------------------------
@@ -123,6 +125,7 @@ export function EditorRightInspector({
   onRemoveSection,
   activeEntryContext,
   reusableComponents,
+  unitSettingsPanel,
 }: Props) {
   const [activeTab, setActiveTab] = useState(0);
 
@@ -265,6 +268,9 @@ export function EditorRightInspector({
 
       {/* Scrollable body */}
       <div className="flex-1 overflow-auto px-4 py-3">
+        {unitSettingsPanel && !showPageSettings ? (
+          <div className="mb-3">{unitSettingsPanel}</div>
+        ) : null}
         {showPageSettings ? (
           <PageSettingsPanel
             pageId={pageId}

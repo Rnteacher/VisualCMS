@@ -20,7 +20,7 @@ import type {
 
 const t = he.admin.designUnits;
 
-type FilterKey = "all" | "page" | "component";
+type FilterKey = "all" | "page" | "component" | "header";
 
 const STATUS_CHIP: Record<string, string> = {
   published: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -44,6 +44,7 @@ export function DesignUnitsLibrary({ items }: { items: DesignUnitListItem[] }) {
       all: items.length,
       page: items.filter((i) => i.kind === "page").length,
       component: items.filter((i) => i.kind === "component").length,
+      header: items.filter((i) => i.kind === "header").length,
     }),
     [items],
   );
@@ -57,6 +58,7 @@ export function DesignUnitsLibrary({ items }: { items: DesignUnitListItem[] }) {
     { key: "all", label: t.filterAll, count: counts.all },
     { key: "page", label: t.filterPages, count: counts.page },
     { key: "component", label: t.filterComponents, count: counts.component },
+    { key: "header", label: t.filterHeaders, count: counts.header },
   ];
 
   return (
@@ -129,10 +131,16 @@ const KIND_STYLES: Record<
     badge: "border-cyan-200 bg-cyan-50 text-cyan-700",
     label: t.typeComponent,
   },
+  header: {
+    band: "from-emerald-500 to-emerald-400",
+    badge: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    label: t.typeHeader,
+  },
 };
 
 function DesignUnitCard({ item }: { item: DesignUnitListItem }) {
   const isPage = item.kind === "page";
+  const isHeader = item.kind === "header";
   const k = KIND_STYLES[item.kind];
   const status = statusLabel(item.status);
 
@@ -145,7 +153,13 @@ function DesignUnitCard({ item }: { item: DesignUnitListItem }) {
         aria-label={`${k.label}: ${item.title}`}
       >
         <span className="text-white/90">
-          {isPage ? <PageBandGlyph /> : <ComponentBandGlyph />}
+          {isPage ? (
+            <PageBandGlyph />
+          ) : isHeader ? (
+            <HeaderBandGlyph />
+          ) : (
+            <ComponentBandGlyph />
+          )}
         </span>
         <span
           className={`absolute end-2 top-2 inline-flex rounded-full border bg-white px-2 py-0.5 text-[10.5px] font-semibold ${k.badge}`}
@@ -207,6 +221,14 @@ function DesignUnitCard({ item }: { item: DesignUnitListItem }) {
               {t.settings}
             </Link>
           ) : null}
+          {item.assignmentHref ? (
+            <Link
+              href={item.assignmentHref}
+              className="rounded-md border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
+            >
+              {t.headerAssignmentAction}
+            </Link>
+          ) : null}
         </div>
       </div>
     </li>
@@ -251,6 +273,25 @@ function ComponentBandGlyph() {
       <rect x="13" y="3" width="8" height="8" rx="1.5" />
       <rect x="3" y="13" width="8" height="8" rx="1.5" />
       <rect x="13" y="13" width="8" height="8" rx="1.5" />
+    </svg>
+  );
+}
+
+function HeaderBandGlyph() {
+  return (
+    <svg
+      width="30"
+      height="30"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="3" y="4" width="18" height="5" rx="1.5" />
+      <path d="M5 14h14M5 18h10" />
     </svg>
   );
 }

@@ -21,7 +21,7 @@
  * type unless a capability explicitly gates it.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import type { MediaAssetMap } from "@/lib/media/media-assets";
 import type {
@@ -96,6 +96,8 @@ type Props = {
   activeEntryContext?: ActiveEntryContext;
   /** Slug used for the public preview link (page context). */
   previewSlug?: string;
+  /** Optional unit-level settings rendered in the inspector by adapters. */
+  unitSettingsPanel?: ReactNode;
 };
 
 // ---------------------------------------------------------------------------
@@ -119,6 +121,7 @@ export function DesignUnitVisualEditor({
   templatePreview,
   activeEntryContext,
   previewSlug,
+  unitSettingsPanel,
 }: Props) {
   const [showPageSettings, setShowPageSettings] = useState(false);
 
@@ -320,6 +323,7 @@ export function DesignUnitVisualEditor({
           onRemoveSection={handleRemoveSelectedSection}
           activeEntryContext={activeEntryContext}
           reusableComponents={resolvedReusableComponents}
+          unitSettingsPanel={unitSettingsPanel}
         />
       }
       sectionsDock={

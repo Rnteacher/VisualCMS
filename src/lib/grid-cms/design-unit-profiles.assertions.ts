@@ -6,11 +6,14 @@
  */
 
 import { widgetRegistry } from "./widgets";
-import type { WidgetType } from "./schema";
+import type { GridSection, WidgetPlacement, WidgetType } from "./schema";
+import { createDefaultHeaderSections } from "./defaults";
+import { validateReusableComponentLayoutJson } from "@/lib/content-engine/reusable-component-helpers";
 import {
   getActiveDesignUnitKinds,
   getAllowedWidgetTypes,
   getDesignUnitProfile,
+  getReusableComponentDesignUnitKind,
   listDesignUnitProfiles,
   type DesignUnitKind,
 } from "./design-unit-profiles";
@@ -32,21 +35,27 @@ console.log("design-unit-profiles assertions");
 // --- existence -------------------------------------------------------------
 const page = getDesignUnitProfile("page");
 const component = getDesignUnitProfile("component");
+const header = getDesignUnitProfile("header");
 check("page profile exists and is active", page.kind === "page" && page.active);
 check(
   "component profile exists and is active",
   component.kind === "component" && component.active,
 );
+check(
+  "header profile exists and is active",
+  header.kind === "header" && header.active,
+);
 
 // --- active kinds today ----------------------------------------------------
 const activeKinds = getActiveDesignUnitKinds().sort();
 check(
-  "exactly page + component are active today",
-  JSON.stringify(activeKinds) === JSON.stringify(["component", "page"]),
+  "exactly page + component + header are active today",
+  JSON.stringify(activeKinds) ===
+    JSON.stringify(["component", "header", "page"]),
 );
 
 // --- future profiles are inactive + have no active create preset -----------
-const futureKinds: DesignUnitKind[] = ["header", "footer", "form", "template"];
+const futureKinds: DesignUnitKind[] = ["footer", "form", "template"];
 for (const kind of futureKinds) {
   const profile = getDesignUnitProfile(kind);
   check(`${kind} profile is inactive (future)`, profile.active === false);
@@ -63,6 +72,24 @@ check("page allowed widgets are non-empty", page.allowedWidgetTypes.length > 0);
 check(
   "component does not allow linked-component insertion (no recursion guard)",
   component.allowLinkedComponentInsertion === false,
+);
+check(
+  "header uses the header-wide-short canvas",
+  header.canvas.id === "header-wide-short",
+);
+check(
+  "header does not allow linked-component insertion (no recursion guard)",
+  header.allowLinkedComponentInsertion === false,
+);
+check(
+  "header allowed widgets are header-appropriate",
+  JSON.stringify([...header.allowedWidgetTypes].sort()) ===
+    JSON.stringify(["button", "heading", "image", "nav", "text"]),
+);
+check(
+  "header settings include component metadata and assignment",
+  header.settingsGroups.includes("componentMetadata") &&
+    header.settingsGroups.includes("assignment"),
 );
 // componentInstance must never be an allowed *palette* widget in any profile.
 for (const profile of listDesignUnitProfiles()) {
@@ -84,6 +111,7 @@ for (const profile of listDesignUnitProfiles()) {
 const IMPLEMENTED_CREATE_ROUTES = new Set([
   "/admin/pages/create",
   "/admin/components/create",
+  "/admin/components/create?kind=header",
 ]);
 for (const profile of listDesignUnitProfiles()) {
   if (profile.create.active) {
@@ -101,6 +129,15 @@ const inactiveWithUrl = listDesignUnitProfiles().filter(
 check(
   "no inactive profile has an active create preset",
   inactiveWithUrl.length === 0,
+);
+check(
+  "active create presets are page + component + header only",
+  JSON.stringify(
+    listDesignUnitProfiles()
+      .filter((p) => p.create.active)
+      .map((p) => p.kind)
+      .sort(),
+  ) === JSON.stringify(["component", "header", "page"]),
 );
 
 // --- profile lookup returns safe fallback for unknown kind -----------------
@@ -127,6 +164,65 @@ const b = getAllowedWidgetTypes("page");
 check(
   "getAllowedWidgetTypes returns a fresh copy (mutation does not leak)",
   b.length === lengthBefore && !b.includes("componentInstance" as WidgetType),
+);
+
+// --- reusable-component marker -> design-unit kind -------------------------
+check(
+  "category header resolves to header design-unit context",
+  getReusableComponentDesignUnitKind("header") === "header",
+);
+check(
+  "non-header category resolves to component design-unit context",
+  getReusableComponentDesignUnitKind("general") === "component",
+);
+
+// --- default header layout -------------------------------------------------
+const defaultHeaderSections = createDefaultHeaderSections();
+const defaultHeaderValidation =
+  validateReusableComponentLayoutJson(defaultHeaderSections);
+const headerAllowed = new Set<WidgetType>(header.allowedWidgetTypes);
+const headerWidgets = defaultHeaderSections.flatMap((section) => section.widgets);
+
+function hasRawRglKeys(placement: WidgetPlacement): boolean {
+  return ["x", "y", "w", "h"].some((key) => key in placement);
+}
+
+function sectionHasCompleteLayouts(section: GridSection): boolean {
+  return (
+    Array.isArray(section.layouts.desktop) &&
+    Array.isArray(section.layouts.tablet) &&
+    Array.isArray(section.layouts.mobile)
+  );
+}
+
+check(
+  "default header layout validates as reusable-component layout_json",
+  defaultHeaderValidation.ok,
+);
+check(
+  "default header layout has one section",
+  defaultHeaderSections.length === 1,
+);
+check(
+  "default header layout has complete desktop/tablet/mobile layouts",
+  defaultHeaderSections.every(sectionHasCompleteLayouts),
+);
+check(
+  "default header layout has no raw RGL x/y/w/h coordinates",
+  defaultHeaderSections.every((section) =>
+    (["desktop", "tablet", "mobile"] as const).every((bp) =>
+      (section.layouts[bp] ?? []).every((placement) => !hasRawRglKeys(placement)),
+    ),
+  ),
+);
+check(
+  "default header layout uses only allowed header widgets",
+  headerWidgets.length > 0 &&
+    headerWidgets.every((widget) => headerAllowed.has(widget.type)),
+);
+check(
+  "default header layout does not include componentInstance",
+  headerWidgets.every((widget) => widget.type !== "componentInstance"),
 );
 
 // Profile objects are stable across calls.

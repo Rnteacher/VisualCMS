@@ -131,10 +131,12 @@ check(
 // --- X7B invariants still hold ---------------------------------------------
 const activeKinds = getActiveDesignUnitKinds().sort();
 check(
-  "active kinds remain page + component only",
-  JSON.stringify(activeKinds) === JSON.stringify(["component", "page"]),
+  "active kinds are page + component + header",
+  JSON.stringify(activeKinds) ===
+    JSON.stringify(["component", "header", "page"]),
 );
-for (const kind of ["header", "footer", "form", "template"] as const) {
+check("header is active", getDesignUnitProfile("header").active === true);
+for (const kind of ["footer", "form", "template"] as const) {
   check(`${kind} remains inactive`, getDesignUnitProfile(kind).active === false);
 }
 check(

@@ -157,6 +157,136 @@ disallowed breakpoints is left to a later phase to avoid churn.
 `GridSectionSettings` / canonical schema, RGL persisted coordinates, page
 preview output. Only the editor's transient frame sizing changed.
 
+## 10. X7D — Header activated as the first future kind
+
+Header is now the first activated future design-unit kind. This proves a
+future profile can become usable without a new editor, a new layout schema, a
+new table, or DB consolidation.
+
+**Profile:** `header` is active. It uses `header-wide-short` canvas, keeps
+linked reusable-component insertion disabled (`allowLinkedComponentInsertion:
+false`), and limits the palette to `nav`, `image`, `text`, `heading`, and
+`button`. Footer, form, and template remain inactive with no active create
+preset.
+
+**Backing model:** Header units are stored in the existing
+`reusable_components` table with `category: "header"`. Normal reusable
+components continue to use their existing categories, usually `general`. No
+`design_units` table, migration, package, or page/component consolidation was
+added.
+
+**Creation route:** `/admin/components/create?kind=header` creates a draft
+reusable component named from `he.admin.designUnits.defaultHeaderName`, writes
+`category: "header"`, and seeds a valid default header layout. The default is
+one grid section with complete desktop/tablet/mobile placements and one `nav`
+widget; it contains no raw RGL `x/y/w/h` fields and no `componentInstance`.
+
+**Editor context:** The existing `/admin/components/[componentId]` route stays
+the editor entry point. The component adapter detects `category: "header"` and
+feeds the Header profile into the same `DesignUnitVisualEditor`. That changes
+only context inputs: header canvas label, `header-wide-short` frame, limited
+palette, no page publish/preview/settings controls, no linked-components panel,
+and a header-specific save button label. There is no separate Header editor.
+
+**Library UI:** `/admin/design-units` now shows Header as an active create tile
+and no longer lists Header in the passive "coming soon" row. Header records
+appear in the library as Header / כותרת, with their existing editor link. Footer,
+form, template, and project/site remain passive.
+
+**Assignment:** Header creation does not assign the Header globally, create
+`scope=all` assignments, replace the live site header, or mutate existing
+`site_layout_assignments`. Assignment UI remains deferred; the editor only shows
+that assignment is separate/not automatic.
+
+**QA:** Programmatic QA created a scratch Header-equivalent row in
+`reusable_components`, verified the `category: "header"` marker, valid layout,
+Header profile resolution, limited palette, unchanged `pages.layout` rows,
+unchanged real page section counts (`home-draft` 5, `about` 6, `projects` 5,
+`contact` 4), and no new `site_layout_assignments`; the QA row was cleaned up.
+Public previews for `home-draft`, `about`, `projects`, `contact`, and
+`component-instance-scratch` returned HTTP 200. Authenticated Chrome QA was
+blocked because the Codex Chrome Extension was not available in the selected
+Chrome profile.
+
+## 11. X7E — Header assignment settings MVP
+
+Header assignment is now explicit inside the Header design-unit editor. The
+same `/admin/components/[componentId]` editor shell is used; when the component
+has `category: "header"`, the right inspector receives a Header-only assignment
+panel. Normal reusable components do not receive this panel, and page
+SEO/settings remain page-only.
+
+**Creation remains separate from assignment:** `/admin/components/create?kind=header`
+still creates a draft Header reusable component only. It does not create a
+global assignment, does not create `scope=all`, does not replace the live site
+header, and does not mutate real pages.
+
+**Assignment model:** X7E reuses the existing `site_layout_assignments` table
+and helpers. No new assignment table, migration, package, resolver, renderer, or
+public composition logic was added. The existing resolver continues to compose
+assigned `header`/page/`footer` slots and higher priority still wins according
+to the documented resolver rules.
+
+**Header-specific API:** `GET/POST /admin/components/[componentId]/assignments`
+is intentionally narrower than `/admin/site-layout/assignments`. It validates
+that the component exists on `local-site`, has `category: "header"`, and is not
+archived. `POST` additionally requires `status: "published"`; draft Headers are
+not silently assigned because the public resolver only uses published,
+non-archived components. The route forces `slot: "header"` and ignores any
+client slot/site id.
+
+**Supported MVP scopes:** creation supports only `page` and `all`. Page scope
+uses a real selector from existing admin pages and validates the selected page
+belongs to the current local site. All-site scope is available but shown with a
+strong warning. Priority defaults to `100`. Existing non-MVP assignments created
+through the older generic site-layout route can still be displayed for status,
+but the Header panel does not create new `route_base` or `content_type`
+assignments.
+
+**UI:** The Header assignment panel lists active assignments for the current
+Header with scope/target and priority, provides a deactivate action, and exposes
+the create form. `/admin/design-units` Header cards also have a secondary
+"assignment" action that opens the same Header editor/panel.
+
+**Assertions and QA:** pure rules assertions cover scope allowlisting, page
+target validation, priority defaulting, forced `header` slot, and no client
+`site_id` propagation. Source-level route assertions cover Header category,
+published-only assignment, archived rejection, and deactivation ownership
+checks. Programmatic QA verified Header creation has no automatic assignment,
+assignment creation writes only `site_layout_assignments`, deactivation affects
+only the target assignment, page layouts and real page section counts are
+unchanged, a scratch page-scoped assignment renders in the Header slot and is
+deactivated/cleaned up, and public previews continue to return HTTP 200.
+
+## 12. X7E-Fix — Header publish unlocks assignment
+
+X7E intentionally required Header assignments to reference only published,
+non-archived Header components. The workflow gap was that saving a Header layout
+updates only the source layout/version; it does **not** publish the Header.
+Newly created Headers therefore stayed `draft` after save, and assignment
+remained correctly blocked.
+
+**Fix:** the Header assignment/settings panel now includes Header lifecycle
+status plus an explicit publish action. Draft Headers show a publish-first
+explanation and a "Publish Header" action. After publish succeeds, the panel
+refreshes local state and the assignment form becomes available. Published
+Headers remain editable and savable afterwards.
+
+**Safety retained:** draft Headers still cannot be assigned, archived Headers
+cannot be published or assigned from this workflow, and publishing does not
+create assignments. Publish and assignment remain separate explicit actions; no
+`scope=all` assignment is created automatically.
+
+**Server behavior:** `POST /admin/components/[componentId]/publish` is
+Header-only. It validates the component exists on `local-site`, has
+`category: "header"`, is not archived, then reuses the existing
+`publishReusableComponent` helper to set `status: "published"`. It preserves the
+component layout/category and follows the existing helper's no-version-bump
+publish behavior. It does not touch `pages.layout` or `site_layout_assignments`.
+
+**Unchanged:** no DB migration, package, new table, public renderer change,
+automatic assignment, Footer/Form/Template activation, or separate Header editor.
+
 ## 8. How to add a new unit kind later (without a separate editor)
 
 1. Add the kind to `DesignUnitKind` and a `DesignUnitProfile` entry in
