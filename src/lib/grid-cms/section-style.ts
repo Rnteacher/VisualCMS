@@ -172,6 +172,23 @@ export function getSectionPaddingYClass(
   return paddingYClasses[paddingY];
 }
 
+const paddingXClasses: Record<NonNullable<GridSectionSettings["paddingX"]>, string> = {
+  none: "px-0",
+  sm: "px-4",
+  md: "px-6",
+  lg: "px-8",
+  xl: "px-12",
+};
+
+export function getSectionPaddingXClass(
+  paddingX?: GridSectionSettings["paddingX"],
+): string {
+  if (!paddingX || !paddingXClasses[paddingX]) {
+    return "px-4 sm:px-6 lg:px-8";
+  }
+  return paddingXClasses[paddingX];
+}
+
 export function getSectionBackgroundClass(
   background: GridSectionSettings["background"],
 ) {

@@ -54,6 +54,9 @@ export default async function SiteLayoutAdminPage() {
     assignmentsResult.ok ? assignmentsResult.assignments : [];
   const components =
     componentsResult.ok ? componentsResult.components : [];
+  const activeGlobalAssignments = assignments.filter(
+    (assignment) => assignment.isActive && assignment.scope === "all",
+  );
 
   return (
     <main dir="rtl" className="mx-auto max-w-5xl px-6 py-10 space-y-12">
@@ -74,6 +77,67 @@ export default async function SiteLayoutAdminPage() {
         </h1>
         <p className="text-sm text-neutral-600 max-w-2xl">{t.pageDescription}</p>
       </div>
+
+      {/* Overview */}
+      <section className="rounded border border-neutral-200 bg-white p-5">
+        <h2 className="text-lg font-semibold text-neutral-800 mb-2">
+          {t.overviewTitle}
+        </h2>
+        <p className="text-sm leading-6 text-neutral-600">
+          {t.overviewDescription}
+        </p>
+        <p className="mt-2 text-sm leading-6 text-neutral-600">
+          {t.overviewScopeAllNote}
+        </p>
+        <p className="mt-2 text-sm leading-6 text-neutral-500">
+          {t.overviewScratchNote}
+        </p>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {(["header", "footer"] as const).map((slot) => {
+            const assignment = activeGlobalAssignments.find(
+              (item) => item.slot === slot,
+            );
+            const component = assignment
+              ? components.find((c) => c.id === assignment.componentId)
+              : null;
+            return (
+              <div
+                key={slot}
+                className="rounded border border-neutral-200 bg-neutral-50 p-3"
+              >
+                <p className="text-sm font-semibold text-neutral-800">
+                  {slot === "header" ? t.activeHeaderLabel : t.activeFooterLabel}
+                </p>
+                {assignment ? (
+                  <div className="mt-1 text-xs leading-5 text-neutral-600">
+                    {component ? (
+                      <Link
+                        href={`/admin/components/${assignment.componentId}?from=site-layout`}
+                        className="font-medium text-indigo-600 hover:underline"
+                      >
+                        {component.name}
+                      </Link>
+                    ) : (
+                      <span dir="ltr" className="font-mono">
+                        {assignment.componentId}
+                      </span>
+                    )}
+                    <p>
+                      {t.colPriority}: {assignment.priority} / {t.colStatus}:{" "}
+                      {t.statusActive}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-1 text-xs text-neutral-500">
+                    {t.activeGlobalEmpty}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Active assignments table */}
       <section>
@@ -112,7 +176,7 @@ export default async function SiteLayoutAdminPage() {
                       <td className="px-4 py-2">
                         {comp ? (
                           <Link
-                            href={`/admin/components/${a.componentId}`}
+                            href={`/admin/components/${a.componentId}?from=site-layout`}
                             className="text-indigo-600 hover:underline text-xs"
                           >
                             {comp.name}
@@ -183,7 +247,7 @@ export default async function SiteLayoutAdminPage() {
                     <td className="px-4 py-2 text-xs text-center">{c.version}</td>
                     <td className="px-4 py-2 text-left">
                       <Link
-                        href={`/admin/components/${c.id}`}
+                        href={`/admin/components/${c.id}?from=site-layout`}
                         className="text-indigo-600 hover:underline text-xs"
                       >
                         {t.openEditorLink}

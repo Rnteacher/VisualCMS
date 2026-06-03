@@ -11,7 +11,9 @@ import {
   removeSection,
   removeWidgetFromLayout,
   updateSectionSettings,
+  updateWidgetAdvanced,
   updateWidgetProps,
+  updateWidgetStyle,
   type WidgetPartialProps,
 } from "@/lib/grid-cms/editor-utils";
 import type {
@@ -21,12 +23,14 @@ import type {
   GridSectionSettings,
   WidgetType,
 } from "@/lib/grid-cms/schema";
+import type { DesignAdvanced, DesignStyle } from "@/lib/grid-cms/design-style";
+import type { EditorUnitConfig } from "./shell/design-unit-editor-context";
 
 export type SaveStatus = "idle" | "saving" | "success" | "error";
 export type PublishStatus = "idle" | "publishing" | "success" | "error";
 export type EditorZoom = 100 | 75 | 50;
 
-type ConfirmMessages = {
+export type ConfirmMessages = {
   deleteWidget: string;
   leaveWithoutSaving: string;
   removeSection: string;
@@ -34,21 +38,41 @@ type ConfirmMessages = {
 };
 
 type UsePageEditorStateInput = {
-  pageId: string;
+  /** Page id — used only to derive the default page `unit` when none is given. */
+  pageId?: string;
   initialLayout: GridPageLayout;
   confirmMessages: ConfirmMessages;
+  /**
+   * Context-specific save/publish/back behaviour (Phase X5.10). When omitted,
+   * a page `unit` is derived from `pageId`, so existing page-editor callers are
+   * unchanged.
+   */
+  unit?: EditorUnitConfig;
 };
 
 export function usePageEditorState({
   pageId,
   initialLayout,
   confirmMessages,
+  unit: inputUnit,
 }: UsePageEditorStateInput) {
   const router = useRouter();
+
+  // Default page unit keeps the page editor byte-for-byte identical to before.
+  const unit: EditorUnitConfig = inputUnit ?? {
+    kind: "page",
+    backHref: `/admin/pages/${pageId ?? ""}`,
+    layoutSaveUrl: `/admin/pages/${pageId ?? ""}/layout`,
+    buildLayoutBody: (nextLayout) => ({ layout: nextLayout }),
+    publishUrl: `/admin/pages/${pageId ?? ""}/publish`,
+  };
+
   const [layout, setLayout] = useState<GridPageLayout>(initialLayout);
   const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null);
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
-    null,
+    unit.initialSelectFirstSection
+      ? (initialLayout.sections[0]?.id ?? null)
+      : null,
   );
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [publishStatus, setPublishStatus] = useState<PublishStatus>("idle");
@@ -71,9 +95,14 @@ export function usePageEditorState({
   useEffect(() => {
     setLayout(initialLayout);
     setSelectedWidgetId(null);
-    setSelectedSectionId(null);
+    setSelectedSectionId(
+      unit.initialSelectFirstSection
+        ? (initialLayout.sections[0]?.id ?? null)
+        : null,
+    );
     setSaveStatus("idle");
     setIsDirty(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialLayout]);
 
   useEffect(() => {
@@ -155,6 +184,45 @@ export function usePageEditorState({
     markDirty();
   }
 
+  /**
+   * Inserts an existing reusable component into the page as a single SEALED
+   * `componentInstance` widget (Phase X5.7).
+   *
+   * This is NOT pattern insertion:
+   *   - It does NOT clone the component's layout into the page.
+   *   - It adds one outer grid item whose props reference the component by id.
+   *   - The component's internal widgets are sealed/read-only in the host page.
+   *
+   * Placement reuses `addWidgetToTargetSection` so the new widget gets the
+   * standard componentInstance default placement across all breakpoints, then
+   * `updateWidgetProps` writes the `componentId` + `label` reference.
+   */
+  function insertComponentInstance(
+    componentId: string,
+    label: string,
+    targetSectionId: string | null = selectedSectionId,
+  ) {
+    const trimmedId = componentId.trim();
+    if (!trimmedId) return null;
+
+    const result = addWidgetToTargetSection(
+      layout,
+      targetSectionId,
+      "componentInstance",
+    );
+    const withProps = updateWidgetProps(result.layout, result.widgetId, {
+      componentId: trimmedId,
+      label: label.trim() || undefined,
+    });
+
+    setLayout(withProps);
+    setSelectedSectionId(result.sectionId);
+    setSelectedWidgetId(result.widgetId);
+    markDirty();
+
+    return { sectionId: result.sectionId, widgetId: result.widgetId };
+  }
+
   function updateSelectedSectionSettings(
     nextSettings: Partial<GridSectionSettings>,
   ) {
@@ -199,6 +267,26 @@ export function usePageEditorState({
     markDirty();
   }
 
+  function updateSelectedWidgetStyle(nextStyle: Partial<DesignStyle> | undefined) {
+    if (!selectedWidgetId) return;
+
+    setLayout((current) =>
+      updateWidgetStyle(current, selectedWidgetId, nextStyle),
+    );
+    markDirty();
+  }
+
+  function updateSelectedWidgetAdvanced(
+    nextAdvanced: Partial<DesignAdvanced> | undefined,
+  ) {
+    if (!selectedWidgetId) return;
+
+    setLayout((current) =>
+      updateWidgetAdvanced(current, selectedWidgetId, nextAdvanced),
+    );
+    markDirty();
+  }
+
   function duplicateSelectedWidget() {
     if (!selectedWidgetId) return;
 
@@ -228,7 +316,7 @@ export function usePageEditorState({
 
   function backToSettings() {
     if (!isDirty || window.confirm(confirmMessages.leaveWithoutSaving)) {
-      router.push(`/admin/pages/${pageId}`);
+      router.push(unit.backHref);
     }
   }
 
@@ -236,10 +324,10 @@ export function usePageEditorState({
     setSaveStatus("saving");
 
     try {
-      const response = await fetch(`/admin/pages/${pageId}/layout`, {
+      const response = await fetch(unit.layoutSaveUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ layout }),
+        body: JSON.stringify(unit.buildLayoutBody(layout)),
       });
       const result = (await response.json()) as { ok?: boolean };
 
@@ -248,6 +336,9 @@ export function usePageEditorState({
         return false;
       }
 
+      // Lets the caller read the save response (e.g. component version bump)
+      // without a router.refresh() that would reset selection.
+      unit.onSaveSuccessJson?.(result);
       setSaveStatus("success");
       setIsDirty(false);
       // Note: router.refresh() is intentionally NOT called here.
@@ -265,6 +356,9 @@ export function usePageEditorState({
   }
 
   async function publishPage() {
+    // Publish only exists for contexts that provide a publish endpoint (pages).
+    if (!unit.publishUrl) return;
+
     // Save draft first if there are unsaved changes.
     // saveDraft() does NOT call router.refresh(), so there is no premature
     // state reset or double-refresh during the publish flow.
@@ -279,7 +373,7 @@ export function usePageEditorState({
 
     setPublishStatus("publishing");
     try {
-      const response = await fetch(`/admin/pages/${pageId}/publish`, {
+      const response = await fetch(unit.publishUrl, {
         method: "POST",
       });
       const result = (await response.json()) as { ok?: boolean };
@@ -308,6 +402,7 @@ export function usePageEditorState({
     copyBreakpointLayout: copyBreakpoint,
     deleteSelectedWidget,
     duplicateSelectedWidget,
+    insertComponentInstance,
     insertSectionsFromPattern,
     isDirty,
     layout,
@@ -327,7 +422,9 @@ export function usePageEditorState({
     setZoom,
     updateLayout,
     updateSelectedSectionSettings,
+    updateSelectedWidgetAdvanced,
     updateSelectedWidgetProps,
+    updateSelectedWidgetStyle,
     zoom,
   };
 }

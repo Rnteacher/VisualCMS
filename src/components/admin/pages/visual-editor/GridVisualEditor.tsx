@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { getBreakpointColumnCount } from "@/lib/grid-cms/editor-utils";
 import { resolveEditableSurfaceMaxWidthPx } from "@/lib/grid-cms/section-style";
+import type { DesignUnitCanvasProfile } from "@/lib/grid-cms/design-unit-profiles";
+import { resolveEditorCanvasFrame } from "@/lib/grid-cms/editor-canvas-frame";
 import type {
   BreakpointName,
   GridPageLayout,
@@ -10,8 +12,12 @@ import type {
   WidgetType,
 } from "@/lib/grid-cms/schema";
 import type { MediaAssetMap } from "@/lib/media/media-assets";
-import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
+import type {
+  ReusableComponent,
+  ReusableComponentMap,
+} from "@/lib/content-engine/reusable-component-db-types";
 import { he } from "@/lib/i18n/he";
+import { GridPageRenderer } from "@/lib/grid-cms/renderer/GridPageRenderer";
 import { GridVisualSectionEditor } from "./GridVisualSectionEditor";
 
 /** Canvas max-width presets per breakpoint (null = unrestricted). */
@@ -54,10 +60,18 @@ type Props = {
   activeBreakpoint?: BreakpointName;
   zoom?: 100 | 75 | 50;
   variant?: "panel" | "canvas";
+  /** Design-unit canvas profile (X7C) — drives editor frame sizing + label. */
+  canvasProfile?: DesignUnitCanvasProfile;
   /** Called when a widget is dropped onto a section from the palette. */
   onAddWidget?: (widgetType: WidgetType, sectionId: string) => void;
+  /** Called when a reusable component tile is dropped onto a section (X8H). */
+  onDropComponent?: (componentId: string, name: string, sectionId: string) => void;
   mediaAssets?: MediaAssetMap;
   reusableComponents?: ReusableComponentMap;
+  siteLayoutSlots?: {
+    header?: ReusableComponent;
+    footer?: ReusableComponent;
+  };
 };
 
 export function GridVisualEditor({
@@ -71,9 +85,12 @@ export function GridVisualEditor({
   activeBreakpoint = "desktop",
   zoom = 100,
   variant = "panel",
+  canvasProfile,
   onAddWidget,
+  onDropComponent,
   mediaAssets,
   reusableComponents,
+  siteLayoutSlots,
 }: Props) {
   const [localLayout, setLocalLayout] =
     useState<GridPageLayout>(initialLayout);
@@ -81,8 +98,22 @@ export function GridVisualEditor({
   const fullT = he.admin.pages.detail.fullScreenEditor;
   const breakpointT = fullT.breakpointSwitcher;
   const canvasPreviewT = fullT.canvasPreview;
+  const slotT = fullT.siteLayoutSlots;
   const cols = getBreakpointColumnCount(activeBreakpoint);
-  const maxWidthPx = BREAKPOINT_MAX_WIDTH_PX[activeBreakpoint];
+
+  // X7C — resolve the editor canvas frame from the design-unit profile. The
+  // frame's effective max-width replaces the old per-breakpoint device cap, so
+  // the canvas is now driven by the profile (e.g. component is narrower than a
+  // full page). Falls back to page-full when no profile is provided.
+  const canvasFrame = resolveEditorCanvasFrame(canvasProfile, activeBreakpoint);
+  const maxWidthPx = canvasFrame.maxWidthPx;
+  const canvasLabelMap = he.admin.designUnits.canvasLabels as Record<
+    string,
+    string
+  >;
+  const canvasProfileLabel = canvasProfile
+    ? (canvasLabelMap[canvasFrame.labelKey] ?? he.admin.designUnits.canvasLabel)
+    : undefined;
   const layout = controlledLayout ?? localLayout;
   const hasSections = layout.sections.length > 0;
   const totalWidgets = layout.sections.reduce(
@@ -144,6 +175,12 @@ export function GridVisualEditor({
               ? (widgetType) => onAddWidget(widgetType, section.id)
               : undefined
           }
+          onDropComponent={
+            onDropComponent
+              ? (componentId, name) =>
+                  onDropComponent(componentId, name, section.id)
+              : undefined
+          }
           mediaAssets={mediaAssets}
           reusableComponents={reusableComponents}
         />
@@ -197,6 +234,14 @@ export function GridVisualEditor({
         <>
           {/* Device frame label */}
           <div className="mb-3 flex items-center gap-1.5 text-xs" dir="rtl">
+            {canvasProfileLabel ? (
+              <>
+                <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                  {canvasProfileLabel}
+                </span>
+                <span className="text-slate-300">·</span>
+              </>
+            ) : null}
             <span className="font-semibold text-slate-700">
               {deviceFrameLabel}
             </span>
@@ -245,63 +290,144 @@ export function GridVisualEditor({
                 : undefined
             }
           >
-            {!hasSections ? (
-              <div className="rounded-md border border-dashed border-gray-300 bg-white/80 py-8 text-center text-sm text-slate-500">
-                {t.emptyState}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {layout.sections.map((section, index) => {
-                  const effectiveMaxPx = resolveEditableSurfaceMaxWidthPx(
-                    section.settings.maxWidth,
-                    BREAKPOINT_MAX_WIDTH_PX[activeBreakpoint],
-                  );
-                  const cardMaxWidthPx =
-                    effectiveMaxPx !== null
-                      ? effectiveMaxPx +
-                        DEVICE_FRAME_CARD_BREATHING_PX[activeBreakpoint]
-                      : null;
-                  return (
-                    <div
-                      key={section.id}
-                      className={
-                        cardMaxWidthPx !== null ? "mx-auto w-full" : undefined
+            <div className="space-y-4">
+              {siteLayoutSlots?.header ? (
+                <SiteLayoutSlotPreview
+                  slot="header"
+                  component={siteLayoutSlots.header}
+                  mediaAssets={mediaAssets}
+                  label={slotT.headerLabel}
+                  lockedLabel={slotT.lockedLabel}
+                  editLabel={slotT.editComponent}
+                />
+              ) : null}
+              {!hasSections ? (
+                <div className="rounded-md border border-dashed border-gray-300 bg-white/80 py-8 text-center text-sm text-slate-500">
+                  {t.emptyState}
+                </div>
+              ) : null}
+              {layout.sections.map((section, index) => {
+                const effectiveMaxPx = resolveEditableSurfaceMaxWidthPx(
+                  section.settings.maxWidth,
+                  canvasFrame.maxWidthPx,
+                );
+                const cardMaxWidthPx =
+                  effectiveMaxPx !== null
+                    ? effectiveMaxPx +
+                      DEVICE_FRAME_CARD_BREATHING_PX[activeBreakpoint]
+                    : null;
+                return (
+                  <div
+                    key={section.id}
+                    className={
+                      cardMaxWidthPx !== null ? "mx-auto w-full" : undefined
+                    }
+                    style={
+                      cardMaxWidthPx !== null
+                        ? { maxWidth: cardMaxWidthPx }
+                        : undefined
+                    }
+                  >
+                    <GridVisualSectionEditor
+                      section={section}
+                      sectionIndex={index}
+                      activeBreakpoint={activeBreakpoint}
+                      frameMaxWidthPx={canvasFrame.maxWidthPx}
+                      showDeviceFrame={canvasFrame.showDeviceChrome}
+                      frameMinHeightPx={canvasFrame.minHeightPx}
+                      selectedWidgetId={selectedWidgetId}
+                      onSelectWidget={onSelectWidget}
+                      selectedSectionId={selectedSectionId}
+                      onSelectSection={onSelectSection}
+                      onSectionChange={(nextSection) =>
+                        handleSectionChange(section.id, nextSection)
                       }
-                      style={
-                        cardMaxWidthPx !== null
-                          ? { maxWidth: cardMaxWidthPx }
+                      onAddWidget={
+                        onAddWidget
+                          ? (widgetType) => onAddWidget(widgetType, section.id)
                           : undefined
                       }
-                    >
-                      <GridVisualSectionEditor
-                        section={section}
-                        sectionIndex={index}
-                        activeBreakpoint={activeBreakpoint}
-                        selectedWidgetId={selectedWidgetId}
-                        onSelectWidget={onSelectWidget}
-                        selectedSectionId={selectedSectionId}
-                        onSelectSection={onSelectSection}
-                        onSectionChange={(nextSection) =>
-                          handleSectionChange(section.id, nextSection)
-                        }
-                        onAddWidget={
-                          onAddWidget
-                            ? (widgetType) => onAddWidget(widgetType, section.id)
-                            : undefined
-                        }
-                        mediaAssets={mediaAssets}
-                        reusableComponents={reusableComponents}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                      onDropComponent={
+                        onDropComponent
+                          ? (componentId, name) =>
+                              onDropComponent(componentId, name, section.id)
+                          : undefined
+                      }
+                      mediaAssets={mediaAssets}
+                      reusableComponents={reusableComponents}
+                    />
+                  </div>
+                );
+              })}
+              {siteLayoutSlots?.footer ? (
+                <SiteLayoutSlotPreview
+                  slot="footer"
+                  component={siteLayoutSlots.footer}
+                  mediaAssets={mediaAssets}
+                  label={slotT.footerLabel}
+                  lockedLabel={slotT.lockedLabel}
+                  editLabel={slotT.editComponent}
+                  />
+              ) : null}
+            </div>
           </div>
         </>
       ) : (
         sectionsList
       )}
     </section>
+  );
+}
+
+function SiteLayoutSlotPreview({
+  slot,
+  component,
+  mediaAssets,
+  label,
+  lockedLabel,
+  editLabel,
+}: {
+  slot: "header" | "footer";
+  component: ReusableComponent;
+  mediaAssets?: MediaAssetMap;
+  label: string;
+  lockedLabel: string;
+  editLabel: string;
+}) {
+  return (
+    <div
+      data-editor-site-layout-slot={slot}
+      className="mx-auto w-full overflow-hidden rounded-md border border-dashed border-slate-300 bg-slate-50 shadow-sm"
+      onClick={(event) => event.stopPropagation()}
+      onMouseDown={(event) => event.stopPropagation()}
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-3 py-2 text-xs">
+        <div className="min-w-0">
+          <p className="font-semibold text-slate-800">{label}</p>
+          <p className="truncate text-[11px] text-slate-500">
+            {component.name}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+            {lockedLabel}
+          </span>
+          <a
+            href={`/admin/components/${encodeURIComponent(component.id)}?from=site-layout`}
+            className="rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {editLabel}
+          </a>
+        </div>
+      </div>
+      <div className="pointer-events-none bg-white opacity-90">
+        <GridPageRenderer
+          layout={{ version: 1, sections: component.layoutJson }}
+          mediaAssets={mediaAssets}
+          reusableComponents={{}}
+        />
+      </div>
+    </div>
   );
 }

@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { VisualPageEditorShell } from "@/components/admin/pages/visual-editor/VisualPageEditorShell";
 import { getAdminPageById } from "@/lib/cms/admin-pages";
 import { resolveReusableComponents } from "@/lib/cms/reusable-components";
+import { resolveSiteLayoutSlotsForPage } from "@/lib/cms/site-layout-assignments";
 import {
   collectMediaAssetIds,
   collectMediaAssetIdsFromSections,
@@ -45,11 +46,17 @@ export default async function AdminVisualPageEditorPage({
   }
 
   const initialLayout = normalizeGridPageLayout(page.layout);
+  const siteLayoutSlots = await resolveSiteLayoutSlotsForPage({
+    siteSlug: "local-site",
+    pageId: page.id,
+  });
   const reusableComponents = await resolveReusableComponents(
     collectReusableComponentIds(initialLayout),
   );
   const mediaAssetIds = [
+    ...collectMediaAssetIdsFromSections(siteLayoutSlots.header?.layoutJson ?? []),
     ...collectMediaAssetIds(initialLayout),
+    ...collectMediaAssetIdsFromSections(siteLayoutSlots.footer?.layoutJson ?? []),
     ...Object.values(reusableComponents).flatMap((component) =>
       collectMediaAssetIdsFromSections(component.layoutJson),
     ),
@@ -67,6 +74,7 @@ export default async function AdminVisualPageEditorPage({
       seoDescription={page.seo_description}
       mediaAssets={mediaAssets}
       reusableComponents={reusableComponents}
+      siteLayoutSlots={siteLayoutSlots}
     />
   );
 }

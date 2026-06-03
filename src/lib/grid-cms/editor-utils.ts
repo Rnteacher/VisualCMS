@@ -11,6 +11,7 @@
 
 import { createDefaultGridSection, createDefaultWidget } from "./defaults";
 import { widgetRegistry } from "./widgets";
+import type { DesignAdvanced, DesignStyle } from "./design-style";
 import type {
   BreakpointName,
   ButtonWidgetProps,
@@ -358,6 +359,8 @@ export function duplicateWidgetInLayout(
   const newWidget = {
     ...createDefaultWidget(sourceWidget.type),
     props: { ...sourceWidget.props },
+    ...(sourceWidget.style ? { style: sourceWidget.style } : {}),
+    ...(sourceWidget.advanced ? { advanced: sourceWidget.advanced } : {}),
   } as WidgetInstance;
 
   const existingDesktopPlacements = sourceSection.layouts.desktop ?? [];
@@ -666,5 +669,91 @@ export function updateWidgetPlacement(input: {
         },
       };
     }),
+  };
+}
+
+/**
+ * Merges `nextStyle` into the styling of the widget identified by `widgetId`.
+ * If nextStyle is undefined, the style property is removed from the widget.
+ * Does not mutate the input layout.
+ */
+export function updateWidgetStyle(
+  layout: GridPageLayout,
+  widgetId: string,
+  nextStyle: Partial<DesignStyle> | undefined,
+): GridPageLayout {
+  return {
+    ...layout,
+    sections: layout.sections.map((section) => ({
+      ...section,
+      widgets: section.widgets.map((widget) => {
+        if (widget.id !== widgetId) return widget;
+        const currentStyle = widget.style ?? {};
+        let mergedStyle =
+          nextStyle === undefined
+            ? undefined
+            : ({ ...currentStyle, ...nextStyle } as DesignStyle);
+
+        // Drop keys explicitly set to undefined by the caller (e.g. clearing a
+        // group), then collapse an empty style object away entirely so the
+        // widget keeps no dangling `style` field.
+        if (mergedStyle) {
+          for (const key of Object.keys(mergedStyle) as (keyof DesignStyle)[]) {
+            if (mergedStyle[key] === undefined) {
+              delete mergedStyle[key];
+            }
+          }
+          if (Object.keys(mergedStyle).length === 0) {
+            mergedStyle = undefined;
+          }
+        }
+
+        const updatedWidget = {
+          ...widget,
+        };
+        if (mergedStyle === undefined) {
+          delete (updatedWidget as any).style;
+        } else {
+          updatedWidget.style = mergedStyle;
+        }
+        return updatedWidget;
+      }),
+    })),
+  };
+}
+
+/**
+ * Merges `nextAdvanced` into the advanced settings of the widget identified by
+ * `widgetId`. If nextAdvanced is undefined, the advanced property is removed
+ * from the widget. Does not mutate the input layout.
+ */
+export function updateWidgetAdvanced(
+  layout: GridPageLayout,
+  widgetId: string,
+  nextAdvanced: Partial<DesignAdvanced> | undefined,
+): GridPageLayout {
+  return {
+    ...layout,
+    sections: layout.sections.map((section) => ({
+      ...section,
+      widgets: section.widgets.map((widget) => {
+        if (widget.id !== widgetId) return widget;
+        const currentAdvanced = widget.advanced ?? {};
+        const mergedAdvanced =
+          nextAdvanced === undefined
+            ? undefined
+            : { ...currentAdvanced, ...nextAdvanced };
+
+        const updatedWidget = {
+          ...widget,
+        };
+        if (mergedAdvanced === undefined) {
+          delete (updatedWidget as any).advanced;
+        } else {
+          updatedWidget.advanced = mergedAdvanced;
+        }
+        return updatedWidget;
+      }),
+    })),
   };
 }

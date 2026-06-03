@@ -1,0 +1,41 @@
+/**
+ * /admin/components/list - App Router route handler (Phase X5.7).
+ *
+ * GET - list PUBLISHED reusable components for the linked-component insertion
+ *       panel in the page editor.
+ *
+ * Protected: the `/admin/**` path is covered by the Next.js proxy middleware
+ * (`src/proxy.ts`), so unauthenticated requests never reach this handler.
+ *
+ * Returns ONLY safe metadata (id, name, category, status, version). The
+ * component layout_json is NOT returned here - the editor inserts a reference
+ * (componentInstance widget) and the public renderer resolves the layout
+ * server-side at render time.
+ *
+ * This is a static segment ("list") so it takes routing priority over the
+ * dynamic `/admin/components/[componentId]` page.
+ *
+ * No Supabase internals, no service-role data, no raw stack traces in responses.
+ */
+
+import { NextResponse } from "next/server";
+import { listReusableComponents } from "@/lib/cms/reusable-components";
+import { projectReusableComponentListItem } from "@/lib/content-engine/reusable-component-list-item";
+
+const SITE_SLUG = "local-site";
+
+export async function GET() {
+  const result = await listReusableComponents({
+    siteSlug: SITE_SLUG,
+    status: "published",
+  });
+
+  if (!result.ok) {
+    return NextResponse.json({ ok: false, error: result.error }, { status: 500 });
+  }
+
+  // Project to safe metadata only; never expose layout_json to the client here.
+  const components = result.components.map(projectReusableComponentListItem);
+
+  return NextResponse.json({ ok: true, components });
+}

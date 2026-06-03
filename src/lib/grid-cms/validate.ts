@@ -7,7 +7,11 @@
  */
 
 import { createDefaultGridPageLayout } from "./defaults";
-import type { GridPageLayout } from "./schema";
+import {
+  normalizeDesignAdvanced,
+  normalizeDesignStyle,
+} from "./design-style";
+import type { GridPageLayout, WidgetInstance } from "./schema";
 
 // ---------------------------------------------------------------------------
 // Type guard
@@ -44,7 +48,76 @@ export function isGridPageLayout(value: unknown): value is GridPageLayout {
  */
 export function normalizeGridPageLayout(value: unknown): GridPageLayout {
   if (isGridPageLayout(value)) {
-    return value;
+    return normalizeWidgetDesignFields(value);
   }
   return createDefaultGridPageLayout();
+}
+
+function normalizeWidgetDesignFields(layout: GridPageLayout): GridPageLayout {
+  let changed = false;
+
+  const sections = layout.sections.map((section) => {
+    let sectionChanged = false;
+
+    const widgets = section.widgets.map((widget) => {
+      const normalizedWidget = normalizeWidgetDesignField(widget);
+      if (normalizedWidget !== widget) {
+        sectionChanged = true;
+      }
+      return normalizedWidget;
+    });
+
+    if (!sectionChanged) return section;
+
+    changed = true;
+    return { ...section, widgets };
+  });
+
+  return changed ? { ...layout, sections } : layout;
+}
+
+function normalizeWidgetDesignField(widget: WidgetInstance): WidgetInstance {
+  const candidate = widget as WidgetInstance & {
+    style?: unknown;
+    advanced?: unknown;
+  };
+  const hasStyle = Object.prototype.hasOwnProperty.call(candidate, "style");
+  const hasAdvanced = Object.prototype.hasOwnProperty.call(candidate, "advanced");
+
+  if (!hasStyle && !hasAdvanced) return widget;
+
+  const normalizedStyle = normalizeDesignStyle(candidate.style);
+  const normalizedAdvanced = normalizeDesignAdvanced(candidate.advanced);
+
+  let changed = false;
+  const next = { ...widget } as WidgetInstance & {
+    style?: unknown;
+    advanced?: unknown;
+  };
+
+  if (normalizedStyle === undefined) {
+    if (hasStyle) {
+      delete next.style;
+      changed = true;
+    }
+  } else if (!hasStyle || !jsonEqual(candidate.style, normalizedStyle)) {
+    next.style = normalizedStyle;
+    changed = true;
+  }
+
+  if (normalizedAdvanced === undefined) {
+    if (hasAdvanced) {
+      delete next.advanced;
+      changed = true;
+    }
+  } else if (!hasAdvanced || !jsonEqual(candidate.advanced, normalizedAdvanced)) {
+    next.advanced = normalizedAdvanced;
+    changed = true;
+  }
+
+  return changed ? next : widget;
+}
+
+function jsonEqual(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }

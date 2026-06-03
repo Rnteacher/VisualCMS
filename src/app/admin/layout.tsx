@@ -4,9 +4,11 @@ import { he } from "@/lib/i18n/he";
 
 const navItems = [
   { label: he.admin.nav.dashboard, href: "/admin" },
+  { label: he.admin.nav.designUnits, href: "/admin/design-units" },
   { label: he.admin.nav.pages, href: "/admin/pages" },
   { label: he.admin.nav.media, href: "/admin/media" },
   { label: he.admin.nav.content, href: "/admin/content-engine" },
+  { label: he.admin.nav.siteLayout, href: "/admin/site-layout" },
   { label: he.admin.nav.design, href: "/admin/design" },
   { label: he.admin.nav.settings, href: "/admin/settings" },
 ];

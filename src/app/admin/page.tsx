@@ -2,9 +2,11 @@ import { AdminCard } from "@/components/admin/AdminCard";
 import { he } from "@/lib/i18n/he";
 
 const cards = [
+  he.admin.dashboard.cards.designUnits,
   he.admin.dashboard.cards.pages,
   he.admin.dashboard.cards.contentTypes,
   he.admin.dashboard.cards.themes,
+  he.admin.dashboard.cards.siteLayout,
   he.admin.dashboard.cards.media,
 ];
 
@@ -35,7 +37,7 @@ export default function AdminDashboardPage() {
         </p>
       </header>
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         {cards.map((card) => (
           <AdminCard key={card.title} {...card} />
         ))}

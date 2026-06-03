@@ -24,6 +24,7 @@ import type {
 import { he } from "@/lib/i18n/he";
 import { EditorNavigatorPanel } from "../EditorNavigatorPanel";
 import { InsertSectionPatternPanel } from "../section-patterns/InsertSectionPatternPanel";
+import { InsertLinkedComponentPanel } from "../linked-components/InsertLinkedComponentPanel";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -140,18 +141,10 @@ const WIDGET_ENTRIES: { type: WidgetType; icon: ReactNode; label: string }[] = [
       </svg>
     ),
   },
-  {
-    type: "componentInstance",
-    label: widgetLabels.componentInstance,
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <rect x="3" y="3" width="18" height="18" rx="2" />
-        <path d="M9 9h6M9 12h6M9 15h4" />
-        <circle cx="18.5" cy="18.5" r="3.5" fill="white" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M17 18.5h3M18.5 17v3" strokeWidth="1.5" />
-      </svg>
-    ),
-  },
+  // NOTE: `componentInstance` is intentionally NOT a palette tile (Phase X8H).
+  // Authors insert reusable components by dragging real component tiles from the
+  // linked-components panel below, which creates a componentInstance referencing
+  // that component. A generic empty componentInstance is never draggable here.
 ];
 
 /** Responsive copy button pairs: [from, to]. */
@@ -184,6 +177,14 @@ type Props = {
   onCopyBreakpointLayout: (from: BreakpointName, to: BreakpointName) => void;
   /** Called with cloned sections ready to insert — Phase 6AD. */
   onInsertSections: (sections: GridSection[]) => void;
+  /** Called with a published reusable component id + name to insert it as a
+   *  sealed componentInstance widget — Phase X5.7. */
+  onInsertComponent?: (componentId: string, name: string) => void | Promise<void>;
+  /** Components can opt out to prevent nested linked component authoring. */
+  allowComponentInstances?: boolean;
+  showLinkedComponents?: boolean;
+  /** Restrict the palette to these widget types. Undefined = all. */
+  allowedWidgetTypes?: WidgetType[];
 };
 
 // ---------------------------------------------------------------------------
@@ -200,14 +201,25 @@ export function EditorLeftSidebar({
   onAddSection,
   onCopyBreakpointLayout,
   onInsertSections,
+  onInsertComponent,
+  allowComponentInstances = true,
+  showLinkedComponents = true,
+  allowedWidgetTypes,
 }: Props) {
   const [search, setSearch] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [responsiveOpen, setResponsiveOpen] = useState(false);
   const [patternsOpen, setPatternsOpen] = useState(false);
+  const [linkedOpen, setLinkedOpen] = useState(false);
 
+  const allowedTypeSet = allowedWidgetTypes
+    ? new Set<WidgetType>(allowedWidgetTypes)
+    : null;
   const filteredWidgets = WIDGET_ENTRIES.filter(
-    (w) => !search || w.label.includes(search),
+    (w) =>
+      (allowComponentInstances || w.type !== "componentInstance") &&
+      (!allowedTypeSet || allowedTypeSet.has(w.type)) &&
+      (!search || w.label.includes(search)),
   );
 
   return (
@@ -400,10 +412,52 @@ export function EditorLeftSidebar({
           </button>
           {patternsOpen && (
             <div className="px-4 pb-4">
+              <p className="mb-2 text-[11px] leading-5 text-slate-400">
+                {t.sectionPattern.patternsPanelDescription}
+              </p>
               <InsertSectionPatternPanel onInsertSections={onInsertSections} />
             </div>
           )}
         </div>
+
+        {/* Linked reusable components — collapsible (Phase X5.7) */}
+        {showLinkedComponents && onInsertComponent ? (
+          <div className="border-t border-gray-100">
+            <button
+              type="button"
+              onClick={() => setLinkedOpen((v) => !v)}
+              className="flex w-full items-center justify-between px-4 py-2.5 text-left"
+            >
+              <span className="text-[12.5px] font-semibold text-slate-700">
+                {t.linkedComponent.panelTitle}
+              </span>
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={`shrink-0 text-slate-400 transition-transform ${linkedOpen ? "rotate-0" : "-rotate-90"}`}
+                aria-hidden
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            {linkedOpen && (
+              <div className="px-4 pb-4">
+                <p className="mb-2 text-[11px] leading-5 text-slate-400">
+                  {t.linkedComponent.panelDescription}
+                </p>
+                <InsertLinkedComponentPanel
+                  onInsertComponent={onInsertComponent}
+                />
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
     </aside>
   );

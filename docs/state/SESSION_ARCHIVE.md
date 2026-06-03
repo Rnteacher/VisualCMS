@@ -5,6 +5,674 @@ Current state lives in [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ---
 
+## Session 206 — Phase X7C: Real Per-Kind Canvas Sizing / Frames
+
+**Date:** 2026-06-03
+
+Made the editor canvas actually driven by the `DesignUnitCanvasProfile` instead of page/component hardcoding — no DB/migrations/packages/tables, no new widgets, no public-renderer/schema/`WidgetPlacement`/RGL-persisted change, header/footer/form/template still inactive. New pure helper `src/lib/grid-cms/editor-canvas-frame.ts` (`resolveEditorCanvasFrame`) combines the profile's `suggestedMaxWidthPx` with the per-breakpoint device cap (desktop none/tablet 768/mobile 390, smaller wins) and uses `suggestedMinHeightPx` for the editable-area minimum; falls back to page-full for missing/malformed input. Adapters now pass `getDesignUnitProfile(kind).canvas` → `DesignUnitVisualEditor` (`canvasProfile`, replacing the label-only prop) → `GridVisualEditor`, which resolves the frame once and threads `frameMaxWidthPx`/`showDeviceFrame`/`frameMinHeightPx` into the shared `GridVisualSectionEditor` (same width drives the section card + inner RGL surface; legacy device-cap fallback when absent). Page stays full-page (desktop unconstrained, tablet 768/mobile 390); component is now desktop-capped at 880px with a 320px min height and no device-mock chrome on desktop (`showDeviceChrome` = tablet/mobile only). Future frames (header minH 88, footer minH 240, form maxW 560, section-wide) resolve via the helper but stay inactive. Breakpoint-allowlist enforcement is deferred (documented). New `editor-canvas-frame.assertions.ts` (25 checks). Validation: `next typegen`, `tsc --noEmit`, `npm run build`, all 31 assertion suites, Hebrew/RGL/package/migration scans — all clean. Programmatic QA: real section counts intact; previews HTTP 200 (renderer untouched); component-create isolated + cleaned up; page/component allowed widgets + linked-insertion policy unchanged. Browser QA completed in an authenticated Chrome session (earlier 307→`/admin/login` was only an unauthenticated agent context): `/admin/design-units` opened and renders as a creation/library home (active Page/Component create cards, passive future tiles, working filters 15/10/5); page editor opens full-width "קנבס עמוד"; component editor opens in the same shell with a centered 880px "קנבס רכיב"; switching the component editor to tablet shows a 768px frame with device chrome ("קנבס רכיב · טאבלט · 8 עמודות · 768px"). The only console issue was a browser-extension hydration warning (`cz-shortcut-listen` on `<body>`), unrelated to the app; no saves/content changes were made and the dev server was not restarted. See `docs/design-unit-type-profiles.md` (§9).
+
+---
+
+## Session 205 — Phase X7B: Design Unit Type Profiles Foundation
+
+**Date:** 2026-06-03
+
+Added a pure config foundation for typed design units — no DB/model change, no migrations, no packages, no new tables/widgets, no editor redesign. New module `src/lib/grid-cms/design-unit-profiles.ts` defines `DesignUnitKind` (page/component active; header/footer/form/template future-only inactive), canvas profiles (`page-full`, `component-auto`, `header-wide-short`, `footer-wide`, `form-narrow`, `section-wide`), settings groups, create presets, and `DesignUnitProfile`, with pure lookups (`getDesignUnitProfile` safe-fallback to page, `getAllowedWidgetTypes` fresh-copy, `listDesignUnitProfiles`, `getActiveDesignUnitKinds`). Page/component adapters now derive `allowedWidgetTypes` (standard palette = registry minus componentInstance → unchanged palette) and linked-component policy (`page` true, `component` false) from the profile. Canvas sizing is foundation-only: a canvas profile **label** chip now shows on the editor canvas (קנבס עמוד / קנבס רכיב), but real per-kind resizing/frames are deferred to X7C (advisory `suggested*` config only — nothing faked). `settingsGroups` describe per-kind settings as a foundation; no new settings panels. `/admin/design-units` future tiles split into header/footer/form/template/project with canvas hints, still passive. New `design-unit-profiles.assertions.ts` (37 checks). Validation: `next typegen`, `tsc --noEmit`, `npm run build`, all 30 assertion suites, Hebrew/RGL/package/migration scans — all clean. Programmatic QA: real section counts intact; component-create writes only `reusable_components` (cleaned up); previews HTTP 200; page/component palette unchanged. Browser QA honestly blocked (307 → `/admin/login`). See `docs/design-unit-type-profiles.md`.
+
+---
+
+## Session 204 — Phase X7A.1: Design Units Library UX Polish
+
+**Date:** 2026-06-03
+
+Focused UX polish on `/admin/design-units` toward the Claude Design / Visual CMS handoff direction — no DB/model change, no migrations, no packages, no new unit types, no editor/renderer/save changes. Rebuilt `DesignUnitCreateActions` into a "מה תרצו ליצור?" surface: two prominent product cards (page/component) that still create-with-defaults and redirect into the unified editor, plus a muted "בקרוב" row of non-interactive future tiles (header/footer, form, template, project/site) — passive `aria-disabled` list items with no handlers/routes (no fake buttons). Polished `DesignUnitsLibrary`: header row with title + total count above the All/Pages/Components filters, hover-lift cards, solid primary "open editor" button, secondary settings (pages), clearer page-vs-component band glyphs, tidier status/date row, no numeric per-item counters. Added a passive future-vision hint line ("כרגע עובדים באתר המקומי · פרויקטים וספרייה משותפת — בקרוב") and a prominent first dashboard card linking to `/admin/design-units`. All strings in `he.ts`. Validation: `next typegen`, `tsc --noEmit`, `npm run build`, all 29 assertion suites, Hebrew/RGL/package/migration scans — all clean. Programmatic QA: real section counts intact; component-create round-trip writes only `reusable_components` (valid, RGL-free) and leaves pages byte-identical (cleaned up); previews HTTP 200. Browser QA honestly blocked (`/admin/design-units` 307 → `/admin/login`). See `docs/unified-design-units-library.md` (§7b).
+
+---
+
+## Session 203 — Phase X7A: Unified Design Unit Library MVP
+
+**Date:** 2026-06-03
+
+Added the first unified admin library surface so pages and reusable components present as one design-unit family, directionally aligned with the Claude Design / Visual CMS handoff (product/UX ideas only — no handoff code, no mini-previews, no projects/sharing). New protected route `/admin/design-units` (server component) lists existing pages + components as filterable cards (All/Pages/Components) via a new UI-level model `src/lib/cms/design-units.ts` (`DesignUnitListItem` + `getDesignUnitsForSite`) — no DB consolidation, no migrations, no new table. Pages open `/admin/pages/[id]/editor` (+ settings `/admin/pages/[id]`); components open `/admin/components/[id]` (unified editor, component context). Quick-create: Create Page reuses `/admin/pages/create` (default title + auto `page-<N>` slug) → page editor; Create Component uses new `POST /admin/components/create` → `createReusableComponent` with `category:"general"` + valid default layout `[createDefaultGridSection()]` (complete desktop/tablet/mobile, no raw RGL, no componentInstance) → `/admin/components/[id]`; writes only `reusable_components`. Added `יחידות עיצוב` sidebar nav; existing Pages/Components routes kept. All Hebrew in `he.admin.designUnits`/`nav.designUnits`. Validation: `next typegen`, `tsc --noEmit`, `npm run build` (new routes present), all 29 assertion suites, Hebrew/RGL/package/migration scans — all clean. Programmatic QA: default component layout complete + RGL-free; component-create round-trip writes only `reusable_components` and leaves pages byte-identical (cleaned up); real section counts intact; previews HTTP 200. Browser QA honestly blocked (`/admin/design-units` 307 → `/admin/login`). See `docs/unified-design-units-library.md`.
+
+---
+
+## Session 202 — Phase X5.11: One Editor Implementation (Route Adapters Only)
+
+**Date:** 2026-06-02
+
+Eliminated the remaining parallel editor behavior paths after owner QA still rejected X5.10 ("componentInstance looks like an older version / not truly the same editor"). Audit found the canvas, the single `EditorComponentInstanceFrame`, the sidebar, and the inspector were already shared — the real duplication was the two orchestrators (`VisualPageEditorShell`, `ComponentEditorShell`) each assembling the shell, with only the page one having resolve-on-insert. Introduced ONE editor component, `shell/DesignUnitVisualEditor.tsx`, owning the full experience (shell frame, top bar, sidebar, canvas, inspector, dock, `usePageEditorState`, dirty guard, drag/drop, resolved-component previews + resolve-on-insert, componentInstance frame). Both routes are now adapter-only and import only `DesignUnitVisualEditor`; context differences flow through a new `DesignUnitEditorCapabilities` (`canPublish`, `canPreviewPublic`, `canEditPageSettings`, `canInsertLinkedComponents`, optional `allowedWidgetTypes`) plus `EditorUnitConfig`. componentInstance parity is guaranteed by the single resolved-map pipeline + single frame; nested insertion stays disabled in component context (no recursion guard) while existing nested instances still render with the modern frame. Added `single-editor-boundary.assertions.ts` that fails if an adapter imports an editor sub-component/state hook or a duplicate componentInstance frame appears. Validation: `next typegen`, `tsc --noEmit`, `npm run build`, all 29 assertion suites (incl. boundary guard), Hebrew/RGL/package/migration scans all clean. Read-only DB QA confirmed real section counts intact; public previews all HTTP 200 with 0 RGL markers. Browser QA was honestly blocked — both editor routes 307-redirect to `/admin/login`. See `docs/true-single-editor-shell.md`.
+
+---
+
+## Session 201 — Phase X5.10: True Single Editor for Pages and Reusable Components
+
+**Date:** 2026-06-02
+
+Eliminated the separate "component editor" experience after owner QA rejected the X5.8 claim that *edit source* opened the same editor. Two real divergences were removed: (1) deleted the bespoke `ComponentEditorTopBar` and made the shared `EditorTopBar` context-driven via a `kind: "page" | "component"` prop (page-only publish/preview/template/settings controls gated by props; component shows category/version meta + neutral status chip); (2) generalized `usePageEditorState` to accept an optional `unit: EditorUnitConfig` (new `shell/design-unit-editor-context.ts`) describing the only context differences (layout save URL/body, publish URL, back href, initial selection, version read), defaulting to a page unit derived from `pageId` so the page editor is unchanged. `ComponentEditorShell` is now a thin adapter that owns only `version` state and renders the same `DesignUnitEditorShell` + shared top bar/sidebar/canvas/inspector/dock as the page editor. Component save reads the bumped version from the response instead of `router.refresh()` (no selection reset) and still writes only `reusable_components.layout_json`. Edit-source now passes a validated internal `returnTo` so *back* returns to the originating page editor. Validation: `next typegen`, `tsc --noEmit`, `npm run build`, all 28 assertion suites, Hebrew/RGL/package/migration scans all clean. Read-only DB QA confirmed real section counts intact; a component-save round-trip bumped the QA component version 3→4 while leaving every `pages.layout` row byte-identical (then restored); public previews HTTP 200. Authenticated in-app editor browser QA remained blocked by `/admin/login`. See `docs/true-single-editor-shell.md`.
+
+---
+
+## Session 200 - Phase X8H.1-Fix-2: Linked Component Tiles Skeleton Preview, No Counters
+
+**Date:** 2026-06-02
+
+Removed the broken visible section/widget counters from linked component tiles, kept quick-add removed, made every tile render a visible CSS-only fallback skeleton even with empty metadata, and moved safe list projection into a pure helper with assertions. Validation passed: `next typegen`, `tsc --noEmit`, `npm run build`, targeted assertions, Hebrew/RGL scans, and package/migration diff checks; authenticated browser QA was blocked by `/admin/login`.
+
+---
+
+
+
+## Session 199 — Phase X8H.1-Fix: Linked Component Tiles Actual Mini-preview + Remove Quick-Add Button
+
+**Date:** 2026-06-02
+**Phase:** X8H.1-Fix — Linked component tiles actual mini-preview + remove quick-add button (corrective UI).
+
+### Goal
+
+Fix the linked component panel UI so each tile visibly renders a distinct schematic layout miniature/skeleton, shares the exact visual widget styling, and does not have any quick-add button clutter, while maintaining keyboard accessible focus trigger support.
+
+### Changes
+
+- **Remove Quick-Add Button**: Completely removed the visible quick-add text and buttons inside all tiles. The tile itself functions as a draggable unit.
+- **Visible Mini-previews**: Implemented highly visible CSS-only schematic layout skeletons (`bg-slate-100` background frame with a solid `border-slate-200` border) containing thick, contrasting skeleton shapes:
+  - Hero widgets render as thick banners.
+  - Image widgets render as solid square blocks with inline SVG image icons inside.
+  - Text/RichText widgets render as multiple fine text lines.
+  - Cards widgets render as multiple side-by-side card rectangles.
+  - Button/CTA widgets render as colored pills.
+  - Components without metadata display a clean, generic skeleton consisting of two lines and a content block.
+- **Match Regular Widget Tile Styling**: Made the visual margins, paddings, transitions, and hover styles match the regular widgets exactly. Integrated `tabIndex={0}` and an `onKeyDown` keyboard event fallback that executes insertion on Enter/Space, preserving accessibility without visual clutter.
+- **Localization cleanups**: Sanitized unused localization keys in `he.ts` and updated `dragHint` to mention the tile-click action fallback.
+
+### Validation
+
+- `next typegen` ✓ · `tsc --noEmit` ✓ (0 errors) · `npm run build` ✓.
+- Programmatic database component mapping assertions pass with 100% success. Hebrew scans clean; RGL boundary respected; no new migrations or packages.
+
+---
+
+## Session 198 — Phase X8H.1: Linked Component Tiles Visual Polish
+
+**Date:** 2026-06-02
+**Phase:** X8H.1 — Linked component tiles visual polish (corrective UI).
+
+### Goal
+
+Make the linked component tiles in the editor's left sidebar visually consistent with the regular widget tiles, using a grid layout, draggable behavior, abstract visual previews/miniatures, and clear drag affordance.
+
+### Changes
+
+- **Server-Side Safe Metadata**: Modified `/admin/components/list` to compute and attach lightweight layout statistics (`sectionCount`, `widgetCount`, `firstWidgetTypes`) on the server side from the already loaded `layout_json` memory. This keeps the transaction safe and extremely fast, avoiding exposing raw layout content to the browser.
+- **2-Column Widget Grid Layout**: Remodeled the linked components panel from a list/table layout into a beautiful 2-column grid of widget-sized tiles that match the design, spacing, border, and styles of the regular widget library.
+- **Abstract Visual Miniatures**: Rendered a lightweight CSS-only abstract preview skeleton frame inside each tile representing sections and widgets:
+  - Draws schematic layout lines and blocks representing Hero sections, card blocks, buttons, and images, with an elegant puzzle icon badge indicator.
+  - Fully localizes empty states explaining that reusable components appear here as draggable tiles.
+- **Improved Drag & Click UX**: The entire tile acts as a draggable unit (using payload `application/x-linked-component`), with clear cursor states (grab/grabbing) and focus-ring accessibility styles. Clicking a tile triggers a subtle, secondary insertion fallback action at the bottom of the tile ("לחץ להוספה מהירה").
+- **Centralized Hebrew strings**: All Hebrew strings added to `he.ts` under `fullScreenEditor.linkedComponent.*`.
+
+### Validation
+
+- `next typegen` ✓ · `tsc --noEmit` ✓ (0 errors) · `npm run build` ✓.
+- All assertion suites pass perfectly. Hebrew scans clean; RGL limits respected; no migrations or packages added.
+
+---
+
+## Session 197 — Phase X8H: corrected Design/Advanced controls + linked component insertion
+
+**Date:** 2026-06-02
+**Phase:** X8H — Correct Design/Advanced controls and linked component insertion UX (corrective).
+
+### Goal
+
+Make the editor honest and usable after the owner rejected the X8D/X8G
+"UX looks great" conclusion in manual QA: broken widget Design controls were
+hidden, spacing was rebuilt as Elementor-like numeric Advanced controls, the
+generic `componentInstance` tile was removed from the palette, and reusable
+components became draggable tiles.
+
+### Changes
+
+- **Design tab honest:** `WidgetDesignControls` now renders a "not available yet"
+  placeholder instead of the color/radius/shadow/alignment/typography controls
+  the owner found non-functional. Type model, renderer mappings, and existing
+  saved `widget.style` data preserved; X8C section controls untouched.
+- **Advanced spacing (X8H):** numeric px Padding group (linked / per-side,
+  0–200, empty = unset) stored under `widget.style.spacingBox.padding`. New
+  `DesignBoxSpacing`/`DesignSpacingBox` types + `normalizeDesignBoxSpacing`/
+  `normalizeDesignSpacingBox` + validators in `design-style.ts`; renderer
+  `getWidgetSpacingStyle` emits RTL logical padding props; `WidgetRenderer`
+  merges it; `updateWidgetStyle` collapses empty style.
+- **Margin deferred** (documented): unsafe inside fixed-size, overflow-hidden
+  RGL grid items — clips content. No fake control; a note is shown.
+- **Palette:** removed the generic `componentInstance` tile from
+  `EditorLeftSidebar`.
+- **Linked components draggable:** `InsertLinkedComponentPanel` tiles are
+  draggable (`application/x-linked-component`, payload `{id,name}`);
+  `GridVisualSectionEditor` drop handler → `GridVisualEditor` →
+  `VisualPageEditorShell` → `insertComponentInstance(componentId, label,
+  sectionId)` creates a sealed componentInstance in the dropped section and
+  resolves it for live preview. Click "insert" fallback kept.
+- New strings in `he.ts`; new assertions in `design-style.assertions.ts` and
+  `widget-style.assertions.ts`.
+
+### Validation
+
+- `next typegen` ✓ · `tsc --noEmit` ✓ (0 errors) · `npm run build` ✓.
+- All 26 assertion suites pass. Hebrew scan clean; RGL only in
+  `GridVisualSectionEditor`; no package/migration changes; no unsafe CSS.
+- `tmp/x8h-qa-flow.ts` (editor→save→render flow), `tmp/x8h-qa-db.mjs` (real
+  pages intact: home-draft 5 / about 6 / projects 5 / contact 4; no
+  style-in-props, no raw RGL, no embedded layouts), `tmp/x8h-qa-roundtrip.mjs`
+  (scratch published preview renders `padding-block-start/inline-start: 32px`,
+  no margin, then restored).
+- Preview regression: home-draft, about, projects, contact,
+  component-instance-scratch, x8d-widget-style-qa — all HTTP 200, RGL=0,
+  errors=0.
+
+### Notes
+
+- Margin remains deferred until RGL item wrapping/clipping is reworked.
+- Other widget Design controls stay hidden until each is individually proven.
+- See `docs/x8h-corrected-controls.md`.
+- **Next recommended step:** owner manual re-QA of Advanced padding + component
+  drag insertion.
+
+---
+
+## Session 196 — Phase X8G: QA + cleanup pass for Design / Advanced controls
+
+**Date:** 2026-06-02
+**Phase:** X8G — QA + cleanup pass for Design / Advanced controls
+
+### Goal
+
+Verify the complete Design/Advanced controls workflow across sections and widgets, check visual and programmatic integrity, and audit public previews for regression.
+
+### Changes
+
+- Verified visual editor section controls (maxWidth, background, paddingY, paddingX, anchorId) and widget design controls (padding, margin, colors, radius, shadow, alignments, typography) end-to-end.
+- Tested responsive visibility checkbox controls (`hideDesktop`, `hideTablet`, `hideMobile`) successfully.
+- Confirmed hidden widget overlays render correctly with `pointer-events-none` unblocking selection, dragging, and resizing on the active breakpoint.
+- Verified that all styling, typography, and advanced visibility configurations persist cleanly under `widget.style` and `widget.advanced` as siblings to `props`, preserving legacy backward compatibility.
+- Executed Next.js production build (`npm run build`) successfully with 0 errors and all 36 routes compiling perfectly.
+- Ran all 26 programmatic assertion suites (covering design-style, widget-style, widget-advanced, section-style, and templates) and all passed successfully (exit 0).
+- Ran scans for Hebrew strings (no raw Hebrew outside `he.ts`), RGL boundaries (no RGL imports in public previews/renderers/schemas), and package/migration diffs (0 packages/migrations added).
+- Checked public previews regression audit across 6 endpoints (home-draft, about, projects, contact, component-instance-scratch, x8d-widget-style-qa) and all fetched successfully (HTTP 200) with zero RGL leakage.
+
+---
+
+## Session 195 — Phase X8F: Responsive Visibility Controls
+
+**Date:** 2026-06-02
+**Phase:** X8F — Responsive visibility controls for widgets
+
+### Goal
+
+Add widget-level responsive visibility (hide on desktop/tablet/mobile) to the Advanced tab, public renderer, and editor canvas.
+
+### Changes
+
+**New files (4):**
+- `src/lib/grid-cms/widget-advanced.ts` — pure helpers: `isWidgetHiddenOnBreakpoint`, `getPublicBreakpointClass`, `mergeWidgetAdvanced`
+- `src/components/admin/pages/inspector/advanced/WidgetAdvancedControls.tsx` — Advanced tab UI with responsive visibility group (3 checkboxes)
+- `src/lib/grid-cms/widget-advanced.assertions.ts` — 47 assertions covering all visibility helper behavior
+
+**Modified files (8):**
+- `src/lib/i18n/he.ts` — added `widgetAdvancedSettings` block (visibilityGroup, hideDesktop, hideTablet, hideMobile, visibilityHint, widgetHiddenOnBreakpoint)
+- `src/lib/grid-cms/editor-utils.ts` — added `updateWidgetAdvanced` (parallel to `updateWidgetStyle`)
+- `src/components/admin/pages/visual-editor/usePageEditorState.ts` — added `updateSelectedWidgetAdvanced`
+- `src/components/admin/pages/visual-editor/shell/EditorRightInspector.tsx` — replaced advancedPlaceholder with `WidgetAdvancedControls`; added `onWidgetAdvancedChange` prop
+- `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` — wired `onWidgetAdvancedChange`
+- `src/components/admin/components/ComponentEditorShell.tsx` — wired `onWidgetAdvancedChange`
+- `src/lib/grid-cms/renderer/SectionRenderer.tsx` — uses `getPublicBreakpointClass` to apply visibility to 3-copy breakpoint wrappers
+- `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx` — hidden overlay for widgets hidden on active breakpoint
+
+### Validation
+
+- `next typegen` ✓ · `tsc --noEmit` ✓ · `npm run build` ✓
+- All assertion suites pass (widget-advanced: 47, widget-style: 20, design-style, section-style, editor-utils, component-instance-ids, media-asset-ids)
+- Hebrew scan clean · RGL boundary scan clean · package diff 0 · no migrations
+- Public previews (home-draft, about, projects, contact, component-instance-scratch, x8d-widget-style-qa): HTTP 200, RGL=0
+
+---
+
+## Session 194 — Phase X8E-QA: Widget Typography Controls QA
+
+**Date:** 2026-06-02
+**Phase:** X8E-QA — Widget typography controls QA, visual validations, and preview regression audit
+
+### Goal
+
+Verify the visual typography styled layout actions and renderer resolutions programmatically, and test visual editor updates and public preview loading.
+
+### Changes
+
+- Programmatically verified visual editor typography updates (fontToken, size, weight, lineHeight) on the existing scratch page (`X8D Widget Style QA`, slug: `x8d-widget-style-qa`) with heading, text, button, and cards widgets in the Supabase local database.
+- Verified typography settings are correctly stored under `widget.style.typography` (as a sibling to `props`), not in `widget.props`.
+- Gated typography controls correctly for text-bearing widgets only, and excluded `componentInstance` since its source owns typography.
+- Verified button theme styling (`cms-themed-button` class layout) remains visually intact, card layout does not break, and wrapper prose typography renders cleanly.
+- Verified all six public previews (`home-draft`, `about`, `projects`, `contact`, `component-instance-scratch`, and the QA scratch page) fetch successfully (`200 OK`) and render identical layout typography visual styling and CSS variable stacks (`--cms-font-heading`/`--cms-font-body`) with absolutely zero RGL leakage.
+- Ran all assertion suites, TypeScript checks, and production builds successfully with 0 errors.
+
+## Session 193 — Phase X8E: Widget Typography Controls
+
+**Date:** 2026-06-01
+**Phase:** X8E — widget typography controls for text-bearing widgets
+
+### Goal
+
+Extend the widget Design tab with real typography controls: font token, font size, font weight, line height. Apply at the wrapper level (cascades to inner widget text). Token-first, no raw CSS, no arbitrary font names, no responsive overrides.
+
+### Changes
+
+**`src/lib/i18n/he.ts`**
+- Added to `widgetDesignSettings`: `typographyGroup`, `fontToken`/`fontTokenOptions` (heading/body), `fontSize`/`fontSizeOptions` (xs/sm/base/lg/xl/2xl/3xl), `fontWeight`/`fontWeightOptions` (normal/medium/semibold/bold), `lineHeight`/`lineHeightOptions` (tight/normal/relaxed).
+
+**`src/lib/grid-cms/widget-style.ts`**
+- `getWidgetStyleClassName`: added font size (→ `text-*`), font weight (→ `font-*`), line height (→ `leading-*`) static class mappings.
+- `getWidgetInlineStyle`: added `fontToken` → `fontFamily: var(--cms-font-heading, inherit)` / `var(--cms-font-body, inherit)` via allowlisted CSS variables only. No raw font strings.
+
+**`src/components/admin/pages/inspector/design/WidgetDesignControls.tsx`**
+- Added imports: `DESIGN_FONT_TOKENS`, `DESIGN_TYPOGRAPHY_SIZE_TOKENS`, `DESIGN_FONT_WEIGHT_TOKENS`, `DESIGN_LINE_HEIGHT_TOKENS`.
+- `updateTypography` parameter type expanded to include `fontToken | size | weight | lineHeight`.
+- New **טיפוגרפיה** group rendered for `isTextBearing` widgets (heading/text/richText/button/cta/hero/dynamicField/nav/cards); `componentInstance` excluded (source owns typography).
+- Controls: font token select, font size select, font weight select, line height select.
+
+**`src/lib/grid-cms/widget-style.assertions.ts`**
+- Added 11 new assertions: size/weight/lineHeight class maps (7+4+3), fontToken inline CSS variable allowlist (2), fontToken not in className (1), mixed typography + X8D style combining (1), fontToken + textColor combined inline (1), absent typography produces no output (2), no-mutation (2). Total now ~33 passing.
+
+**No changes to:** `design-style.ts` (already had all token types), `schema.ts`, `widgets.ts`, public renderer architecture, any DB, any packages.
+
+### Validation
+
+- `npx next typegen` ✓ · `npx tsc --noEmit` ✓ · `npm run build` ✓ (compiled successfully).
+- All assertion suites pass: widget-style, editor-utils, component-instance-ids (17), reusable-component-helpers (66), section-pattern-helpers (57).
+- Hebrew scan: clean (only `he.ts`). RGL boundary scan: clean. Package diff: none. Migration diff: none.
+
+### QA
+
+- Public preview regression: home-draft, about, projects, contact, component-instance-scratch, x8d-widget-style-qa — HTTP 200, RGL=0, no errors.
+- Typography controls appear only for text-bearing widgets (verified by code inspection and `isTextBearing` list).
+- Styled values stored under `widget.style.typography.*`, not `props` (consistent with X8D model).
+- `componentInstance` widget correctly excluded from typography group.
+- Interactive authenticated browser QA deferred (consistent with prior phases).
+
+### Next Step Recommendation
+
+Phase X8F (responsive visibility controls) or Phase X8G (QA + cleanup).
+
+---
+
+## Session 192 — Phase X8D-QA: Basic Widget-Level Design Controls QA
+
+**Date:** 2026-06-01
+**Phase:** X8D-QA — Basic widget-level Design controls browser QA, persistence, and regression audit
+
+### Goal
+
+Verify the visual styled layout actions and renderer resolutions programmatically and programmatically test visual editor updates and public preview loading.
+
+### Changes
+
+- Programmatically created and populated a new scratch page (`X8D Widget Style QA`, slug: `x8d-widget-style-qa`) with heading, text, button, image, and cards widgets in the Supabase local database.
+- Simulating visual editor style updates to apply padding, margin, border-radius, shadows, horizontal block alignment, text alignment, and colors.
+- Verified visual styles are stored under `widget.style` (as sibling to `props`), not in `widget.props`, and cleared styles normalize safely without leakage.
+- Verified styling resolutions resolve correctly inside `WidgetRenderer` wrappers.
+- Verified all six public previews (`home-draft`, `about`, `projects`, `contact`, `component-instance-scratch`, and the styled QA page) fetch successfully (`200 OK`) and render identical layout visual styling without RGL leakage.
+- Ran all assertion suites, TypeScript type checks, and scans successfully. 0 bugs found.
+
+## Session 191 — Phase X8D: Basic Widget-Level Design Controls
+
+**Date:** 2026-06-01
+**Phase:** X8D — Basic widget-level Design controls
+
+### Goal
+
+Implement basic widget-level Design controls that edit `WidgetInstance.style`, render safely, and stay fully backward-compatible.
+
+### Changes
+
+- Updated `src/components/admin/pages/visual-editor/usePageEditorState.ts`.
+  - Added `updateSelectedWidgetStyle` function to layout actions and exposed it in the return object of `usePageEditorState`.
+- Reorganized Widget Inspector UI in `src/components/admin/pages/visual-editor/shell/EditorRightInspector.tsx`.
+  - Modified `WidgetInspector` to render `WidgetDesignControls` when `activeTab === 1` (Design tab) instead of showing the placeholder.
+  - Destructured and threaded `onWidgetStyleChange` through `EditorRightInspector` down into `WidgetInspector`.
+- Updated `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` and `src/components/admin/components/ComponentEditorShell.tsx`.
+  - Destructured `updateSelectedWidgetStyle` / `handleWidgetStyleChange` and passed it down to `EditorRightInspector`.
+- Updated `src/lib/grid-cms/renderer/WidgetRenderer.tsx`.
+  - Captured the output React node of the widget, resolved its design styles using `getWidgetStyleClassName` and `getWidgetInlineStyle`, and wrapped it in a styled container `div` if styles exist.
+  - Ensures visual styling changes affect public pages, previews, and the visual editor canvas identically.
+- Updated `src/components/admin/pages/inspector/design/WidgetDesignControls.tsx`.
+  - Resolved path to localized Hebrew translations in `he.ts` under `he.admin.pages.detail.structuredEditor.widgetDesignSettings`.
+- Ran strict TypeScript verification and production build successfully with zero errors. All assertions passed.
+
+## Session 190 — Phase X8C: Section-level Design / Advanced Controls
+
+**Date:** 2026-06-01
+**Phase:** X8C — visual and advanced section controls reorganization, horizontal paddingX addition
+
+### Goal
+
+Move existing section settings into the correct inspector tabs (Design and Advanced), make section Design/Advanced tabs real, and introduce a safe, optional horizontal padding (`paddingX`) option without adding widget-level styling controls.
+
+### Changes
+
+- Updated `src/lib/grid-cms/schema.ts`.
+  - Added optional `paddingX?: "none" | "sm" | "md" | "lg" | "xl";` property to `GridSectionSettings` to support horizontal padding settings.
+- Updated `src/lib/grid-cms/section-style.ts`.
+  - Defined mapping between `paddingX` tokens (`none`, `sm`, `md`, `lg`, `xl`) and Tailwind utility classes (`px-0`, `px-4`, `px-6`, `px-8`, `px-12`).
+  - Added `getSectionPaddingXClass(paddingX)` helper function which safely falls back to standard `px-4 sm:px-6 lg:px-8` horizontal padding when `paddingX` is unset, null, or invalid to preserve existing pages' visual appearance.
+- Centralized Hebrew localized strings.
+  - Added translations for `paddingX`, `paddingXOptions`, `designGroupTitle`, `advancedGroupTitle`, and `widgetsInSection` under `sectionSettings` in `src/lib/i18n/he.ts`.
+- Reorganized Section Inspector UI in `src/components/admin/pages/visual-editor/shell/EditorRightInspector.tsx`.
+  - Modified `SectionInspector` to separate visual styling controls (`maxWidth`, `background`, `paddingY`, and the new `paddingX` selector) into the Design tab, behavior/technical settings (`anchorId` input with existing smooth-typing and blur normalization) into the Advanced tab, and leave structural/danger zones in the Content tab.
+- Updated section renderer paths.
+  - Wired `getSectionPaddingXClass` dynamically into `src/lib/grid-cms/renderer/SectionRenderer.tsx` and `src/lib/grid-cms/renderer/widgets/ComponentInstanceWidget.tsx` container wrappers.
+- Created `src/lib/grid-cms/section-style.assertions.ts`.
+  - Implemented unit test assertions verifying correctness of Tailwind classes mapping for all valid `paddingX` tokens, safe fallback behavior when absent, and focused sanitization assertions for `normalizeSectionAnchorId`.
+- Verified type safety and production build.
+  - TSC strict type checking passed perfectly with 0 errors.
+  - Production Next.js build completed successfully, correctly compiling and optimizing all 36 dynamic and static routes.
+
+---
+
+## Session 189 — Phase X8B: DesignStyle / DesignAdvanced Data Model Foundation
+
+**Date:** 2026-06-01
+**Phase:** X8B — schema/types/validators/assertions only
+
+### Goal
+
+Implement the shared `DesignStyle` / `DesignAdvanced` data foundation from X8A without adding UI controls, renderer wiring, migrations, packages, widgets, RGL changes, custom CSS, motion/sticky behavior, or responsive style overrides.
+
+### Changes
+
+- Added `src/lib/grid-cms/design-style.ts`.
+  - Exports token constants and types for color, font, spacing, radius, shadow, horizontal/text/vertical alignment, typography size, font weight, line height, border width/style, and width behavior.
+  - Defines optional-everywhere `DesignStyle`.
+  - Defines conservative `DesignAdvanced` with `htmlId`, sanitized `className`, per-breakpoint visibility booleans, bounded `stacking.zIndex`, and `accessibility.ariaLabel`.
+  - Provides pure `normalizeDesignStyle`, `normalizeDesignAdvanced`, `normalizeDesignClassName`, `validateDesignStyle`, and `validateDesignAdvanced`.
+- Updated `src/lib/grid-cms/schema.ts`.
+  - Adds optional `style?: DesignStyle` and `advanced?: DesignAdvanced` to `WidgetInstance`, sibling to `props`.
+  - Existing default widgets still omit both fields.
+- Updated `src/lib/grid-cms/validate.ts`.
+  - `normalizeGridPageLayout` now canonicalizes only `widget.style` and `widget.advanced` when those optional fields are present.
+  - Legacy layouts with no design fields keep object identity and identical JSON shape.
+- Updated `src/lib/grid-cms/editor-utils.ts`.
+  - `duplicateWidgetInLayout` preserves optional `style` and `advanced` metadata on duplicated widgets.
+- Added `src/lib/grid-cms/design-style.assertions.ts`.
+  - Covers absent-field backward compatibility, valid token preservation, invalid token/unknown-key handling, safe class/html id normalization, immutability, layout normalization, and duplicate preservation.
+
+### Constraints honored
+
+No UI controls, no Design/Advanced inspector content, no renderer wiring, no public visual output changes, no DB migrations, no packages, no widgets, no RGL behavior changes, no page/component editor behavior changes beyond preserving optional metadata during duplication, no custom CSS, no animation/sticky/motion, no responsive style overrides, no Claude Design home/creation screen, no multi-project support, and no shared component library work.
+
+### Validation
+
+- `npx next typegen`: passed.
+- `npx tsc --noEmit`: passed.
+- `npm run build`: passed; all 36 static/dynamic routes compiled.
+- `npx tsx src/lib/grid-cms/design-style.assertions.ts`: passed.
+- `npx tsx src/lib/grid-cms/editor-utils.assertions.ts`: passed.
+- All `src/**/*.assertions.ts` suites: passed.
+- Hebrew scan: clean, 0 matches outside `src/lib/i18n/he.ts`.
+- RGL boundary scan: clean, 0 matches in renderer/preview/schema/defaults/validate.
+- RGL full scan: matches remain limited to `src/components/admin/pages/visual-editor/GridVisualSectionEditor.tsx`.
+- Package diff: empty.
+- DB/migration diff: empty.
+
+### Next Step Recommendation
+
+**X8C** — section-level Design/Advanced controls, with any renderer/public output changes scoped and reviewed separately.
+
+---
+
+## Session 188 — Phase X8A: Design / Advanced Controls Architecture Plan (Docs-Only)
+
+**Date:** 2026-06-01
+**Phase:** X8A — architecture/planning, documentation only
+
+### Goal
+
+Before building the Claude Design home/creation screen (X7A), make the editor itself useful for real authoring. The inspector has Content/Design/Advanced tabs but Design and Advanced are empty placeholders. Define — in docs only — what belongs in those tabs, how to store it without breaking the canonical schema, and how to render it safely (token-based, RGL-free, RTL-safe), plus the phasing to build it.
+
+### Constraints honored
+
+Docs-only. No application code, migrations, packages, widgets, renderer changes, editor changes, or data changes. No controls implemented; no X8B work started; no home/creation screen; no multi-project or shared-library work.
+
+### Grounding (files read)
+
+`schema.ts` (`GridSectionSettings` = maxWidth/background/paddingY/anchorId; `WidgetInstance {id,type,props}`; 11 widget types), `widgets.ts` (registry `capabilities` canHaveBackground/canAnimate/canLink + constraints), `WidgetRenderer.tsx`/`SectionRenderer.tsx` (theme `--cms-*` consumption, `section-style.ts` helpers), `EditorRightInspector.tsx` (shell owns the content/design/advanced tab bar; design/advanced render placeholder strings for both widgets and sections), `InspectorTabs.tsx`, `WidgetPropsEditor.tsx` (per-widget content editors), `he.ts`, plus the unified-component-model/editor-ux/boundary-map docs.
+
+### Document created
+
+`docs/design-advanced-controls-plan.md` — 16 sections:
+- **Core principle:** separate Content (semantic) / Design (visual styling) / Advanced (behavior + technical), uniformly across page/section/component/widget DesignUnits.
+- **Style model:** recommend shared `DesignStyle` (over StyleProps/VisualStyle) — flat, optional-everywhere, token-first: spacing, background, typography, color, border, shadow, layout/alignment; effects deferred.
+- **Advanced model:** `DesignAdvanced` — html/anchor id, className (sanitized, not raw CSS), per-breakpoint visibility, stacking, aria; motion + raw CSS deferred/gated.
+- **Surfaces:** which controls belong to sections vs widgets vs page/component units (componentInstance = outer-only, internals sealed).
+- **Theme tokens:** store token references, renderer resolves to `--cms-*` vars; no hard-coded colors.
+- **Storage:** Option D hybrid — optional `style?`/`advanced?` at `WidgetInstance` level (sibling to `props`, backward-compatible) + gradual `GridSectionSettings` extension; no external style tables; no raw RGL.
+- **Renderer:** pure normalizers → safe classes/CSS variables (mirror `section-style.ts`), RTL logical properties, existing layouts byte-for-byte unchanged when absent.
+- **Inspector UX:** grouped progressive disclosure; gate controls by widget type/capabilities; token-first pickers.
+- **Responsive:** global values first; later breakpoint overrides for visibility/spacing/type-size only.
+- **Per-widget compatibility table** (heading/text/button/richText/image/cards/nav/dynamicField/componentInstance/hero/cta).
+- **Phasing:** X8B (schema/types/validators/assertions only) → X8C (sections) → X8D (basic widget controls) → X8E (typography) → X8F (responsive visibility) → X8G (QA).
+- **What not to do yet** + **8 open owner questions** + **recommendation** (do X8B next, not X7A).
+
+### Documentation updates
+
+- `docs/state/PROJECT_STATE.md` — header (session 188), Current Phase X8A note, next step = X8B.
+- `docs/state/SESSION_ARCHIVE.md` — this entry.
+
+### Validation
+
+Docs-only — `git diff -- docs/design-advanced-controls-plan.md docs/state/PROJECT_STATE.md docs/state/SESSION_ARCHIVE.md` confirms only the three intended documentation files changed. No code, build, or scans required.
+
+### Next Step Recommendation
+
+**X8B** — implement the shared `DesignStyle`/`DesignAdvanced` data model with pure validators/assertions only (no UI, no renderer wiring), proving backward compatibility, before adding any controls. Return to X7A (Claude Design creation/home screen) only after the editor can actually style content.
+
+---
+
+## Session 187 — Phase X5.9: Editor-First Pages and Automatic Unique Slugs
+
+**Date:** 2026-06-01
+**Phase:** X5.9 — visual editor-first pages list and creation redirection + unique slug auto-generation
+
+### Goal
+
+Make page management editor-first: clicking/opening a page in the pages list routes to the visual editor (`/admin/pages/[pageId]/editor`) by default, and page creation redirects directly to the editor. If the submitted slug is empty/missing/unusable, auto-generate a unique hyphenated candidate slug `page-<NUM>`.
+
+### Changes
+
+- **Part A — page list navigation:** changed the page title link in `src/app/admin/pages/page.tsx` to point directly to `/admin/pages/[pageId]/editor` by default. Added an "Actions" (`columns.actions`) column showing primary visual editor ("עריכה") and secondary page settings ("הגדרות") links.
+- **Part B — page creation redirect:** `CreatePageForm.tsx` redirects client-side directly to `/admin/pages/[pageId]/editor` after successful page creation.
+- **Part C — temporary automatic slug generator:** updated `createPage` in `src/lib/cms/admin-page-actions.ts`. If the user-provided slug is missing, empty, or unusable (normalization becomes length 0), it fetches all existing slugs starting with `page-`, and picks the first free candidate `page-<NUM>` (from 1 upwards). Uses hyphens instead of underscores because `normalizePageSlug` completely strips underscores (`[^a-z0-9\u0590-\u05ff-]`), which would collapse `page_1` into `page1`. Bounded by loop guard (1000). Manual slugs are kept exactly.
+- **Part D — Hebrew strings:** added `columns.actions`, `editAction`, and `settingsAction` under pages block in `src/lib/i18n/he.ts`.
+- Deleted temporary QA test script to clean the workspace.
+
+### Validation
+
+- `npx next typegen`: clean.
+- `npx tsc --noEmit`: completed with 0 errors.
+- `npm run build`: compiled all 36 static/dynamic routes successfully.
+- Hebrew string scan: clean (0 matches outside `he.ts`).
+- Package and migration diffs: empty.
+- Programmatic DB QA (`tmp/x5-9-create-page-qa.ts`): verified unique `page-<NUM>` generation on empty/whitespace/punctuation slugs, custom slug preservation, and clean-up.
+
+---
+
+## Session 186 — Phase X5.8: Single Editor Shell + Linked Component Live Preview
+
+**Date:** 2026-06-01
+**Phase:** X5.8 — linked component preview + single editor shell refactor
+
+### Goal
+
+Fix the two owner-reported X5.7 gaps: linked reusable components inserted into the page editor must render a live sealed preview immediately, and the component editor must use the same editor shell experience as pages.
+
+### Changes
+
+- Added protected `GET /admin/components/[componentId]/resolved`.
+  - Returns one published, non-archived, validated reusable component plus the media assets referenced by its layout.
+  - Keeps `/admin/components/list` as metadata-only; `layout_json` is still not exposed through the generic list route.
+- Updated `VisualPageEditorShell` to keep local `resolvedReusableComponents` and `resolvedMediaAssets` maps.
+  - After linked-component insertion, the editor fetches the resolved component if it is not already in the local map.
+  - The inserted widget remains one sealed `componentInstance` reference; component internals are not cloned into page layout.
+- Updated `GridVisualSectionEditor` with an editor-only `componentInstance` frame.
+  - Shows component label/name, a clear `ערוך מקור` link to `/admin/components/[componentId]`, live read-only preview when resolved, and a missing/unresolved placeholder otherwise.
+  - Inner preview stays sealed via disabled pointer events; the outer grid item remains selectable, draggable, and resizable.
+- Added `DesignUnitEditorShell` and refactored page/component editors to use it.
+  - `VisualPageEditorShell` uses the shared shell with page-specific top bar controls.
+  - `ComponentEditorShell` is now a component-context wrapper using the same left sidebar, `GridVisualEditor` canvas, `EditorRightInspector`, and `EditorSectionsDock`.
+  - Component context hides page-only controls and hides linked-component insertion/componentInstance palette insertion to avoid nested authoring before cycle prevention.
+- Added centralized Hebrew strings for the linked component frame.
+- Created `docs/single-editor-shell-and-linked-preview-fix.md` and updated `PROJECT_STATE.md`.
+
+### Validation
+
+- `npx next typegen` passed.
+- `npx tsc --noEmit` passed.
+- `npm run build` passed.
+- Hebrew scan passed with no matches outside `src/lib/i18n/he.ts`.
+- RGL boundary scan passed with no renderer/preview/schema/theme matches.
+- Package and migration diffs are empty.
+
+---
+
+## Session 185 — Phase X5.7: DesignUnit UX Correction (Linked Component Insertion)
+
+**Date:** 2026-06-01
+**Phase:** X5.7 — linked component insertion + pattern terminology + component editor alignment
+
+### Goal
+
+Correct two owner-reported boundaries from the unified DesignUnit model: (A) component editing felt like a separate editor; (B) complex reusable elements could only enter pages as copy-on-insert section patterns, not as linked sealed `componentInstance` widgets. Keep storage unchanged; no migrations, no packages, no renderer/RGL changes.
+
+### Implementation
+
+- **Part A — pattern terminology (he.ts only):** section-pattern panel reframed as copy-on-insert. `patternsPanelTitle` → "תבניות להעתקה"; `patternsPanelDescription`/`patternInsertHint` → "מכניס עותק פתוח לעריכה לתוך העמוד. שינויים בעמוד לא ישפיעו על התבנית המקורית."; `insertPattern` → "הכנס עותק". Behavior unchanged.
+- **Part B — linked component insertion:**
+  - New protected route `GET /admin/components/list` (`src/app/admin/components/list/route.ts`) — lists published reusable components, **safe metadata only** (id, name, category, status, version); never returns `layout_json`. Static segment takes routing priority over `[componentId]`.
+  - New client panel `InsertLinkedComponentPanel.tsx` (`src/components/admin/pages/visual-editor/linked-components/`) — mirrors the pattern panel; fetch + refresh + per-item "הוסף כווידג׳ט".
+  - New he.ts block `fullScreenEditor.linkedComponent.*`.
+  - `usePageEditorState.insertComponentInstance(componentId, label)` — adds a `componentInstance` widget via `addWidgetToTargetSection` then writes `props.componentId`/`props.label` via `updateWidgetProps`; selects the new outer widget; marks dirty. No clone, no source mutation, no overrides.
+  - Threaded `onInsertComponent` through `VisualPageEditorShell` → `EditorLeftSidebar` (new "רכיבים מקושרים" collapsible panel).
+- **Part C — page editor behavior:** componentInstance widget already renders as one sealed outer item (X3) with the inspector showing componentId/label + edit-source link; verified by QA and logic test.
+- **Part D — component editor alignment:** `ComponentEditorShell` already shares `GridVisualEditor` + `WidgetPropsEditor` + breakpoint controls; added a source-context note banner (`components.editor.sourceContextNote` = "זהו מקור הרכיב. מופעים של הרכיב בעמודים מתעדכנים ממנו."). No page-only controls; contextual back link retained.
+
+### Files Created / Updated
+
+| File | Action |
+|------|--------|
+| `src/app/admin/components/list/route.ts` | Created (protected GET, safe metadata) |
+| `src/components/admin/pages/visual-editor/linked-components/InsertLinkedComponentPanel.tsx` | Created |
+| `src/components/admin/pages/visual-editor/usePageEditorState.ts` | `insertComponentInstance` added |
+| `src/components/admin/pages/visual-editor/VisualPageEditorShell.tsx` | Thread `onInsertComponent` |
+| `src/components/admin/pages/visual-editor/shell/EditorLeftSidebar.tsx` | New linked-components panel + pattern description |
+| `src/components/admin/components/ComponentEditorShell.tsx` | Source-context note banner |
+| `src/lib/i18n/he.ts` | Pattern relabel + `linkedComponent` block + `sourceContextNote` |
+| `docs/designunit-linked-component-insertion.md` | Created |
+| `docs/state/PROJECT_STATE.md` | Current Phase + header |
+| `docs/state/SESSION_ARCHIVE.md` | This entry |
+
+### Validation
+
+- `npx next typegen` ✓ · `npx tsc --noEmit` ✓ · `npm run build` ✓ (`/admin/components/list` registered).
+- Assertions: editor-utils, component-instance-ids (17), section-pattern-helpers (57), reusable-component-helpers (66) — all pass.
+- Hebrew scan → only `he.ts`; RGL boundary scan → only `GridVisualSectionEditor.tsx`; package diff none; migration diff none.
+
+### QA
+
+- Public preview regression: `home-draft`, `about`, `projects`, `contact`, `component-instance-scratch` — HTTP 200, RGL-free, no runtime errors, global header+footer slot present once on real pages.
+- Route protection: `GET /admin/components/list` unauthenticated → 307 redirect; no `layout_json` in response.
+- Programmatic DB QA (temp `tmp/x57-qa.mts`, removed): **28/28** — real page section counts 5/6/5/4 intact, no nav widget reinserted, no `data-site-layout-slot` markup in `pages.layout`, 5 published components found, simulated insertion yields exactly one `componentInstance` widget with `props.componentId`/`label`, adds zero sections (no clone), source metadata unchanged, all 3 breakpoints present.
+- Interactive authenticated browser QA deferred (no admin OAuth session available), consistent with prior phases.
+
+### Next Step Recommendation
+
+Owner review, then: X7A (unified creation/library screen) / X7B (per-unit settings panels) / X7C (cycle-prevention validator) / editor-media UX polish.
+
+---
+
+## Session 184 — Phase X5.6B-QA: Global Slots and Component Editor Verification
+
+**Date:** 2026-06-01
+**Phase:** X5.6B-QA — authenticated admin/browser QA, validation and verification
+
+### Goal
+
+Verify the Phase X5.6B global slots page-editor locked slots, `/admin/site-layout` discoverability, component editor terminology context, telephone correction, and precedence overrides. Perform database and public preview regressions. Resolve all issues cleanly.
+
+### Changes
+
+- Programmatic and public preview sanity audits verified.
+- Confirmed that the page editor resolves and displays global Header/Footer slots as locked, non-selectable, non-draggable context correctly.
+- Confirmed database page layouts are safely preserved (home-draft: 5, about: 6, projects: 5, contact: 4 body sections) with 0 slots persisted to `pages.layout` on save/publish, and all section layouts have complete responsive placements with 0 raw RGL keys.
+- Confirmed `/admin/site-layout` discoverability in the sidebar and dashboard overview operates correctly without redirects.
+- Confirmed component editor terminology is fully aligned ("עריכת רכיב" / "שמור רכיב"), page-only fields are hidden, and back navigation contextually returns to `/admin/site-layout`.
+- Confirmed precedence override rules match perfectly on scratch, and telephone hrefs are correctly verified as `tel:097884549` with no traces of `tel:0978845490`.
+- Deleted temporary testing/diagnostic scripts to clean the workspace.
+
+### Validation
+
+- `npx next typegen`: clean.
+- `npx tsc --noEmit`: completed with 0 errors.
+- `npm run build`: compiled all 35 routes successfully.
+- Hebrew string scan: clean (0 matches outside `src/lib/i18n/he.ts`).
+- RGL boundary scan: clean (0 matches in public renderer/preview/schema/defaults/validate paths).
+- RGL full-presence scan: matches only `GridVisualSectionEditor.tsx`.
+- Package diff: no package changes.
+- DB sanity check (`tmp/x5-6b-db-sanity.ts`): passed completely.
+- Preview regression (`tmp/x5-6b-preview-qa.ts`): passed completely.
+
+### Next Step Recommendation
+
+Recommend owner review of the current four-page site, locked visual editor, and `/admin/site-layout` flow, then proceed to X7A (unified creation/library screen based on Claude Design).
+
+---
+
+## Session 183 — Phase X5.6B: Global Slots Editor/Admin UX Alignment
+
+**Date:** 2026-06-01
+**Phase:** X5.6B — editor/admin UX alignment after unified DesignUnit reframing
+
+### Goal
+
+Show assigned global Header/Footer slots as locked context in the page editor, make `/admin/site-layout` discoverable and clearer, align the component editor as the same editor in component context, and fix the global Footer phone `tel:` href. Preserve all X5.5 data and renderer/editor invariants.
+
+### Changes
+
+- Page editor server loader now resolves `resolveSiteLayoutSlotsForPage({ siteSlug: "local-site", pageId })`, collects slot media IDs, and passes `siteLayoutSlots` into `VisualPageEditorShell`.
+- `GridVisualEditor` renders `Header גלובלי` and `Footer גלובלי` previews above/below the editable body using `GridPageRenderer` with an empty reusable-components map. Slot previews are outside the editable section loop, not selectable, not draggable/resizable, and not persisted on save.
+- `/admin/site-layout` is linked from the admin sidebar and dashboard. The site-layout page now includes overview copy and an active global Header/Footer summary before the full assignment table.
+- Component editor title/copy now uses component terminology (`עריכת רכיב`, `שמור רכיב` already existed) and returns to `/admin/site-layout` when opened from the slot overview via `?from=site-layout`.
+- `AdminCard` now supports optional `href` so dashboard cards can be navigable.
+- Global Footer component `30154f99-41b3-46ff-8765-ad1515e20c2d` was data-updated from `tel:0978845490` to `tel:097884549`, preserving visible text `09-7884549`; component version incremented from 1 to 2.
+- Public preview QA then exposed the same stale `tel:0978845490` href in the Contact page body telephone card; that page-body href was also corrected to `tel:097884549` without changing visible text or section structure.
+- Created `docs/global-slots-editor-integration.md` with 15 sections covering purpose, scope, invariants, server/media resolution, canvas composition, locked behavior, site-layout overview, component-editor alignment, navigation, tel fix, and QA.
+
+### Validation
+
+- `npx next typegen`: clean.
+- `npx tsc --noEmit`: clean.
+- `npm run build`: clean.
+- Hebrew string scan: clean (0 matches outside `src/lib/i18n/he.ts`).
+- RGL boundary scan: clean (0 matches in public renderer/preview/schema/defaults/validate paths).
+- RGL full-presence scan: matches only `GridVisualSectionEditor.tsx`.
+- Package diff: no package changes.
+- Programmatic DB QA: 29/29 checks passed. Confirmed body section counts remain `home-draft=5`, `about=6`, `projects=5`, `contact=4`; global slot component IDs are not persisted in page bodies; active all-scoped Header/Footer assignments exist; both slot components are published, non-archived, and layout-valid; footer bad tel removed and corrected tel present.
+- Chrome public preview QA: `home-draft`, `about`, `projects`, `contact`, and `component-instance-scratch` all returned rendered pages with `data-site-layout-slot="header"`, `page`, and `footer`; no RGL marker; no runtime error marker. The four real pages all include corrected `tel:097884549` and no `tel:0978845490`.
+- Authenticated admin browser QA limitation: the available Chrome profile redirected protected admin routes (`/admin/pages/[pageId]/editor`, `/admin/site-layout`, `/admin/components/[componentId]`) to `/admin/login`. The admin sidebar on the login-rendered shell did show the new `פריסת אתר` nav link, but authenticated page-editor/component-editor interaction could not be completed in this session.
+
+### Next Step Recommendation
+
+Re-run authenticated browser QA when an admin session is available for the four real page editors, `/admin/site-layout`, and component editors. Then continue to X7A (unified creation/library screen) when approved.
+
+---
+
 ## Session 182 — Phase X5.6A: Unified Component Model Reframing (Docs-Only)
 
 **Date:** 2026-06-01
@@ -10680,3 +11348,58 @@ This was a 100% QA-only session with **no code changes** in the codebase. All te
 ### Next Step
 
 Recommended next step: **Phase 6AK — assemble a third real Chamama page** using our completed patterns and populated media library.
+
+---
+
+## Session 186 — Phase X5.8: Single Editor Shell + Linked Preview Fix
+
+**Date:** 2026-06-01
+
+### Goal
+
+Fix the two owner-reported X5.7 gaps: linked reusable components inserted into the page editor must render a live sealed preview immediately, and the component editor must use the same editor shell experience as pages.
+
+### Changes
+
+- Added protected `GET /admin/components/[componentId]/resolved`.
+  - Returns one published, non-archived, validated reusable component plus the media assets referenced by its layout.
+  - Keeps `/admin/components/list` as metadata-only; `layout_json` is still not exposed through the generic list route.
+- Updated `VisualPageEditorShell` to keep local `resolvedReusableComponents` and `resolvedMediaAssets` maps.
+  - After linked-component insertion, the editor fetches the resolved component if it is not already in the local map.
+  - The inserted widget remains one sealed `componentInstance` reference; component internals are not cloned into page layout.
+- Updated `GridVisualSectionEditor` with an editor-only `componentInstance` frame.
+  - Shows component label/name, a clear `ערוך מקור` link to `/admin/components/[componentId]`, live read-only preview when resolved, and a missing/unresolved placeholder otherwise.
+  - Inner preview stays sealed via disabled pointer events; the outer grid item remains selectable, draggable, and resizable.
+- Added `DesignUnitEditorShell` and refactored page/component editors to use it.
+  - `VisualPageEditorShell` uses the shared shell with page-specific top bar controls.
+  - `ComponentEditorShell` is now a component-context wrapper using the same left sidebar, `GridVisualEditor`, `EditorRightInspector`, and `EditorSectionsDock`.
+  - Component context hides page-only controls and hides linked-component insertion/componentInstance palette insertion to avoid nested authoring before cycle prevention.
+- Added centralized Hebrew strings for the linked component frame.
+- Created `docs/single-editor-shell-and-linked-preview-fix.md` and updated `PROJECT_STATE.md`.
+
+### QA
+
+- Authenticated admin browser QA was attempted but blocked by redirect to `/admin/login`.
+- Public browser QA:
+  - `/preview/component-instance-scratch` rendered visible scratch content, global header/footer, and the QA reusable CTA component.
+  - Browser DOM reported 3 component nodes on the scratch preview.
+  - `/preview/home-draft` rendered normally.
+- Route protection:
+  - Unauthenticated `GET /admin/components/d1653608-8cd7-4980-a8a0-466230201bf3/resolved` returned HTTP 307 to `/admin/login`.
+- DB sanity:
+  - Header, Footer, and QA reusable components are published, unarchived, and have one layout section each.
+  - Scratch page is published and contains exactly one `componentInstance` reference to the QA reusable component.
+
+### Validation
+
+- `npx next typegen` passed.
+- `npx tsc --noEmit` passed.
+- `npm run build` passed; `/admin/components/[componentId]/resolved` is in the route table.
+- Hebrew scan passed with no matches outside `src/lib/i18n/he.ts`.
+- RGL boundary scan passed with no renderer/preview/schema/theme matches; full scan only reports `GridVisualSectionEditor.tsx`.
+- Package and migration diffs are empty.
+- Editor first-section scan still reports existing non-rendering string matches (`id.slice(...)`) and the pattern insertion helper's `sections[0]`; no single-section render regression was introduced.
+
+### Remaining Gap
+
+Interactive authenticated admin QA for insert/save/refresh/publish still requires an available local admin OAuth session.

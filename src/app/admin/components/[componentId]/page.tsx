@@ -11,14 +11,42 @@ import { collectReusableComponentIds } from "@/lib/grid-cms/component-instance-i
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
 
+/**
+ * Only allow internal admin return paths — no open redirects. Must start with
+ * "/admin/" and contain no scheme or protocol-relative prefix.
+ */
+function sanitizeReturnTo(value: string | undefined): string | null {
+  if (!value) return null;
+  if (!value.startsWith("/admin/")) return null;
+  if (value.startsWith("/admin//")) return null;
+  if (value.includes("://") || value.includes("\\")) return null;
+  return value;
+}
+
 export default async function AdminComponentEditorPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ componentId: string }>;
+  searchParams?: Promise<{ from?: string; returnTo?: string }>;
 }) {
   await connection();
 
   const { componentId } = await params;
+  const query = searchParams ? await searchParams : {};
+  const returnTo = sanitizeReturnTo(query.returnTo);
+  const componentEditorT = he.admin.components.editor;
+  // Back navigation: edit-source returnTo (page editor) > site-layout > admin.
+  const backHref = returnTo
+    ? returnTo
+    : query.from === "site-layout"
+      ? "/admin/site-layout"
+      : "/admin";
+  const backLabel = returnTo
+    ? componentEditorT.backToPage
+    : query.from === "site-layout"
+      ? componentEditorT.backToSiteLayout
+      : componentEditorT.backToAdmin;
   const result = await getReusableComponentById({
     siteSlug: "local-site",
     componentId,
@@ -70,6 +98,8 @@ export default async function AdminComponentEditorPage({
       initialLayout={initialLayout}
       mediaAssets={mediaAssets}
       reusableComponents={reusableComponents}
+      backHref={backHref}
+      backLabel={backLabel}
     />
   );
 }

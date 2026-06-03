@@ -188,17 +188,42 @@ export async function createPage({
     return { ok: false, error: "title_required" };
   }
 
-  const normalizedSlug = normalizePageSlug(slug);
-  if (normalizedSlug.length === 0) {
-    return { ok: false, error: "slug_required" };
-  }
-
   const site = await getActiveSiteBySlug(siteSlug);
   if (!site) {
     return { ok: false, error: "site_not_found" };
   }
 
   const supabase = createServerClient();
+
+  let normalizedSlug = normalizePageSlug(slug);
+  if (normalizedSlug.length === 0) {
+    const { data: slugRows, error: slugError } = await supabase
+      .from("pages")
+      .select("slug")
+      .eq("site_id", site.id)
+      .like("slug", "page-%");
+
+    if (slugError) {
+      console.error("[createPage:slugs]", slugError.message);
+      return { ok: false, error: "create_page_failed" };
+    }
+
+    const existingSlugs = new Set((slugRows ?? []).map((row) => String(row.slug)));
+    let index = 1;
+    const maxLimit = 1000;
+    while (index <= maxLimit) {
+      const candidate = `page-${index}`;
+      if (!existingSlugs.has(candidate)) {
+        normalizedSlug = candidate;
+        break;
+      }
+      index += 1;
+    }
+
+    if (normalizedSlug.length === 0) {
+      return { ok: false, error: "create_page_failed" };
+    }
+  }
 
   const { data, error } = await supabase
     .from("pages")

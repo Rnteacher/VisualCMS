@@ -7,6 +7,8 @@
  * this schema via an adapter layer.
  */
 
+import type { DesignAdvanced, DesignStyle } from "./design-style";
+
 // ---------------------------------------------------------------------------
 // Primitives
 // ---------------------------------------------------------------------------
@@ -44,6 +46,8 @@ export type GridSectionSettings = {
   background: "default" | "muted" | "dark" | "brand";
   /** Vertical padding token (top and bottom). */
   paddingY: "none" | "sm" | "md" | "lg" | "xl";
+  /** Horizontal padding token (left and right). */
+  paddingX?: "none" | "sm" | "md" | "lg" | "xl";
   /**
    * Optional HTML `id` attribute for this section, enabling anchor navigation
    * (e.g. a nav link with `href="#manifesto"` scrolls to the section with
@@ -307,6 +311,14 @@ export type WidgetInstance<TType extends WidgetType = WidgetType> = {
   id: string;
   type: TType;
   props: WidgetPropsByType[TType];
+  /**
+   * Optional token-first visual styling. Absent means legacy/default rendering.
+   */
+  style?: DesignStyle;
+  /**
+   * Optional behavior/technical attributes. Absent means legacy/default behavior.
+   */
+  advanced?: DesignAdvanced;
 };
 
 // ---------------------------------------------------------------------------

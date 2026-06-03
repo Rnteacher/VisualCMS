@@ -1,0 +1,269 @@
+{
+  "version": 1,
+  "sections": [
+    {
+      "id": "section-qa-1",
+      "type": "gridSection",
+      "layouts": {
+        "mobile": [
+          {
+            "col": 1,
+            "row": 1,
+            "colSpan": 4,
+            "rowSpan": 1,
+            "widgetId": "widget-heading-1"
+          },
+          {
+            "col": 1,
+            "row": 2,
+            "colSpan": 4,
+            "rowSpan": 2,
+            "widgetId": "widget-text-1"
+          },
+          {
+            "col": 1,
+            "row": 4,
+            "colSpan": 4,
+            "rowSpan": 1,
+            "widgetId": "widget-button-1"
+          },
+          {
+            "col": 1,
+            "row": 5,
+            "colSpan": 4,
+            "rowSpan": 3,
+            "widgetId": "widget-image-1"
+          },
+          {
+            "col": 1,
+            "row": 8,
+            "colSpan": 4,
+            "rowSpan": 4,
+            "widgetId": "widget-cards-1"
+          }
+        ],
+        "tablet": [
+          {
+            "col": 1,
+            "row": 1,
+            "colSpan": 12,
+            "rowSpan": 1,
+            "widgetId": "widget-heading-1"
+          },
+          {
+            "col": 1,
+            "row": 2,
+            "colSpan": 8,
+            "rowSpan": 2,
+            "widgetId": "widget-text-1"
+          },
+          {
+            "col": 9,
+            "row": 2,
+            "colSpan": 4,
+            "rowSpan": 1,
+            "widgetId": "widget-button-1"
+          },
+          {
+            "col": 1,
+            "row": 4,
+            "colSpan": 6,
+            "rowSpan": 4,
+            "widgetId": "widget-image-1"
+          },
+          {
+            "col": 7,
+            "row": 4,
+            "colSpan": 6,
+            "rowSpan": 4,
+            "widgetId": "widget-cards-1"
+          }
+        ],
+        "desktop": [
+          {
+            "col": 1,
+            "row": 1,
+            "colSpan": 12,
+            "rowSpan": 1,
+            "widgetId": "widget-heading-1"
+          },
+          {
+            "col": 1,
+            "row": 2,
+            "colSpan": 8,
+            "rowSpan": 2,
+            "widgetId": "widget-text-1"
+          },
+          {
+            "col": 9,
+            "row": 2,
+            "colSpan": 4,
+            "rowSpan": 1,
+            "widgetId": "widget-button-1"
+          },
+          {
+            "col": 1,
+            "row": 4,
+            "colSpan": 6,
+            "rowSpan": 4,
+            "widgetId": "widget-image-1"
+          },
+          {
+            "col": 7,
+            "row": 4,
+            "colSpan": 6,
+            "rowSpan": 4,
+            "widgetId": "widget-cards-1"
+          }
+        ]
+      },
+      "widgets": [
+        {
+          "id": "widget-heading-1",
+          "type": "heading",
+          "props": {
+            "level": 2,
+            "heading": "בדיקת עיצוב ווידג'טים - כותרת"
+          },
+          "style": {
+            "shadow": "sm",
+            "spacing": {
+              "padding": "md"
+            },
+            "alignment": {
+              "horizontal": "center"
+            },
+            "typography": {
+              "size": "3xl",
+              "weight": "bold",
+              "fontToken": "heading",
+              "textAlign": "center",
+              "lineHeight": "tight"
+            }
+          },
+          "advanced": {
+            "visibility": {
+              "hideMobile": true
+            }
+          }
+        },
+        {
+          "id": "widget-text-1",
+          "type": "text",
+          "props": {
+            "text": "זהו ווידג'ט טקסט פשוט בעמוד הבדיקה. אנו נחיל עליו עיגול פינות, מרווחים, צבעים וצלליות כדי לוודא שאינו נפגם בעורך ומתרנדר בהצלחה בתצוגה המקדימה הציבורית."
+          },
+          "style": {
+            "color": {
+              "textToken": "text"
+            },
+            "border": {
+              "radius": "md"
+            },
+            "background": {
+              "colorToken": "surface"
+            },
+            "typography": {
+              "size": "base",
+              "weight": "normal",
+              "fontToken": "body",
+              "lineHeight": "relaxed"
+            }
+          },
+          "advanced": {
+            "visibility": {
+              "hideTablet": true
+            }
+          }
+        },
+        {
+          "id": "widget-button-1",
+          "type": "button",
+          "props": {
+            "href": "#test",
+            "label": "לחצן פעולה"
+          },
+          "style": {
+            "color": {
+              "textToken": "secondary"
+            },
+            "border": {
+              "radius": "full"
+            },
+            "spacing": {
+              "margin": "md",
+              "padding": "sm"
+            },
+            "typography": {
+              "size": "sm",
+              "weight": "semibold",
+              "fontToken": "body",
+              "lineHeight": "normal"
+            }
+          },
+          "advanced": {
+            "visibility": {
+              "hideDesktop": true
+            }
+          }
+        },
+        {
+          "id": "widget-image-1",
+          "type": "image",
+          "props": {
+            "alt": "תמונה לדוגמה",
+            "src": "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=800"
+          },
+          "style": {
+            "border": {
+              "radius": "lg"
+            },
+            "shadow": "lg",
+            "spacing": {
+              "padding": "xs"
+            },
+            "alignment": {
+              "horizontal": "stretch"
+            }
+          }
+        },
+        {
+          "id": "widget-cards-1",
+          "type": "cards",
+          "props": {
+            "items": [
+              {
+                "href": "#1",
+                "text": "תוכן כרטיס א",
+                "title": "כרטיס א",
+                "linkLabel": "קרא עוד"
+              },
+              {
+                "href": "#2",
+                "text": "תוכן כרטיס ב",
+                "title": "כרטיס ב",
+                "linkLabel": "קרא עוד"
+              }
+            ],
+            "columns": 2
+          },
+          "style": {
+            "typography": {
+              "size": "base",
+              "weight": "normal",
+              "fontToken": "body",
+              "lineHeight": "relaxed"
+            }
+          }
+        }
+      ],
+      "settings": {
+        "anchorId": "my-awesome-section",
+        "maxWidth": "wide",
+        "paddingX": "lg",
+        "paddingY": "lg",
+        "background": "brand"
+      }
+    }
+  ]
+}

@@ -25,6 +25,9 @@ import type {
 import { he } from "@/lib/i18n/he";
 import { normalizeSectionAnchorId } from "@/lib/grid-cms/section-style";
 import { SaveSectionPatternForm } from "@/components/admin/pages/visual-editor/section-patterns/SaveSectionPatternForm";
+import { WidgetDesignControls } from "@/components/admin/pages/inspector/design/WidgetDesignControls";
+import { WidgetAdvancedControls } from "@/components/admin/pages/inspector/advanced/WidgetAdvancedControls";
+import type { DesignAdvanced, DesignStyle } from "@/lib/grid-cms/design-style";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -55,6 +58,14 @@ const PADDING_Y_OPTIONS: GridSectionSettings["paddingY"][] = [
   "lg",
   "xl",
 ];
+const PADDING_X_OPTIONS: (GridSectionSettings["paddingX"] | "")[] = [
+  "",
+  "none",
+  "sm",
+  "md",
+  "lg",
+  "xl",
+];
 
 const selectClass =
   "w-full rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-[12.5px] text-slate-900 outline-none transition-colors focus:border-indigo-400 focus:bg-white focus:ring-1 focus:ring-indigo-400";
@@ -77,6 +88,8 @@ type Props = {
   selectedSectionIndex: number;
   sectionCount: number;
   onWidgetPropsChange: (nextProps: WidgetPartialProps) => void;
+  onWidgetStyleChange: (nextStyle: Partial<DesignStyle> | undefined) => void;
+  onWidgetAdvancedChange: (nextAdvanced: Partial<DesignAdvanced> | undefined) => void;
   onSectionSettingsChange: (settings: Partial<GridSectionSettings>) => void;
   onDuplicateWidget: () => void;
   onDeleteWidget: () => void;
@@ -102,6 +115,8 @@ export function EditorRightInspector({
   selectedSectionIndex,
   sectionCount,
   onWidgetPropsChange,
+  onWidgetStyleChange,
+  onWidgetAdvancedChange,
   onSectionSettingsChange,
   onDuplicateWidget,
   onDeleteWidget,
@@ -264,6 +279,8 @@ export function EditorRightInspector({
             pageSlug={pageSlug}
             match={selectedWidgetMatch}
             onChange={onWidgetPropsChange}
+            onStyleChange={onWidgetStyleChange}
+            onAdvancedChange={onWidgetAdvancedChange}
             activeTab={activeTab}
             tabsT={tabsT}
             activeEntryContext={activeEntryContext}
@@ -296,6 +313,8 @@ function WidgetInspector({
   pageSlug,
   match,
   onChange,
+  onStyleChange,
+  onAdvancedChange,
   activeTab,
   tabsT,
   activeEntryContext,
@@ -305,23 +324,23 @@ function WidgetInspector({
   pageSlug: string;
   match: SelectedWidgetMatch;
   onChange: (props: WidgetPartialProps) => void;
+  onStyleChange: (nextStyle: Partial<DesignStyle> | undefined) => void;
+  onAdvancedChange: (nextAdvanced: Partial<DesignAdvanced> | undefined) => void;
   activeTab: number;
   tabsT: typeof he.admin.pages.detail.fullScreenEditor.inspectorTabs;
   activeEntryContext?: ActiveEntryContext;
   reusableComponents?: ReusableComponentMap;
 }) {
   if (activeTab === 1) {
-    return (
-      <p className="py-6 text-center text-xs text-slate-400">
-        {tabsT.designPlaceholder}
-      </p>
-    );
+    return <WidgetDesignControls />;
   }
   if (activeTab === 2) {
     return (
-      <p className="py-6 text-center text-xs text-slate-400">
-        {tabsT.advancedPlaceholder}
-      </p>
+      <WidgetAdvancedControls
+        widget={match.widget}
+        onAdvancedChange={onAdvancedChange}
+        onStyleChange={onStyleChange}
+      />
     );
   }
   return (
@@ -376,129 +395,184 @@ function SectionInspector({
   const anchorInputClass =
     "w-full rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-[12.5px] text-slate-900 outline-none font-mono transition-colors focus:border-indigo-400 focus:bg-white focus:ring-1 focus:ring-indigo-400 placeholder:font-sans placeholder:text-slate-400";
 
-  if (activeTab === 1 || activeTab === 2) {
+  if (activeTab === 0) {
     return (
-      <p className="py-6 text-center text-xs text-slate-400">
-        {activeTab === 1 ? tabsT.designPlaceholder : tabsT.advancedPlaceholder}
-      </p>
+      <div className="space-y-3">
+        {/* Section identity info */}
+        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-1">
+          <p className="text-[11.5px] font-semibold text-slate-500">
+            {sectionSettingsT.title}
+          </p>
+          <div className="flex flex-col gap-0.5 text-xs text-slate-700">
+            <p>
+              {visualEditorT.sectionLabel} {sectionIndex + 1}
+            </p>
+            <p dir="ltr" className="font-mono text-[10.5px] text-slate-400">
+              #{section.id.slice(-8)}
+            </p>
+            <p className="text-slate-400 mt-1">
+              {sectionSettingsT.widgetsInSection}: {section.widgets.length}
+            </p>
+          </div>
+        </div>
+
+        {/* Save as pattern — Phase 6AC */}
+        <SaveSectionPatternForm key={section.id} section={section} />
+
+        {/* Remove section */}
+        <div className="rounded-lg border border-red-100 bg-red-50 p-3">
+          <button
+            type="button"
+            onClick={onRemove}
+            disabled={sectionCount <= 1}
+            className="w-full rounded-md border border-red-600 bg-red-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-300"
+          >
+            {t.removeSection}
+          </button>
+          {sectionCount <= 1 ? (
+            <p className="mt-2 text-[11px] leading-5 text-slate-500">
+              {t.cannotRemoveLastSection}
+            </p>
+          ) : null}
+        </div>
+      </div>
     );
   }
 
-  return (
-    <div className="space-y-3">
-      {/* Settings card */}
-      <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
-        <label className="flex flex-col gap-1">
-          <span className="text-[11.5px] font-medium text-slate-500">
-            {sectionSettingsT.maxWidth}
-          </span>
-          <select
-            value={section.settings.maxWidth}
-            onChange={(e) =>
-              onChange({
-                maxWidth: e.target.value as GridSectionSettings["maxWidth"],
-              })
-            }
-            className={selectClass}
-          >
-            {MAX_WIDTH_OPTIONS.map((v) => (
-              <option key={v} value={v}>
-                {sectionSettingsT.maxWidthOptions[v]}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-[11.5px] font-medium text-slate-500">
-            {sectionSettingsT.background}
-          </span>
-          <select
-            value={section.settings.background}
-            onChange={(e) =>
-              onChange({
-                background: e.target.value as GridSectionSettings["background"],
-              })
-            }
-            className={selectClass}
-          >
-            {BACKGROUND_OPTIONS.map((v) => (
-              <option key={v} value={v}>
-                {sectionSettingsT.backgroundOptions[v]}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-[11.5px] font-medium text-slate-500">
-            {sectionSettingsT.paddingY}
-          </span>
-          <select
-            value={section.settings.paddingY}
-            onChange={(e) =>
-              onChange({
-                paddingY: e.target.value as GridSectionSettings["paddingY"],
-              })
-            }
-            className={selectClass}
-          >
-            {PADDING_Y_OPTIONS.map((v) => (
-              <option key={v} value={v}>
-                {sectionSettingsT.paddingYOptions[v]}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {/* Anchor ID input — Phase 6AG2 */}
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor={`anchor-id-${section.id}`}
-            className="text-[11.5px] font-medium text-slate-500"
-          >
-            {sectionSettingsT.anchorIdLabel}
-          </label>
-          <input
-            id={`anchor-id-${section.id}`}
-            type="text"
-            dir="ltr"
-            value={anchorInput}
-            onChange={(e) => setAnchorInput(e.target.value)}
-            onBlur={handleAnchorBlur}
-            placeholder={sectionSettingsT.anchorIdPlaceholder}
-            className={anchorInputClass}
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <p className="text-[10.5px] leading-4 text-slate-400">
-            {sectionSettingsT.anchorIdHint}
+  if (activeTab === 1) {
+    return (
+      <div className="space-y-3">
+        <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+          <p className="text-[12px] font-bold text-slate-800 pb-1 border-b border-gray-150">
+            {sectionSettingsT.designGroupTitle}
           </p>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11.5px] font-medium text-slate-500">
+              {sectionSettingsT.maxWidth}
+            </span>
+            <select
+              value={section.settings.maxWidth}
+              onChange={(e) =>
+                onChange({
+                  maxWidth: e.target.value as GridSectionSettings["maxWidth"],
+                })
+              }
+              className={selectClass}
+            >
+              {MAX_WIDTH_OPTIONS.map((v) => (
+                <option key={v} value={v}>
+                  {sectionSettingsT.maxWidthOptions[v]}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11.5px] font-medium text-slate-500">
+              {sectionSettingsT.background}
+            </span>
+            <select
+              value={section.settings.background}
+              onChange={(e) =>
+                onChange({
+                  background: e.target.value as GridSectionSettings["background"],
+                })
+              }
+              className={selectClass}
+            >
+              {BACKGROUND_OPTIONS.map((v) => (
+                <option key={v} value={v}>
+                  {sectionSettingsT.backgroundOptions[v]}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11.5px] font-medium text-slate-500">
+              {sectionSettingsT.paddingY}
+            </span>
+            <select
+              value={section.settings.paddingY}
+              onChange={(e) =>
+                onChange({
+                  paddingY: e.target.value as GridSectionSettings["paddingY"],
+                })
+              }
+              className={selectClass}
+            >
+              {PADDING_Y_OPTIONS.map((v) => (
+                <option key={v} value={v}>
+                  {sectionSettingsT.paddingYOptions[v]}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11.5px] font-medium text-slate-500">
+              {sectionSettingsT.paddingX}
+            </span>
+            <select
+              value={section.settings.paddingX ?? ""}
+              onChange={(e) =>
+                onChange({
+                  paddingX: e.target.value === "" ? undefined : (e.target.value as GridSectionSettings["paddingX"]),
+                })
+              }
+              className={selectClass}
+            >
+              {PADDING_X_OPTIONS.map((v) => (
+                <option key={v} value={v}>
+                  {sectionSettingsT.paddingXOptions[v || "default"]}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
+    );
+  }
 
-      {/* Save as pattern — Phase 6AC */}
-      {/* key={section.id} resets form state when the selected section changes */}
-      <SaveSectionPatternForm key={section.id} section={section} />
-
-      {/* Remove section */}
-      <div className="rounded-lg border border-red-100 bg-red-50 p-3">
-        <button
-          type="button"
-          onClick={onRemove}
-          disabled={sectionCount <= 1}
-          className="w-full rounded-md border border-red-600 bg-red-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-300"
-        >
-          {t.removeSection}
-        </button>
-        {sectionCount <= 1 ? (
-          <p className="mt-2 text-[11px] leading-5 text-slate-500">
-            {t.cannotRemoveLastSection}
+  if (activeTab === 2) {
+    return (
+      <div className="space-y-3">
+        <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+          <p className="text-[12px] font-bold text-slate-800 pb-1 border-b border-gray-150">
+            {sectionSettingsT.advancedGroupTitle}
           </p>
-        ) : null}
+
+          {/* Anchor ID input — Phase 6AG2 */}
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor={`anchor-id-${section.id}`}
+              className="text-[11.5px] font-medium text-slate-500"
+            >
+              {sectionSettingsT.anchorIdLabel}
+            </label>
+            <input
+              id={`anchor-id-${section.id}`}
+              type="text"
+              dir="ltr"
+              value={anchorInput}
+              onChange={(e) => setAnchorInput(e.target.value)}
+              onBlur={handleAnchorBlur}
+              placeholder={sectionSettingsT.anchorIdPlaceholder}
+              className={anchorInputClass}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <p className="text-[10.5px] leading-4 text-slate-400">
+              {sectionSettingsT.anchorIdHint}
+            </p>
+          </div>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
+
+  return null;
 }
 
 // ---------------------------------------------------------------------------

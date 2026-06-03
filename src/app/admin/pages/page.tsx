@@ -60,6 +60,9 @@ export default async function AdminPagesPage() {
                   <th className="px-4 py-3">
                     {he.admin.pages.columns.publishedAt}
                   </th>
+                  <th className="px-4 py-3 text-center">
+                    {he.admin.pages.columns.actions}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
@@ -67,7 +70,7 @@ export default async function AdminPagesPage() {
                   <tr key={page.id} className="text-zinc-700">
                     <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-950">
                       <Link
-                        href={`/admin/pages/${page.id}`}
+                        href={`/admin/pages/${page.id}/editor`}
                         className="hover:text-zinc-600 hover:underline"
                       >
                         {page.title}
@@ -91,6 +94,20 @@ export default async function AdminPagesPage() {
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       {formatHebrewDateTime(page.published_at)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-center space-x-2 space-x-reverse">
+                      <Link
+                        href={`/admin/pages/${page.id}/editor`}
+                        className="rounded bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                      >
+                        {he.admin.pages.editAction}
+                      </Link>
+                      <Link
+                        href={`/admin/pages/${page.id}`}
+                        className="rounded bg-zinc-50 border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 transition-colors"
+                      >
+                        {he.admin.pages.settingsAction}
+                      </Link>
                     </td>
                   </tr>
                 ))}

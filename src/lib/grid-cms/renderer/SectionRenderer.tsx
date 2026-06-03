@@ -12,10 +12,12 @@ import {
   getSectionBackgroundStyle,
   getSectionMaxWidthClass,
   getSectionPaddingYClass,
+  getSectionPaddingXClass,
   normalizeSectionAnchorId,
 } from "@/lib/grid-cms/section-style";
 import { getPlacementForWidget } from "./responsive-placement";
 import { WidgetRenderer } from "./WidgetRenderer";
+import { getPublicBreakpointClass } from "@/lib/grid-cms/widget-advanced";
 
 function getPlacementStyle(placement: WidgetPlacement): CSSProperties {
   return {
@@ -77,7 +79,7 @@ export function SectionRenderer({
       style={getSectionBackgroundStyle(section.settings.background)}
     >
       <div
-        className={`mx-auto w-full px-4 sm:px-6 lg:px-8 ${getSectionMaxWidthClass(section.settings.maxWidth)}`}
+        className={`mx-auto w-full ${getSectionPaddingXClass(section.settings.paddingX)} ${getSectionMaxWidthClass(section.settings.maxWidth)}`}
       >
         <div
           dir="ltr"
@@ -85,6 +87,7 @@ export function SectionRenderer({
           style={{ gap: "var(--cms-grid-gap, 1rem)" }}
         >
           {section.widgets.map((widget) => {
+            const visibility = widget.advanced?.visibility;
             return (
               // Current widgets are server-compatible and stateless. Future
               // interactive widgets may need a single-instance responsive
@@ -92,7 +95,7 @@ export function SectionRenderer({
               <div className="contents" key={widget.id}>
                 <ResponsiveWidgetPlacement
                   breakpoint="mobile"
-                  className="block md:hidden"
+                  className={getPublicBreakpointClass("mobile", visibility)}
                   section={section}
                   widget={widget}
                   mediaAssets={mediaAssets}
@@ -100,7 +103,7 @@ export function SectionRenderer({
                 />
                 <ResponsiveWidgetPlacement
                   breakpoint="tablet"
-                  className="hidden md:block lg:hidden"
+                  className={getPublicBreakpointClass("tablet", visibility)}
                   section={section}
                   widget={widget}
                   mediaAssets={mediaAssets}
@@ -108,7 +111,7 @@ export function SectionRenderer({
                 />
                 <ResponsiveWidgetPlacement
                   breakpoint="desktop"
-                  className="hidden lg:block"
+                  className={getPublicBreakpointClass("desktop", visibility)}
                   section={section}
                   widget={widget}
                   mediaAssets={mediaAssets}

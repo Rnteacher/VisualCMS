@@ -1,48 +1,42 @@
 "use client";
 
 /**
- * VisualPageEditorShell — Phase 7C
+ * VisualPageEditorShell — page-context adapter (Phase X5.11)
  *
- * Orchestrates the full-screen visual editor.  All state and action logic
- * lives in `usePageEditorState`.  Rendering is delegated to four focused
- * shell sub-components:
+ * This is NOT an editor. It is a thin page-context adapter over the ONE editor
+ * component, `DesignUnitVisualEditor`. Its only jobs are:
+ *   - load page-only data (template-preview assignment + entries),
+ *   - hold the page-level active-entry context for binding panels,
+ *   - build the page `EditorUnitConfig` + capabilities + presentation props,
+ *   - render `DesignUnitVisualEditor`.
  *
- *   EditorTopBar          — light top toolbar with publish + page settings toggle
- *   EditorLeftSidebar     — draggable widget palette, navigator, responsive tools
- *   EditorRightInspector  — widget/section inspector + page settings panel
- *   EditorSectionsDock    — bottom horizontal section thumbnail strip
- *
- * Layout (RTL flex):
- *   [EditorLeftSidebar 272px] [canvas flex-1] [EditorRightInspector 300px]
- *   + EditorSectionsDock full-width at bottom
- *
- * Phase 7C changes:
- *   - Drag-to-add widgets from palette to canvas (no more click-to-add)
- *   - Publish from editor (saves draft first if dirty)
- *   - Page settings panel in inspector (toggled from top bar)
- *   - Canvas shows each section as its own card (no outer white wrapper)
+ * It must not assemble the top bar / sidebar / canvas / inspector / dock or own
+ * any editor behavior — those belong to `DesignUnitVisualEditor` so the page and
+ * component editors are literally the same editor.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import type { MediaAssetMap } from "@/lib/media/media-assets";
-import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
+import type {
+  ReusableComponent,
+  ReusableComponentMap,
+} from "@/lib/content-engine/reusable-component-db-types";
 import type { ActiveEntryContext } from "@/components/admin/pages/inspector/bindings/WidgetPropBindingPanel";
+import {
+  getAllowedWidgetTypes,
+  getDesignUnitProfile,
+} from "@/lib/grid-cms/design-unit-profiles";
 import { he } from "@/lib/i18n/he";
-import { GridVisualEditor } from "./GridVisualEditor";
-import { usePageEditorState } from "./usePageEditorState";
-import { EditorLeftSidebar } from "./shell/EditorLeftSidebar";
-import { EditorRightInspector } from "./shell/EditorRightInspector";
-import { EditorSectionsDock } from "./shell/EditorSectionsDock";
-import { EditorTopBar } from "./shell/EditorTopBar";
+import { DesignUnitVisualEditor } from "./shell/DesignUnitVisualEditor";
+import type {
+  DesignUnitEditorCapabilities,
+  EditorUnitConfig,
+} from "./shell/design-unit-editor-context";
 import type {
   TemplateEntryOption,
   TemplatePreviewLoadStatus,
 } from "./shell/TemplatePreviewEntrySelector";
-
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
 
 type Props = {
   pageId: string;
@@ -54,11 +48,13 @@ type Props = {
   seoDescription?: string | null;
   mediaAssets?: MediaAssetMap;
   reusableComponents?: ReusableComponentMap;
+  siteLayoutSlots?: {
+    header?: ReusableComponent;
+    footer?: ReusableComponent;
+  };
 };
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
+const t = he.admin.pages.detail.fullScreenEditor;
 
 export function VisualPageEditorShell({
   pageId,
@@ -70,20 +66,12 @@ export function VisualPageEditorShell({
   seoDescription,
   mediaAssets,
   reusableComponents,
+  siteLayoutSlots,
 }: Props) {
-  const t = he.admin.pages.detail.fullScreenEditor;
-  const responsiveToolsT = t.responsiveTools;
-
-  const [showPageSettings, setShowPageSettings] = useState(false);
-
-  // ---------------------------------------------------------------------------
-  // Page-level active entry context (Phase 6M)
-  //
-  // Keeps a shared "currently selected entry" per content type key so that all
-  // binding panels on the page stay in sync without persisting anything or
-  // marking the layout dirty.
-  // ---------------------------------------------------------------------------
-
+  // -------------------------------------------------------------------------
+  // Page-level active entry context (Phase 6M) — shared "currently selected
+  // entry" per content type so binding panels stay in sync. Page-only data.
+  // -------------------------------------------------------------------------
   const [activeEntryByContentType, setActiveEntryByContentType] = useState<
     Record<string, string | null>
   >({});
@@ -103,14 +91,9 @@ export function VisualPageEditorShell({
     [activeEntryByContentType, setActiveEntryForContentType],
   );
 
-  // ---------------------------------------------------------------------------
-  // Template preview state (Phase 6T)
-  //
-  // On mount, fetch this page's template assignment.  If assigned, also fetch
-  // entries for the template's content type so the top-bar entry selector can
-  // be populated.  Does NOT set layout dirty; does NOT trigger draft save.
-  // ---------------------------------------------------------------------------
-
+  // -------------------------------------------------------------------------
+  // Template preview state (Phase 6T) — page-only data load.
+  // -------------------------------------------------------------------------
   const [templatePreviewStatus, setTemplatePreviewStatus] =
     useState<TemplatePreviewLoadStatus>("loading");
   const [templatePreviewContentTypeKey, setTemplatePreviewContentTypeKey] =
@@ -125,7 +108,6 @@ export function VisualPageEditorShell({
     async function loadTemplatePreview() {
       setTemplatePreviewStatus("loading");
       try {
-        // 1. Fetch template assignment for this page.
         const tplResp = await fetch(`/admin/pages/${pageId}/template`);
         const tplJson = (await tplResp.json()) as {
           ok?: boolean;
@@ -135,14 +117,12 @@ export function VisualPageEditorShell({
         if (cancelled) return;
 
         if (!tplResp.ok || !tplJson.ok || !tplJson.template) {
-          // Page is not assigned as a template — hide the selector.
           setTemplatePreviewStatus("none");
           setTemplatePreviewContentTypeKey(null);
           setTemplatePreviewEntries([]);
           return;
         }
 
-        // 2. Resolve content type key from the template's contentTypeId.
         const ct = (tplJson.contentTypes ?? []).find(
           (c) => c.id === tplJson.template!.contentTypeId,
         );
@@ -155,7 +135,6 @@ export function VisualPageEditorShell({
 
         setTemplatePreviewContentTypeKey(ctKey);
 
-        // 3. Fetch entries for this content type.
         const entriesResp = await fetch(
           `/admin/content-engine/types/${encodeURIComponent(ctKey)}/entries/list`,
         );
@@ -183,12 +162,10 @@ export function VisualPageEditorShell({
     };
   }, [pageId]);
 
-  // Currently selected preview entry id (comes from existing ActiveEntryContext).
   const selectedPreviewEntryId: string | null = templatePreviewContentTypeKey
     ? (activeEntryByContentType[templatePreviewContentTypeKey] ?? null)
     : null;
 
-  // Update ActiveEntryContext when the user picks an entry in the top-bar selector.
   const handlePreviewEntryChange = useCallback(
     (entryId: string | null) => {
       if (templatePreviewContentTypeKey) {
@@ -198,134 +175,56 @@ export function VisualPageEditorShell({
     [templatePreviewContentTypeKey, setActiveEntryForContentType],
   );
 
-  const {
-    activeBreakpoint,
-    addSection: handleAddSection,
-    addWidget: handleAddWidget,
-    backToSettings: handleBackToSettings,
-    copyBreakpointLayout: handleCopyBreakpointLayout,
-    deleteSelectedWidget: handleDeleteSelectedWidget,
-    duplicateSelectedWidget: handleDuplicateSelectedWidget,
-    insertSectionsFromPattern: handleInsertSectionsFromPattern,
-    isDirty,
-    layout,
-    publishPage: handlePublish,
-    publishStatus,
-    removeSelectedSection: handleRemoveSelectedSection,
-    saveDraft: handleSave,
-    saveStatus,
-    selectedSection,
-    selectedSectionId,
-    selectedSectionIndex,
-    selectedWidgetId,
-    selectedWidgetMatch,
-    selectSection: handleSelectSection,
-    selectWidget: handleSelectWidget,
-    setActiveBreakpoint,
-    setZoom,
-    updateLayout: handleLayoutChange,
-    updateSelectedSectionSettings: handleSectionSettingsChange,
-    updateSelectedWidgetProps: handleWidgetPropsChange,
-    zoom,
-  } = usePageEditorState({
-    pageId,
-    initialLayout,
-    confirmMessages: {
-      deleteWidget: t.deleteWidgetConfirmation,
-      leaveWithoutSaving: t.leaveWithoutSavingConfirmation,
-      removeSection: t.removeSectionConfirmation,
-      responsiveCopy: responsiveToolsT.copyConfirm,
-    },
-  });
+  // -------------------------------------------------------------------------
+  // Page context config + capabilities.
+  // -------------------------------------------------------------------------
+  const config: EditorUnitConfig = {
+    kind: "page",
+    backHref: `/admin/pages/${pageId}`,
+    layoutSaveUrl: `/admin/pages/${pageId}/layout`,
+    buildLayoutBody: (nextLayout) => ({ layout: nextLayout }),
+    publishUrl: `/admin/pages/${pageId}/publish`,
+  };
+
+  // Allowed widgets + linked-component policy come from the page profile (X7B).
+  // Behavior is unchanged: the page profile allows the full standard palette and
+  // permits linked-component insertion.
+  const pageProfile = getDesignUnitProfile("page");
+  const capabilities: DesignUnitEditorCapabilities = {
+    canPublish: true,
+    canPreviewPublic: true,
+    canEditPageSettings: true,
+    canInsertLinkedComponents: pageProfile.allowLinkedComponentInsertion,
+    allowedWidgetTypes: getAllowedWidgetTypes("page"),
+  };
 
   return (
-    <div
-      dir="rtl"
-      className="fixed inset-0 z-50 flex min-h-screen flex-col bg-gray-100 text-slate-900"
-    >
-      <EditorTopBar
-        title={title}
-        slug={slug}
-        status={status}
-        activeBreakpoint={activeBreakpoint}
-        zoom={zoom}
-        isDirty={isDirty}
-        saveStatus={saveStatus}
-        publishStatus={publishStatus}
-        showPageSettings={showPageSettings}
-        onBreakpointChange={setActiveBreakpoint}
-        onZoomChange={setZoom}
-        onSave={handleSave}
-        onPublish={handlePublish}
-        onTogglePageSettings={() => setShowPageSettings((v) => !v)}
-        onBack={handleBackToSettings}
-        templatePreviewStatus={templatePreviewStatus}
-        templatePreviewEntries={templatePreviewEntries}
-        selectedPreviewEntryId={selectedPreviewEntryId}
-        onPreviewEntryChange={handlePreviewEntryChange}
-      />
-
-      <div className="flex min-h-0 flex-1">
-        <EditorLeftSidebar
-          sections={layout.sections}
-          selectedSectionId={selectedSectionId}
-          selectedSectionIndex={selectedSectionIndex}
-          selectedWidgetId={selectedWidgetId}
-          onSelectSection={handleSelectSection}
-          onSelectWidget={(sectionId, widgetId) => {
-            handleSelectSection(sectionId);
-            handleSelectWidget(widgetId);
-          }}
-          onAddSection={handleAddSection}
-          onCopyBreakpointLayout={handleCopyBreakpointLayout}
-          onInsertSections={handleInsertSectionsFromPattern}
-        />
-
-        <main className="min-h-0 flex-1 overflow-hidden">
-          <GridVisualEditor
-            initialLayout={initialLayout}
-            layout={layout}
-            onLayoutChange={handleLayoutChange}
-            selectedWidgetId={selectedWidgetId}
-            onSelectWidget={handleSelectWidget}
-            selectedSectionId={selectedSectionId}
-            onSelectSection={handleSelectSection}
-            activeBreakpoint={activeBreakpoint}
-            zoom={zoom}
-            variant="canvas"
-            onAddWidget={handleAddWidget}
-            mediaAssets={mediaAssets}
-            reusableComponents={reusableComponents}
-          />
-        </main>
-
-        <EditorRightInspector
-          pageId={pageId}
-          pageSlug={slug}
-          pageTitle={title}
-          pageSeoTitle={seoTitle}
-          pageSeoDescription={seoDescription}
-          showPageSettings={showPageSettings}
-          selectedWidgetMatch={selectedWidgetMatch}
-          selectedSection={selectedSection}
-          selectedSectionIndex={selectedSectionIndex}
-          sectionCount={layout.sections.length}
-          onWidgetPropsChange={handleWidgetPropsChange}
-          onSectionSettingsChange={handleSectionSettingsChange}
-          onDuplicateWidget={handleDuplicateSelectedWidget}
-          onDeleteWidget={handleDeleteSelectedWidget}
-          onRemoveSection={handleRemoveSelectedSection}
-          activeEntryContext={activeEntryContext}
-          reusableComponents={reusableComponents}
-        />
-      </div>
-
-      <EditorSectionsDock
-        sections={layout.sections}
-        selectedSectionId={selectedSectionId}
-        onSelectSection={handleSelectSection}
-        onAddSection={handleAddSection}
-      />
-    </div>
+    <DesignUnitVisualEditor
+      config={config}
+      capabilities={capabilities}
+      canvasProfile={pageProfile.canvas}
+      confirmMessages={{
+        deleteWidget: t.deleteWidgetConfirmation,
+        leaveWithoutSaving: t.leaveWithoutSavingConfirmation,
+        removeSection: t.removeSectionConfirmation,
+        responsiveCopy: t.responsiveTools.copyConfirm,
+      }}
+      title={title}
+      status={status}
+      backLabel={t.backToSettings}
+      initialLayout={initialLayout}
+      mediaAssets={mediaAssets}
+      reusableComponents={reusableComponents}
+      siteLayoutSlots={siteLayoutSlots}
+      previewSlug={slug}
+      pageSettings={{ pageId, slug, seoTitle, seoDescription }}
+      templatePreview={{
+        status: templatePreviewStatus,
+        entries: templatePreviewEntries,
+        selectedEntryId: selectedPreviewEntryId,
+        onEntryChange: handlePreviewEntryChange,
+      }}
+      activeEntryContext={activeEntryContext}
+    />
   );
 }

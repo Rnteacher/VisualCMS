@@ -32,6 +32,7 @@ import {
   getSectionBackgroundStyle,
   getSectionMaxWidthClass,
   getSectionPaddingYClass,
+  getSectionPaddingXClass,
 } from "@/lib/grid-cms/section-style";
 
 // ---------------------------------------------------------------------------
@@ -82,7 +83,7 @@ function ComponentSectionRenderer({
       style={getSectionBackgroundStyle(section.settings.background)}
     >
       <div
-        className={`mx-auto w-full px-4 sm:px-6 lg:px-8 ${getSectionMaxWidthClass(section.settings.maxWidth)}`}
+        className={`mx-auto w-full ${getSectionPaddingXClass(section.settings.paddingX)} ${getSectionMaxWidthClass(section.settings.maxWidth)}`}
       >
         <div
           dir="ltr"

@@ -10,6 +10,7 @@ import type { Layout } from "react-grid-layout";
 import { applyRglLayoutToSection, toRglLayout } from "@/lib/grid-cms/adapters";
 import type {
   BreakpointName,
+  ComponentInstanceWidgetProps,
   GridSection,
   WidgetInstance,
   WidgetPlacement,
@@ -23,6 +24,7 @@ import {
   getSectionMaxWidthPx,
   resolveEditableSurfaceMaxWidthPx,
 } from "@/lib/grid-cms/section-style";
+import { isWidgetHiddenOnBreakpoint } from "@/lib/grid-cms/widget-advanced";
 import { widgetRegistry } from "@/lib/grid-cms/widgets";
 import { he } from "@/lib/i18n/he";
 
@@ -331,6 +333,10 @@ function useEditableSurfaceWidth(initialWidth: number) {
 /** Data transfer key used by the widget palette drag-and-drop. */
 const DND_WIDGET_TYPE_KEY = "application/x-widget-type";
 
+/** Data transfer key used by the linked-component tile drag-and-drop (X8H).
+ *  Value is JSON: { id, name }. Must match InsertLinkedComponentPanel. */
+const DND_LINKED_COMPONENT_KEY = "application/x-linked-component";
+
 /** Known widget types for validation at drop time. */
 const KNOWN_WIDGET_TYPES = new Set<string>(Object.keys(widgetRegistry));
 
@@ -338,6 +344,14 @@ type Props = {
   section: GridSection;
   sectionIndex: number;
   activeBreakpoint: BreakpointName;
+  /**
+   * X7C — editor canvas frame overrides resolved from the design-unit profile.
+   * When omitted, the section editor falls back to its internal per-breakpoint
+   * device caps (unchanged legacy behavior).
+   */
+  frameMaxWidthPx?: number | null;
+  showDeviceFrame?: boolean;
+  frameMinHeightPx?: number;
   selectedWidgetId?: string | null;
   onSelectWidget?: (widgetId: string) => void;
   selectedSectionId?: string | null;
@@ -345,6 +359,9 @@ type Props = {
   onSectionChange: (nextSection: GridSection) => void;
   /** Called when a widget is dragged from the palette and dropped onto this section. */
   onAddWidget?: (widgetType: WidgetType) => void;
+  /** Called when a reusable component tile is dropped onto this section (X8H).
+   *  Creates a sealed componentInstance referencing the component. */
+  onDropComponent?: (componentId: string, name: string) => void;
   mediaAssets?: MediaAssetMap;
   reusableComponents?: ReusableComponentMap;
 };
@@ -353,12 +370,16 @@ export function GridVisualSectionEditor({
   section,
   sectionIndex,
   activeBreakpoint,
+  frameMaxWidthPx,
+  showDeviceFrame: showDeviceFrameProp,
+  frameMinHeightPx,
   selectedWidgetId,
   onSelectWidget,
   selectedSectionId,
   onSelectSection,
   onSectionChange,
   onAddWidget,
+  onDropComponent,
   mediaAssets,
   reusableComponents,
 }: Props) {
@@ -374,7 +395,13 @@ export function GridVisualSectionEditor({
   const widgetLabels = he.admin.pages.detail.structuredEditor.widgetLabels;
 
   const cols = BREAKPOINT_COLS[activeBreakpoint];
-  const breakpointFramePx = BREAKPOINT_MAX_WIDTH_PX[activeBreakpoint];
+  // X7C — the canvas frame cap comes from the design-unit profile when provided
+  // (GridVisualEditor → resolveEditorCanvasFrame); otherwise fall back to the
+  // internal per-breakpoint device cap (legacy behavior for other callers).
+  const breakpointFramePx =
+    frameMaxWidthPx !== undefined
+      ? frameMaxWidthPx
+      : BREAKPOINT_MAX_WIDTH_PX[activeBreakpoint];
   // getSectionMaxWidthPx is retained for the debug panel below.
   const sectionMaxWidthPx = getSectionMaxWidthPx(section.settings.maxWidth);
   const { layouts: sectionLayouts, isValid: hasValidLayouts } =
@@ -385,10 +412,18 @@ export function GridVisualSectionEditor({
     section.settings.maxWidth,
     breakpointFramePx,
   );
-  // The device frame decoration represents a tablet/mobile viewport mock.
-  // It should only appear when the breakpoint itself defines a frame, not
-  // because the section maxWidth happens to be narrow on desktop.
-  const showDeviceFrame = breakpointFramePx !== null;
+  // The device frame decoration represents a tablet/mobile viewport mock. It is
+  // driven by the profile's `showDeviceChrome` (true only for tablet/mobile),
+  // so a capped desktop component canvas stays a clean framed surface — not a
+  // fake device. Falls back to the legacy "breakpoint has a device cap" rule.
+  const showDeviceFrame =
+    showDeviceFrameProp !== undefined
+      ? showDeviceFrameProp
+      : BREAKPOINT_MAX_WIDTH_PX[activeBreakpoint] !== null;
+  const surfaceMinHeightPx =
+    typeof frameMinHeightPx === "number" && frameMinHeightPx > 0
+      ? frameMinHeightPx
+      : undefined;
 
   // ?debugCanvas=1 reveals an inline diagnostic panel with the measured and
   // rendered widths. Set in an effect so SSR and client-side first paint match.
@@ -505,15 +540,22 @@ export function GridVisualSectionEditor({
   // ---------------------------------------------------------------------------
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
-    // Only accept palette widget drags, not RGL internal reorder drags
-    if (e.dataTransfer.types.includes(DND_WIDGET_TYPE_KEY)) {
+    // Accept palette widget drags and linked-component tile drags, but not RGL
+    // internal reorder drags.
+    if (
+      e.dataTransfer.types.includes(DND_WIDGET_TYPE_KEY) ||
+      e.dataTransfer.types.includes(DND_LINKED_COMPONENT_KEY)
+    ) {
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
     }
   }, []);
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
-    if (e.dataTransfer.types.includes(DND_WIDGET_TYPE_KEY)) {
+    if (
+      e.dataTransfer.types.includes(DND_WIDGET_TYPE_KEY) ||
+      e.dataTransfer.types.includes(DND_LINKED_COMPONENT_KEY)
+    ) {
       e.preventDefault();
       setIsDragOver(true);
     }
@@ -530,6 +572,31 @@ export function GridVisualSectionEditor({
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
       setIsDragOver(false);
+
+      // 1. Linked reusable component tile → insert a sealed componentInstance.
+      const linkedPayload = e.dataTransfer.getData(DND_LINKED_COMPONENT_KEY);
+      if (linkedPayload) {
+        e.preventDefault();
+        e.stopPropagation();
+        onSelectSection?.(section.id);
+        try {
+          const parsed = JSON.parse(linkedPayload) as {
+            id?: unknown;
+            name?: unknown;
+          };
+          if (typeof parsed.id === "string" && parsed.id.trim()) {
+            onDropComponent?.(
+              parsed.id,
+              typeof parsed.name === "string" ? parsed.name : "",
+            );
+          }
+        } catch {
+          // Malformed payload — ignore silently.
+        }
+        return;
+      }
+
+      // 2. Palette widget tile → add a default widget of that type.
       const widgetType = e.dataTransfer.getData(DND_WIDGET_TYPE_KEY);
       if (!widgetType || !KNOWN_WIDGET_TYPES.has(widgetType)) return;
       e.preventDefault();
@@ -537,7 +604,7 @@ export function GridVisualSectionEditor({
       onSelectSection?.(section.id);
       onAddWidget?.(widgetType as WidgetType);
     },
-    [section.id, onSelectSection, onAddWidget],
+    [section.id, onSelectSection, onAddWidget, onDropComponent],
   );
 
   const sectionTitle = `${t.sectionLabel} ${sectionIndex + 1}`;
@@ -632,8 +699,15 @@ export function GridVisualSectionEditor({
               .join(" ") || undefined
           }
           style={
-            effectiveMaxWidthPx !== null
-              ? { maxWidth: effectiveMaxWidthPx }
+            effectiveMaxWidthPx !== null || surfaceMinHeightPx !== undefined
+              ? {
+                  ...(effectiveMaxWidthPx !== null
+                    ? { maxWidth: effectiveMaxWidthPx }
+                    : {}),
+                  ...(surfaceMinHeightPx !== undefined
+                    ? { minHeight: surfaceMinHeightPx }
+                    : {}),
+                }
               : undefined
           }
         >
@@ -690,6 +764,10 @@ export function GridVisualSectionEditor({
                   const widget = widgetsById.get(item.i);
                   if (!widget) return null;
                   const editorPlaceholderType = getEditorPlaceholderType(widget);
+                  const isHiddenOnBreakpoint = isWidgetHiddenOnBreakpoint(
+                    widget,
+                    activeBreakpoint,
+                  );
 
                   return (
                     <div
@@ -699,7 +777,7 @@ export function GridVisualSectionEditor({
                         const target = event.target;
                         if (
                           target instanceof HTMLElement &&
-                          target.closest("a")
+                          target.closest("a:not([data-editor-component-source-link])")
                         ) {
                           event.preventDefault();
                         }
@@ -709,17 +787,28 @@ export function GridVisualSectionEditor({
                         onSelectSection?.(section.id);
                         onSelectWidget?.(item.i);
                       }}
-                      className={`cursor-pointer overflow-hidden rounded-md border bg-white shadow-sm ${
+                      className={`relative cursor-pointer overflow-hidden rounded-md border shadow-sm ${
                         selectedWidgetId === item.i
                           ? "border-sky-500 ring-2 ring-sky-400"
-                          : "border-zinc-200"
-                      }`}
+                          : isHiddenOnBreakpoint
+                            ? "border-dashed border-amber-300 bg-amber-50/60"
+                            : "border-zinc-200 bg-white"
+                      } ${isHiddenOnBreakpoint ? "opacity-60" : ""}`}
                     >
                       {/* overflow-hidden: clip content that is taller than the
                           grid item rather than showing a scrollbar. The user
                           can resize the widget taller if needed. */}
                       <div className="h-full overflow-hidden">
-                        {editorPlaceholderType ? (
+                        {widget.type === "componentInstance" ? (
+                          <EditorComponentInstanceFrame
+                            widget={widget}
+                            mediaAssets={mergeEditorMediaAssets(
+                              mediaAssets,
+                              widget,
+                            )}
+                            reusableComponents={reusableComponents}
+                          />
+                        ) : editorPlaceholderType ? (
                           <div className="flex h-full min-h-16 items-center justify-center rounded bg-zinc-50 px-3 text-center text-xs font-medium text-zinc-400">
                             {widgetLabels[editorPlaceholderType]}
                           </div>
@@ -734,6 +823,14 @@ export function GridVisualSectionEditor({
                           />
                         )}
                       </div>
+                      {/* Hidden-on-breakpoint indicator — visible in editor only */}
+                      {isHiddenOnBreakpoint && (
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center bg-amber-100/90 px-2 py-0.5">
+                          <span className="text-[10px] font-medium text-amber-700">
+                            {fullT.widgetHiddenOnBreakpoint}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -783,5 +880,80 @@ export function GridVisualSectionEditor({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function EditorComponentInstanceFrame({
+  widget,
+  mediaAssets,
+  reusableComponents,
+}: {
+  widget: WidgetInstance;
+  mediaAssets?: MediaAssetMap;
+  reusableComponents?: ReusableComponentMap;
+}) {
+  const props = widget.props as ComponentInstanceWidgetProps;
+  const componentId = props.componentId?.trim();
+  const component = componentId ? reusableComponents?.[componentId] : undefined;
+  const frameT = he.admin.pages.detail.fullScreenEditor.componentInstanceFrame;
+  const displayName =
+    component?.name ?? props.label ?? componentId ?? frameT.missingComponent;
+
+  return (
+    <div
+      data-editor-component-instance-frame
+      className="flex h-full min-h-16 flex-col overflow-hidden rounded-md border border-indigo-200 bg-indigo-50/40"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-indigo-100 bg-white/95 px-2.5 py-1.5 text-xs">
+        <div className="min-w-0">
+          <p className="font-semibold text-indigo-700">{frameT.label}</p>
+          <p className="truncate text-[11px] text-slate-500">{displayName}</p>
+        </div>
+        {componentId ? (
+          <a
+            data-editor-component-source-link
+            href={`/admin/components/${encodeURIComponent(componentId)}`}
+            className="shrink-0 rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              // Open the unified editor in component context and remember the
+              // current editor URL so "back" returns here. window.location is
+              // read at click time to avoid SSR hydration mismatch; pathname is
+              // always an internal /admin/... path.
+              event.preventDefault();
+              const base = `/admin/components/${encodeURIComponent(componentId)}`;
+              const returnTo = window.location.pathname;
+              window.location.assign(
+                `${base}?returnTo=${encodeURIComponent(returnTo)}`,
+              );
+            }}
+          >
+            {frameT.editSource}
+          </a>
+        ) : null}
+      </div>
+
+      <div className="pointer-events-none min-h-0 flex-1 overflow-hidden bg-white">
+        {component ? (
+          <WidgetRenderer
+            widget={widget}
+            mediaAssets={mediaAssets}
+            reusableComponents={reusableComponents}
+          />
+        ) : (
+          <div className="flex h-full min-h-16 flex-col items-center justify-center gap-1 px-3 text-center text-xs text-slate-500">
+            <p className="font-semibold text-slate-700">
+              {componentId ? frameT.notLoaded : frameT.missingComponent}
+            </p>
+            {componentId ? (
+              <p dir="ltr" className="font-mono text-[10px] text-slate-400">
+                {componentId}
+              </p>
+            ) : null}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

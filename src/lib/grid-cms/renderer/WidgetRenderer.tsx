@@ -25,6 +25,11 @@ import { ImageWidget } from "./widgets/ImageWidget";
 import { NavWidget } from "./widgets/NavWidget";
 import { RichTextWidget } from "./widgets/RichTextWidget";
 import { TextWidget } from "./widgets/TextWidget";
+import {
+  getWidgetStyleClassName,
+  getWidgetInlineStyle,
+  getWidgetSpacingStyle,
+} from "../widget-style";
 
 // ---------------------------------------------------------------------------
 // Media asset URL resolution helpers
@@ -170,44 +175,56 @@ export function WidgetRenderer({
    */
   depth?: number;
 }) {
+  let element: React.ReactNode = null;
+
   switch (widget.type) {
     case "hero": {
       const props = widget.props as HeroWidgetProps;
       const resolvedBackground = resolveHeroBackground(props, mediaAssets);
-      return (
+      element = (
         <HeroWidget
           props={{ ...props, backgroundImageUrl: resolvedBackground }}
         />
       );
+      break;
     }
     case "richText":
-      return <RichTextWidget props={widget.props as RichTextWidgetProps} />;
+      element = <RichTextWidget props={widget.props as RichTextWidgetProps} />;
+      break;
     case "image": {
       const props = widget.props as ImageWidgetProps;
       const resolvedSrc = resolveImageSrc(props, mediaAssets);
-      return <ImageWidget props={{ ...props, src: resolvedSrc }} />;
+      element = <ImageWidget props={{ ...props, src: resolvedSrc }} />;
+      break;
     }
     case "cta":
-      return <CtaWidget props={widget.props as CtaWidgetProps} />;
+      element = <CtaWidget props={widget.props as CtaWidgetProps} />;
+      break;
     case "heading":
-      return <HeadingWidget props={widget.props as HeadingWidgetProps} />;
+      element = <HeadingWidget props={widget.props as HeadingWidgetProps} />;
+      break;
     case "text":
-      return <TextWidget props={widget.props as TextWidgetProps} />;
+      element = <TextWidget props={widget.props as TextWidgetProps} />;
+      break;
     case "button":
-      return <ButtonWidget props={widget.props as ButtonWidgetProps} />;
+      element = <ButtonWidget props={widget.props as ButtonWidgetProps} />;
+      break;
     case "dynamicField":
-      return (
+      element = (
         <DynamicFieldWidget props={widget.props as DynamicFieldWidgetProps} />
       );
+      break;
     case "nav":
-      return <NavWidget props={widget.props as NavWidgetProps} />;
+      element = <NavWidget props={widget.props as NavWidgetProps} />;
+      break;
     case "cards": {
       const props = widget.props as CardsWidgetProps;
-      return <CardsWidget props={resolveCardsProps(props, mediaAssets)} />;
+      element = <CardsWidget props={resolveCardsProps(props, mediaAssets)} />;
+      break;
     }
     case "componentInstance": {
       const props = widget.props as ComponentInstanceWidgetProps;
-      return (
+      element = (
         <ComponentInstanceWidget
           componentId={props.componentId}
           label={props.label}
@@ -216,8 +233,30 @@ export function WidgetRenderer({
           depth={depth}
         />
       );
+      break;
     }
     default:
-      return null;
+      element = null;
+      break;
   }
+
+  if (!element) return null;
+
+  const styleClass = getWidgetStyleClassName(widget.style);
+  const colorInline = getWidgetInlineStyle(widget.style);
+  const spacingInline = getWidgetSpacingStyle(widget.style);
+  const inlineStyle =
+    colorInline || spacingInline
+      ? { ...colorInline, ...spacingInline }
+      : undefined;
+
+  if (!styleClass && !inlineStyle) {
+    return <>{element}</>;
+  }
+
+  return (
+    <div className={styleClass || undefined} style={inlineStyle}>
+      {element}
+    </div>
+  );
 }
