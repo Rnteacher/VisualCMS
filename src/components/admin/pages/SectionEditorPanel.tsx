@@ -10,20 +10,51 @@ import type { WidgetPartialProps } from "@/lib/grid-cms/editor-utils";
 import { he } from "@/lib/i18n/he";
 import { WidgetEditorPanel } from "./WidgetEditorPanel";
 
-const WIDGET_TYPES: WidgetType[] = ["hero", "richText", "image", "cta"];
+const WIDGET_TYPES: WidgetType[] = [
+  "hero",
+  "richText",
+  "image",
+  "video",
+  "embed",
+  "cta",
+  "divider",
+  "spacer",
+  "icon",
+];
 
 const WIDGET_LABELS: Record<WidgetType, string> = {
   hero: he.admin.pages.detail.structuredEditor.widgetLabels.hero,
   richText: he.admin.pages.detail.structuredEditor.widgetLabels.richText,
   image: he.admin.pages.detail.structuredEditor.widgetLabels.image,
+  video: he.admin.pages.detail.structuredEditor.widgetLabels.video,
+  embed: he.admin.pages.detail.structuredEditor.widgetLabels.embed,
   cta: he.admin.pages.detail.structuredEditor.widgetLabels.cta,
   heading: he.admin.pages.detail.structuredEditor.widgetLabels.heading,
   text: he.admin.pages.detail.structuredEditor.widgetLabels.text,
   button: he.admin.pages.detail.structuredEditor.widgetLabels.button,
+  divider: he.admin.pages.detail.structuredEditor.widgetLabels.divider,
+  spacer: he.admin.pages.detail.structuredEditor.widgetLabels.spacer,
+  icon: he.admin.pages.detail.structuredEditor.widgetLabels.icon,
   dynamicField: he.admin.pages.detail.structuredEditor.widgetLabels.dynamicField,
   nav: he.admin.pages.detail.structuredEditor.widgetLabels.nav,
   cards: he.admin.pages.detail.structuredEditor.widgetLabels.cards,
+  cardsGrid: he.admin.pages.detail.structuredEditor.widgetLabels.cardsGrid,
   componentInstance: he.admin.pages.detail.structuredEditor.widgetLabels.componentInstance,
+  tabs: he.admin.pages.detail.structuredEditor.widgetLabels.tabs,
+  accordion: he.admin.pages.detail.structuredEditor.widgetLabels.accordion,
+  gallery: he.admin.pages.detail.structuredEditor.widgetLabels.gallery,
+  socialLinks: he.admin.pages.detail.structuredEditor.widgetLabels.socialLinks,
+  stats: he.admin.pages.detail.structuredEditor.widgetLabels.stats,
+  logoStrip: he.admin.pages.detail.structuredEditor.widgetLabels.logoStrip,
+  testimonial: he.admin.pages.detail.structuredEditor.widgetLabels.testimonial,
+  featureList: he.admin.pages.detail.structuredEditor.widgetLabels.featureList,
+  faq: he.admin.pages.detail.structuredEditor.widgetLabels.faq,
+  timeline: he.admin.pages.detail.structuredEditor.widgetLabels.timeline,
+  map: he.admin.pages.detail.structuredEditor.widgetLabels.map,
+  table: he.admin.pages.detail.structuredEditor.widgetLabels.table,
+  list: he.admin.pages.detail.structuredEditor.widgetLabels.list,
+  anchorMenu: he.admin.pages.detail.structuredEditor.widgetLabels.anchorMenu,
+  badge: he.admin.pages.detail.structuredEditor.widgetLabels.badge,
 };
 
 const MAX_WIDTH_OPTIONS: GridSectionSettings["maxWidth"][] = [

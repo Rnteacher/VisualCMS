@@ -21,14 +21,35 @@ export type WidgetType =
   | "hero"
   | "richText"
   | "image"
+  | "video"
+  | "embed"
   | "cta"
   | "heading"
   | "text"
   | "button"
+  | "divider"
+  | "spacer"
+  | "icon"
   | "dynamicField"
   | "nav"
   | "cards"
-  | "componentInstance";
+  | "cardsGrid"
+  | "componentInstance"
+  | "tabs"
+  | "accordion"
+  | "gallery"
+  | "socialLinks"
+  | "stats"
+  | "logoStrip"
+  | "testimonial"
+  | "featureList"
+  | "faq"
+  | "timeline"
+  | "map"
+  | "table"
+  | "badge"
+  | "list"
+  | "anchorMenu";
 
 // ---------------------------------------------------------------------------
 // Section settings
@@ -137,6 +158,399 @@ export type ImageWidgetProps = {
   mediaAssetId?: string | null;
 };
 
+export type VideoAspectRatio = "16:9" | "4:3" | "1:1" | "9:16" | "auto";
+
+export type VideoWidgetProps = {
+  /** Preferred reference to a registered video media asset. */
+  mediaAssetId?: string | null;
+  /** Optional safe URL fallback. Normalized before rendering. */
+  src?: string;
+  /** Preferred reference to a registered poster image media asset. */
+  posterMediaAssetId?: string | null;
+  /** Optional safe URL fallback for the poster image. */
+  posterUrl?: string;
+  /** Accessible/video title. */
+  title?: string;
+  controls?: boolean;
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+  playsInline?: boolean;
+  aspectRatio?: VideoAspectRatio;
+};
+
+export type EmbedProvider = "youtube" | "vimeo";
+
+export type EmbedAspectRatio = "16:9" | "4:3" | "1:1" | "9:16";
+
+export type EmbedWidgetProps = {
+  provider?: EmbedProvider;
+  /** Author-entered source URL, kept for editing but never emitted as iframe src. */
+  url?: string;
+  videoId?: string;
+  title?: string;
+  aspectRatio?: EmbedAspectRatio;
+  privacyEnhanced?: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// Gallery (X7M-B) — leaf media widget: a responsive grid/strip of image
+// media assets. NOT a Design Unit and NOT a Container Widget; no lightbox,
+// no carousel, no client JS. Nested layouts/RGL keys are never stored here.
+// ---------------------------------------------------------------------------
+
+export type GalleryLayout = "grid" | "strip";
+export type GalleryColumns = 2 | 3 | 4;
+export type GalleryGap = "none" | "sm" | "md" | "lg";
+export type GalleryAspectRatio = "1:1" | "4:3" | "3:2" | "16:9" | "auto";
+
+/** One gallery image item. `id` is stable; media is referenced by asset id. */
+export type GalleryItem = {
+  id: string;
+  /** Reference to a registered image media asset. */
+  mediaAssetId?: string | null;
+  alt?: string;
+  caption?: string;
+};
+
+export type GalleryWidgetProps = {
+  items: GalleryItem[];
+  layout?: GalleryLayout;
+  columns?: GalleryColumns;
+  gap?: GalleryGap;
+  aspectRatio?: GalleryAspectRatio;
+  showCaptions?: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// Social Links (X7O-A) — leaf widget: a row/column/grid of curated social /
+// contact links. NOT a Design Unit and NOT a Container Widget. No arbitrary
+// SVG/HTML, no nested layouts, no raw RGL. Platforms come from a fixed
+// allowlist; hrefs are sanitised per-platform before rendering.
+// ---------------------------------------------------------------------------
+
+/** Curated allowlist of social/contact platforms. No arbitrary platforms. */
+export type SocialLinkPlatform =
+  | "website"
+  | "email"
+  | "phone"
+  | "whatsapp"
+  | "instagram"
+  | "facebook"
+  | "youtube"
+  | "tiktok"
+  | "linkedin"
+  | "github";
+
+export type SocialLinkItem = {
+  id: string;
+  platform: SocialLinkPlatform;
+  /** Optional visible label; falls back to the platform display name. */
+  label?: string;
+  /** Destination. Sanitised per-platform; unsafe values render non-clickable. */
+  href: string;
+};
+
+export type SocialLinksLayout = "row" | "column" | "grid";
+export type SocialLinksSize = "sm" | "md" | "lg";
+export type SocialLinksAlign = "start" | "center" | "end";
+
+export type SocialLinksWidgetProps = {
+  links: SocialLinkItem[];
+  layout?: SocialLinksLayout;
+  size?: SocialLinksSize;
+  showLabels?: boolean;
+  align?: SocialLinksAlign;
+};
+
+// ---------------------------------------------------------------------------
+// Stats / Counter (X7O-A) — leaf widget: a small grid of static stats. SSR-only
+// text values (no client counter JS required). NOT a Design Unit / Container.
+// ---------------------------------------------------------------------------
+
+export type StatItem = {
+  id: string;
+  /** The headline value, e.g. "120", "98%", "1.2k". Rendered as text. */
+  value: string;
+  label: string;
+  suffix?: string;
+  prefix?: string;
+  description?: string;
+};
+
+export type StatsColumns = 2 | 3 | 4;
+export type StatsAlign = "start" | "center" | "end";
+export type StatsStyle = "plain" | "cards" | "strip";
+
+export type StatsWidgetProps = {
+  items: StatItem[];
+  columns?: StatsColumns;
+  align?: StatsAlign;
+  style?: StatsStyle;
+  /**
+   * Reserved for a future progressive-enhancement count-up. The MVP renderer
+   * ALWAYS renders final values as text and ignores this flag, so content is
+   * fully visible with zero client JS. Persisted for forward-compatibility.
+   */
+  animate?: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// Logo Strip (X7O-B) — leaf widget: a row/grid of partner/supporter/press logos.
+// NOT a Design Unit / Container Widget. No nested layouts, no raw RGL. Logos
+// reference image media assets (preferred) or a safe http(s) image URL; optional
+// per-logo link is safe http(s) only. No SVG upload, no carousel, no client JS.
+// ---------------------------------------------------------------------------
+
+export type LogoStripLayout = "row" | "grid";
+export type LogoStripColumns = 3 | 4 | 5 | 6;
+export type LogoStripLogoSize = "sm" | "md" | "lg";
+export type LogoStripAlign = "start" | "center" | "end";
+
+export type LogoStripItem = {
+  id: string;
+  name: string;
+  /** Preferred reference to a registered image media asset. */
+  mediaAssetId?: string | null;
+  /** Optional safe http(s) image URL fallback. */
+  imageUrl?: string;
+  /** Optional safe http(s) link. */
+  href?: string;
+};
+
+export type LogoStripWidgetProps = {
+  items: LogoStripItem[];
+  layout?: LogoStripLayout;
+  columns?: LogoStripColumns;
+  logoSize?: LogoStripLogoSize;
+  grayscale?: boolean;
+  showNames?: boolean;
+  align?: LogoStripAlign;
+};
+
+// ---------------------------------------------------------------------------
+// Testimonial (X7O-B) — leaf widget: a single static quote block. NOT a rotating
+// carousel and NOT a list. Optional avatar references an image media asset
+// (preferred) or a safe http(s) URL. Plain-string fields escaped by React; no
+// raw HTML, no rating schema, no Content Engine binding, no client JS.
+// ---------------------------------------------------------------------------
+
+export type TestimonialVariant = "quote" | "card" | "spotlight";
+export type TestimonialAlign = "start" | "center" | "end";
+
+export type TestimonialWidgetProps = {
+  quote: string;
+  authorName?: string;
+  authorRole?: string;
+  /** Preferred reference to a registered image media asset (avatar). */
+  mediaAssetId?: string | null;
+  /** Optional safe http(s) avatar URL fallback. */
+  imageUrl?: string;
+  variant?: TestimonialVariant;
+  align?: TestimonialAlign;
+  showQuoteMark?: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// Feature List (X7O-C) — leaf widget: a structured list/grid of benefits or
+// principles (icon/number/check + title + text). NOT a Design Unit / Container
+// Widget; no media, no nested widgets, no raw RGL. Icons come ONLY from the
+// curated icon allowlist (`icon` is validated against it; unknown ids drop).
+// ---------------------------------------------------------------------------
+
+export type FeatureListLayout = "list" | "grid";
+export type FeatureListIconStyle = "none" | "icon" | "number" | "check";
+export type FeatureListColumns = 1 | 2 | 3;
+
+export type FeatureListItem = {
+  id: string;
+  title: string;
+  text?: string;
+  /** Curated icon id (validated against the icon allowlist). Used when
+   *  `iconStyle: "icon"`; unknown ids are dropped during normalization. */
+  icon?: string;
+};
+
+export type FeatureListWidgetProps = {
+  items: FeatureListItem[];
+  layout?: FeatureListLayout;
+  columns?: FeatureListColumns;
+  iconStyle?: FeatureListIconStyle;
+  align?: "start" | "center";
+};
+
+// ---------------------------------------------------------------------------
+// FAQ (X7O-C) — leaf widget: structured question/answer items rendered as native
+// <details>/<summary> (like the Accordion public renderer) but stored directly in
+// props. NOT the Accordion Container Widget — no nested layouts/sections, no raw
+// RGL, no rich nested widgets. Answers are plain text (line breaks preserved).
+// ---------------------------------------------------------------------------
+
+export type FaqBehavior = "multiple" | "single";
+export type FaqStyle = "plain" | "cards";
+
+export type FaqItem = {
+  id: string;
+  question: string;
+  answer: string;
+  initiallyOpen?: boolean;
+};
+
+export type FaqWidgetProps = {
+  items: FaqItem[];
+  behavior?: FaqBehavior;
+  style?: FaqStyle;
+};
+
+// ---------------------------------------------------------------------------
+// Timeline / Process (X7O-D) — leaf widget: an ordered sequence of steps /
+// milestones / events (marker + title + optional text + optional meta). NOT a
+// Design Unit / Container Widget; no media, no nested widgets, no raw RGL. Icons
+// come ONLY from the curated icon allowlist (unknown ids drop).
+// ---------------------------------------------------------------------------
+
+export type TimelineLayout = "vertical" | "horizontal";
+export type TimelineMarkerStyle = "number" | "dot" | "icon";
+export type TimelineAlign = "start" | "center";
+
+export type TimelineItem = {
+  id: string;
+  title: string;
+  text?: string;
+  /** Short optional label/date/stage. */
+  meta?: string;
+  /** Curated icon id (validated against the allowlist). Used when
+   *  `markerStyle: "icon"`; unknown ids are dropped during normalization. */
+  icon?: string;
+};
+
+export type TimelineWidgetProps = {
+  items: TimelineItem[];
+  layout?: TimelineLayout;
+  markerStyle?: TimelineMarkerStyle;
+  align?: TimelineAlign;
+};
+
+// ---------------------------------------------------------------------------
+// Map (X7O-D) — leaf widget: a safe embedded map. The iframe `src` is accepted
+// ONLY through a strict provider host/path allowlist (`sanitizeMapEmbedUrl`);
+// raw <iframe> input and dangerous schemes are rejected, falling back to a safe
+// placeholder. NOT a Design Unit / Container Widget; no scripts, no SDK.
+// ---------------------------------------------------------------------------
+
+export type MapProvider = "googleMaps" | "openStreetMap";
+export type MapAspectRatio = "16:9" | "4:3" | "1:1";
+
+export type MapWidgetProps = {
+  provider?: MapProvider;
+  /** Author-entered embed URL. Validated against the allowlist before render. */
+  embedUrl?: string;
+  title?: string;
+  aspectRatio?: MapAspectRatio;
+};
+
+// ---------------------------------------------------------------------------
+// Table (X7O-E) - leaf structured widget: a simple semantic text table.
+// NOT a Design Unit / Container Widget; no rich text, no sorting/filtering,
+// no formulas/imports, no merged cells, no raw HTML.
+// ---------------------------------------------------------------------------
+
+export type TableAlign = "start" | "center" | "end";
+export type TableDensity = "compact" | "normal" | "spacious";
+export type TableStyle = "plain" | "striped" | "bordered";
+
+export type TableCell = {
+  id: string;
+  text: string;
+};
+
+export type TableRow = {
+  id: string;
+  cells: TableCell[];
+};
+
+export type TableWidgetProps = {
+  caption?: string;
+  headers: TableCell[];
+  rows: TableRow[];
+  style?: TableStyle;
+  density?: TableDensity;
+  align?: TableAlign;
+  firstColumnHeader?: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// Badge / Label (X7O-E) - leaf widget: a small token-styled text label.
+// Plain text only; no icon, no link, no arbitrary colors, no raw HTML.
+// ---------------------------------------------------------------------------
+
+export type BadgeVariant = "solid" | "soft" | "outline";
+export type BadgeTone =
+  | "default"
+  | "brand"
+  | "success"
+  | "warning"
+  | "danger"
+  | "muted";
+export type BadgeSize = "sm" | "md" | "lg";
+
+export type BadgeWidgetProps = {
+  text: string;
+  variant?: BadgeVariant;
+  tone?: BadgeTone;
+  size?: BadgeSize;
+};
+
+// ---------------------------------------------------------------------------
+// List (X7O-F) - leaf structured widget: a semantic plain-text list.
+// NOT a Design Unit / Container Widget; no nested lists, rich text, links,
+// raw HTML, markdown parsing, or arbitrary icons.
+// ---------------------------------------------------------------------------
+
+export type ListKind = "unordered" | "ordered" | "check";
+export type ListDensity = "compact" | "normal" | "spacious";
+export type ListMarkerTone =
+  | "default"
+  | "brand"
+  | "success"
+  | "warning"
+  | "muted";
+
+export type ListItem = {
+  id: string;
+  text: string;
+};
+
+export type ListWidgetProps = {
+  items: ListItem[];
+  kind?: ListKind;
+  density?: ListDensity;
+  markerTone?: ListMarkerTone;
+};
+
+// ---------------------------------------------------------------------------
+// Anchor Menu (X7O-F) - leaf widget: manual internal-anchor navigation.
+// NOT a Design Unit / Container Widget; no auto page scanning, external URLs,
+// scripts, raw HTML, or dynamic TOC generation.
+// ---------------------------------------------------------------------------
+
+export type AnchorMenuLayout = "vertical" | "horizontal";
+export type AnchorMenuStyle = "plain" | "pills" | "boxed";
+
+export type AnchorMenuItem = {
+  id: string;
+  label: string;
+  /** Stored without "#"; normalized with normalizeSectionAnchorId. */
+  anchorId: string;
+};
+
+export type AnchorMenuWidgetProps = {
+  title?: string;
+  items: AnchorMenuItem[];
+  layout?: AnchorMenuLayout;
+  style?: AnchorMenuStyle;
+};
+
 export type CtaWidgetProps = {
   heading: string;
   body: string;
@@ -158,6 +572,57 @@ export type ButtonWidgetProps = {
   label: string;
   href: string;
   variant?: "primary" | "secondary" | "accent";
+};
+
+export type DividerWidgetProps = {
+  orientation?: "horizontal" | "vertical";
+  thickness?: "thin" | "medium" | "thick";
+  style?: "solid" | "dashed" | "dotted";
+  tone?: "muted" | "primary" | "accent" | "text";
+  label?: string;
+  decorative?: boolean;
+};
+
+export type SpacerWidgetProps = {
+  /**
+   * @deprecated X7K-Fix — Spacer height is now driven by the widget's grid frame
+   * (rowSpan), not by a token size. This field is retained ONLY for backward
+   * compatibility with previously-saved spacers; it is ignored at render time
+   * and is no longer exposed in the inspector. Do not add new readers of it.
+   */
+  size?: "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
+};
+
+export type IconWidgetProps = {
+  icon?:
+    | "arrowRight"
+    | "arrowLeft"
+    | "check"
+    | "plus"
+    | "externalLink"
+    | "mail"
+    | "phone"
+    | "mapPin"
+    | "play"
+    | "star"
+    | "heart"
+    | "users"
+    | "lightbulb"
+    | "bookOpen"
+    | "image"
+    | "calendar"
+    | "home"
+    | "menu"
+    | "search"
+    | "chevronDown"
+    | "chevronUp"
+    | "chevronRight"
+    | "chevronLeft"
+    | "globe";
+  size?: "sm" | "md" | "lg" | "xl";
+  tone?: "muted" | "text" | "primary" | "accent";
+  decorative?: boolean;
+  label?: string;
 };
 
 /**
@@ -209,6 +674,64 @@ export type CardsWidgetProps = {
   columns?: 2 | 3 | 4;
   /** The card items. Filtered to non-empty titles before rendering. */
   items?: CardsWidgetItem[];
+};
+
+// ---------------------------------------------------------------------------
+// CardsGrid (X7N-C) - local Container Widget: editable card slots
+// ---------------------------------------------------------------------------
+
+export type CardsGridColumns = 2 | 3 | 4;
+export type CardsGridGap = "sm" | "md" | "lg";
+export type CardsGridCardAspect = "auto" | "equal";
+
+/**
+ * How a `cardsGrid` card slot stores its content (X7N-E).
+ *
+ * - `"local"`      — the card owns editable local `sections` (the X7N-C model).
+ * - `"linkedCard"` — the card references a published `category: "card"` reusable
+ *   component by `componentId`. Its content is edited at the Card source, never
+ *   locally. This is the ONLY nested linked-component case enabled in the
+ *   platform; generic nested `componentInstance` remains disabled everywhere.
+ */
+export type CardsGridCardMode = "local" | "linkedCard";
+
+/**
+ * One card inside a `cardsGrid` Container Widget.
+ *
+ * Additive dual-mode model (X7N-E):
+ *   - A card with no `mode` (legacy X7N-C data) is treated as `"local"`.
+ *   - `"local"` cards use `sections` (MVP: exactly one). `componentId` is unset.
+ *   - `"linkedCard"` cards use `componentId` (a published Card source) and carry
+ *     no editable local `sections` — normalization clears them so the linked
+ *     source is the single content of truth.
+ *
+ * `sections` stays a required `GridSection[]` (empty for linked cards) so the
+ * persisted shape never breaks older readers.
+ */
+export type CardsGridCard = {
+  id: string;
+  title?: string;
+  /** Storage mode. Absent ⇒ legacy local card. */
+  mode?: CardsGridCardMode;
+  /** Local-mode content. Empty array for linked cards. */
+  sections: GridSection[];
+  /** linkedCard-mode source. A published `category: "card"` component id. */
+  componentId?: string;
+};
+
+/**
+ * Props for the `cardsGrid` local Container Widget.
+ *
+ * Distinct from the legacy flat `cards` widget. Local cards allow only the
+ * restricted nested leaf palette (no componentInstance, nested containers,
+ * dynamic fields, or media widgets beyond image). Linked cards reference a
+ * published Card design unit under graph-aware validation (X7N-E).
+ */
+export type CardsGridWidgetProps = {
+  cards: CardsGridCard[];
+  columns?: CardsGridColumns;
+  gap?: CardsGridGap;
+  cardAspect?: CardsGridCardAspect;
 };
 
 /**
@@ -280,6 +803,71 @@ export type DynamicFieldWidgetProps = {
   value?: string;
 };
 
+// ---------------------------------------------------------------------------
+// Container widgets (X7L-B) — nested editable layouts inside one host widget
+// ---------------------------------------------------------------------------
+
+/**
+ * One panel inside a Container Widget (Tabs today; Accordion next).
+ *
+ * A panel owns its own internal canonical layout: an array of `GridSection`
+ * objects using the EXACT same schema as top-level sections (settings +
+ * responsive `layouts` + `widgets`), scoped inside the host widget's props.
+ *
+ * X7L-B MVP constraint: exactly ONE section per panel. The field is typed as an
+ * array so a panel can grow to multiple sections later with no shape change.
+ * IDs (panel id, nested section ids, nested widget ids) are stable and unique;
+ * nested widget ids are kept globally unique across the host layout so
+ * duplication can regenerate them safely.
+ *
+ * Nested content lives entirely here in `widget.props` — there is no separate
+ * table, route, or migration. The public renderer renders `sections` through
+ * the same RGL-free `SectionRenderer` used for top-level sections.
+ */
+export type ContainerPanel = {
+  /** Stable unique panel id. */
+  id: string;
+  /** Author-facing panel/tab title. */
+  title: string;
+  /** Nested canonical layout. MVP: exactly one section. */
+  sections: GridSection[];
+};
+
+/**
+ * Props for the `tabs` Container Widget.
+ *
+ * `panels` holds the tab panels (>= 1). `activePanelId` is an authoring hint and
+ * the public default-selected tab; it must reference an existing panel or the
+ * renderer falls back to the first panel. No raw RGL fields are ever stored.
+ */
+export type TabsWidgetProps = {
+  /** Editor/default-open selected panel; falls back to first panel if invalid. */
+  activePanelId?: string;
+  /** Tab panels, each with its own nested canonical layout. */
+  panels: ContainerPanel[];
+};
+
+/** Accordion open behavior. "multiple" = independent panels; "single" = one open. */
+export type AccordionBehavior = "single" | "multiple";
+
+/**
+ * An accordion panel — a `ContainerPanel` plus an optional `initiallyOpen` flag
+ * mapped to the native `<details open>` attribute by the public renderer.
+ */
+export type AccordionPanel = ContainerPanel & {
+  initiallyOpen?: boolean;
+};
+
+/**
+ * Props for the `accordion` Container Widget (X7L-C). Reuses `ContainerPanel`
+ * (via `AccordionPanel`); each panel holds its own nested canonical layout.
+ * `behavior` defaults to "multiple". No raw RGL fields are ever stored.
+ */
+export type AccordionWidgetProps = {
+  behavior?: AccordionBehavior;
+  panels: AccordionPanel[];
+};
+
 /**
  * Maps every WidgetType to its specific props shape.
  * Used to make WidgetInstance generic and type-safe.
@@ -288,14 +876,35 @@ export type WidgetPropsByType = {
   hero: HeroWidgetProps;
   richText: RichTextWidgetProps;
   image: ImageWidgetProps;
+  video: VideoWidgetProps;
+  embed: EmbedWidgetProps;
   cta: CtaWidgetProps;
   heading: HeadingWidgetProps;
   text: TextWidgetProps;
   button: ButtonWidgetProps;
+  divider: DividerWidgetProps;
+  spacer: SpacerWidgetProps;
+  icon: IconWidgetProps;
   dynamicField: DynamicFieldWidgetProps;
   nav: NavWidgetProps;
   cards: CardsWidgetProps;
+  cardsGrid: CardsGridWidgetProps;
   componentInstance: ComponentInstanceWidgetProps;
+  tabs: TabsWidgetProps;
+  accordion: AccordionWidgetProps;
+  gallery: GalleryWidgetProps;
+  socialLinks: SocialLinksWidgetProps;
+  stats: StatsWidgetProps;
+  logoStrip: LogoStripWidgetProps;
+  testimonial: TestimonialWidgetProps;
+  featureList: FeatureListWidgetProps;
+  faq: FaqWidgetProps;
+  timeline: TimelineWidgetProps;
+  map: MapWidgetProps;
+  table: TableWidgetProps;
+  badge: BadgeWidgetProps;
+  list: ListWidgetProps;
+  anchorMenu: AnchorMenuWidgetProps;
 };
 
 // ---------------------------------------------------------------------------

@@ -11,22 +11,61 @@
 
 import { createDefaultGridSection, createDefaultWidget } from "./defaults";
 import { widgetRegistry } from "./widgets";
-import type { DesignAdvanced, DesignStyle } from "./design-style";
+import {
+  deepCloneContainerWidgetProps,
+  isContainerWidgetType,
+} from "./container-widgets";
+import { deepCloneGalleryProps } from "./gallery-utils";
+import { deepCloneSocialLinksProps } from "./social-links-utils";
+import { deepCloneStatsProps } from "./stats-utils";
+import { deepCloneLogoStripProps } from "./logo-strip-utils";
+import { deepCloneFeatureListProps } from "./feature-list-utils";
+import { deepCloneFaqProps } from "./faq-utils";
+import { deepCloneTimelineProps } from "./timeline-utils";
+import { deepCloneTableProps } from "./table-utils";
+import { deepCloneListProps } from "./list-utils";
+import { deepCloneAnchorMenuProps } from "./anchor-menu-utils";
+import {
+  normalizeDesignStyle,
+  type DesignAdvanced,
+  type DesignStyle,
+} from "./design-style";
 import type {
+  AccordionWidgetProps,
   BreakpointName,
   ButtonWidgetProps,
   CardsWidgetProps,
+  CardsGridWidgetProps,
   ComponentInstanceWidgetProps,
   CtaWidgetProps,
+  DividerWidgetProps,
   DynamicFieldWidgetProps,
+  EmbedWidgetProps,
+  FaqWidgetProps,
+  FeatureListWidgetProps,
+  GalleryWidgetProps,
   GridPageLayout,
   GridSectionSettings,
   HeadingWidgetProps,
   HeroWidgetProps,
   ImageWidgetProps,
+  IconWidgetProps,
+  LogoStripWidgetProps,
+  MapWidgetProps,
   NavWidgetProps,
   RichTextWidgetProps,
+  SocialLinksWidgetProps,
+  SpacerWidgetProps,
+  StatsWidgetProps,
+  TabsWidgetProps,
+  TableWidgetProps,
+  ListWidgetProps,
+  AnchorMenuWidgetProps,
+  BadgeWidgetProps,
+  TestimonialWidgetProps,
+  TimelineWidgetProps,
   TextWidgetProps,
+  VideoWidgetProps,
   WidgetInstance,
   WidgetPlacement,
   WidgetType,
@@ -45,14 +84,35 @@ export type WidgetPartialProps =
   | Partial<HeroWidgetProps>
   | Partial<RichTextWidgetProps>
   | Partial<ImageWidgetProps>
+  | Partial<VideoWidgetProps>
+  | Partial<EmbedWidgetProps>
   | Partial<CtaWidgetProps>
   | Partial<HeadingWidgetProps>
   | Partial<TextWidgetProps>
   | Partial<ButtonWidgetProps>
+  | Partial<DividerWidgetProps>
+  | Partial<SpacerWidgetProps>
+  | Partial<IconWidgetProps>
   | Partial<DynamicFieldWidgetProps>
   | Partial<NavWidgetProps>
   | Partial<CardsWidgetProps>
-  | Partial<ComponentInstanceWidgetProps>;
+  | Partial<CardsGridWidgetProps>
+  | Partial<ComponentInstanceWidgetProps>
+  | Partial<TabsWidgetProps>
+  | Partial<AccordionWidgetProps>
+  | Partial<GalleryWidgetProps>
+  | Partial<SocialLinksWidgetProps>
+  | Partial<StatsWidgetProps>
+  | Partial<LogoStripWidgetProps>
+  | Partial<TestimonialWidgetProps>
+  | Partial<FeatureListWidgetProps>
+  | Partial<FaqWidgetProps>
+  | Partial<TimelineWidgetProps>
+  | Partial<MapWidgetProps>
+  | Partial<TableWidgetProps>
+  | Partial<ListWidgetProps>
+  | Partial<AnchorMenuWidgetProps>
+  | Partial<BadgeWidgetProps>;
 
 export function findWidgetById(
   layout: GridPageLayout,
@@ -356,9 +416,40 @@ export function duplicateWidgetInLayout(
   );
   if (!sourceWidget) return null;
 
+  // Container widgets (tabs/accordion) must deep-clone their nested panels/
+  // sections/widgets with fresh ids so the duplicate shares NO ids with the
+  // original. Gallery must regenerate its item ids (keeping the same media
+  // assets). Other widgets keep the existing shallow prop copy.
+  const clonedProps = isContainerWidgetType(sourceWidget.type)
+    ? (deepCloneContainerWidgetProps(
+        sourceWidget.type,
+        sourceWidget.props,
+      ) as WidgetInstance["props"])
+    : sourceWidget.type === "gallery"
+      ? (deepCloneGalleryProps(sourceWidget.props) as WidgetInstance["props"])
+      : sourceWidget.type === "socialLinks"
+        ? (deepCloneSocialLinksProps(sourceWidget.props) as WidgetInstance["props"])
+        : sourceWidget.type === "stats"
+          ? (deepCloneStatsProps(sourceWidget.props) as WidgetInstance["props"])
+          : sourceWidget.type === "logoStrip"
+            ? (deepCloneLogoStripProps(sourceWidget.props) as WidgetInstance["props"])
+            : sourceWidget.type === "featureList"
+              ? (deepCloneFeatureListProps(sourceWidget.props) as WidgetInstance["props"])
+              : sourceWidget.type === "faq"
+                ? (deepCloneFaqProps(sourceWidget.props) as WidgetInstance["props"])
+                : sourceWidget.type === "timeline"
+                  ? (deepCloneTimelineProps(sourceWidget.props) as WidgetInstance["props"])
+                  : sourceWidget.type === "table"
+                    ? (deepCloneTableProps(sourceWidget.props) as WidgetInstance["props"])
+                    : sourceWidget.type === "list"
+                      ? (deepCloneListProps(sourceWidget.props) as WidgetInstance["props"])
+                      : sourceWidget.type === "anchorMenu"
+                        ? (deepCloneAnchorMenuProps(sourceWidget.props) as WidgetInstance["props"])
+                        : { ...sourceWidget.props };
+
   const newWidget = {
     ...createDefaultWidget(sourceWidget.type),
-    props: { ...sourceWidget.props },
+    props: clonedProps,
     ...(sourceWidget.style ? { style: sourceWidget.style } : {}),
     ...(sourceWidget.advanced ? { advanced: sourceWidget.advanced } : {}),
   } as WidgetInstance;
@@ -706,6 +797,7 @@ export function updateWidgetStyle(
           if (Object.keys(mergedStyle).length === 0) {
             mergedStyle = undefined;
           }
+          mergedStyle = normalizeDesignStyle(mergedStyle);
         }
 
         const updatedWidget = {

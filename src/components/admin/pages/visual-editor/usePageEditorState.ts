@@ -24,6 +24,7 @@ import type {
   WidgetType,
 } from "@/lib/grid-cms/schema";
 import type { DesignAdvanced, DesignStyle } from "@/lib/grid-cms/design-style";
+import { cardsGridSaveErrorMessage } from "@/lib/grid-cms/cardsgrid-widgets";
 import type { EditorUnitConfig } from "./shell/design-unit-editor-context";
 
 export type SaveStatus = "idle" | "saving" | "success" | "error";
@@ -71,10 +72,11 @@ export function usePageEditorState({
   const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null);
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
     unit.initialSelectFirstSection
-      ? (initialLayout.sections[0]?.id ?? null)
+      ? (initialLayout.sections.at(0)?.id ?? null)
       : null,
   );
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
   const [publishStatus, setPublishStatus] = useState<PublishStatus>("idle");
   const [isDirty, setIsDirty] = useState(false);
   const [activeBreakpoint, setActiveBreakpoint] =
@@ -97,7 +99,7 @@ export function usePageEditorState({
     setSelectedWidgetId(null);
     setSelectedSectionId(
       unit.initialSelectFirstSection
-        ? (initialLayout.sections[0]?.id ?? null)
+        ? (initialLayout.sections.at(0)?.id ?? null)
         : null,
     );
     setSaveStatus("idle");
@@ -176,9 +178,9 @@ export function usePageEditorState({
       sections: [...layout.sections, ...sections],
     };
     setLayout(nextLayout);
-    const firstInserted = sections[0];
-    if (firstInserted) {
-      setSelectedSectionId(firstInserted.id);
+    const insertedSection = sections.at(0);
+    if (insertedSection) {
+      setSelectedSectionId(insertedSection.id);
       setSelectedWidgetId(null);
     }
     markDirty();
@@ -244,7 +246,7 @@ export function usePageEditorState({
     const nextLayout = removeSection(layout, selectedSectionId);
 
     setLayout(nextLayout);
-    setSelectedSectionId(remainingSections[0]?.id ?? null);
+    setSelectedSectionId(remainingSections.at(0)?.id ?? null);
     setSelectedWidgetId(null);
     markDirty();
   }
@@ -329,13 +331,17 @@ export function usePageEditorState({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(unit.buildLayoutBody(layout)),
       });
-      const result = (await response.json()) as { ok?: boolean };
+      const result = (await response.json()) as { ok?: boolean; error?: string };
 
       if (!response.ok || !result.ok) {
+        // X7N-E: surface a specific Hebrew message for CardsGrid linked-Card
+        // validation failures; other failures fall back to the generic chip.
+        setSaveErrorMessage(cardsGridSaveErrorMessage(result?.error));
         setSaveStatus("error");
         return false;
       }
 
+      setSaveErrorMessage(null);
       // Lets the caller read the save response (e.g. component version bump)
       // without a router.refresh() that would reset selection.
       unit.onSaveSuccessJson?.(result);
@@ -411,6 +417,7 @@ export function usePageEditorState({
     removeSelectedSection,
     saveDraft,
     saveStatus,
+    saveErrorMessage,
     selectedSection,
     selectedSectionId,
     selectedSectionIndex,

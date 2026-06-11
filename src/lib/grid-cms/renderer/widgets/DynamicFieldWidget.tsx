@@ -22,7 +22,7 @@ export function DynamicFieldWidget({
     <p
       className="text-base leading-7"
       style={{
-        color: "var(--cms-color-text, #0f172a)",
+        color: "var(--cms-widget-text-color, var(--cms-color-text, #0f172a))",
         fontFamily: "var(--cms-font-body, 'Assistant', sans-serif)",
       }}
     >

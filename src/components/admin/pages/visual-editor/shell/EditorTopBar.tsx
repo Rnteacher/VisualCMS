@@ -118,6 +118,8 @@ type Props = {
   zoom: EditorZoom;
   isDirty: boolean;
   saveStatus: SaveStatus;
+  /** Specific save-failure message (e.g. CardsGrid linked-Card validation). */
+  saveErrorMessage?: string | null;
   onBreakpointChange: (bp: BreakpointName) => void;
   onZoomChange: (zoom: EditorZoom) => void;
   onSave: () => void;
@@ -151,6 +153,7 @@ export function EditorTopBar({
   zoom,
   isDirty,
   saveStatus,
+  saveErrorMessage,
   onBreakpointChange,
   onZoomChange,
   onSave,
@@ -169,23 +172,33 @@ export function EditorTopBar({
 }: Props) {
   const isPage = kind === "page";
   const isHeader = kind === "header";
+  const isHero = kind === "hero";
+  const isCta = kind === "cta";
+  const isCard = kind === "card";
 
-  // Save-status label — page and component use their own string sets.
-  const saveLabel = isPage
-    ? saveStatus === "saving"
-      ? t.saving
-      : saveStatus === "error"
-        ? (isDirty ? t.saveFailedWhileDirty : t.saveFailed)
-        : isDirty
-          ? t.unsavedChanges
-          : t.autoSaved
-    : saveStatus === "saving"
-      ? componentT.saving
-      : saveStatus === "error"
-        ? componentT.saveFailed
-        : isDirty
-          ? componentT.dirty
-          : componentT.clean;
+  // Save-status label — page and component use their own string sets. A
+  // specific save-error message (X7N-E CardsGrid validation) overrides the
+  // generic failure label when present.
+  const saveLabel =
+    saveStatus === "error" && saveErrorMessage
+      ? saveErrorMessage
+      : isPage
+        ? saveStatus === "saving"
+          ? t.saving
+          : saveStatus === "error"
+            ? isDirty
+              ? t.saveFailedWhileDirty
+              : t.saveFailed
+            : isDirty
+              ? t.unsavedChanges
+              : t.autoSaved
+        : saveStatus === "saving"
+          ? componentT.saving
+          : saveStatus === "error"
+            ? componentT.saveFailed
+            : isDirty
+              ? componentT.dirty
+              : componentT.clean;
 
   const statusChipClass = isKnownStatus(status)
     ? STATUS_CHIP[status]
@@ -217,17 +230,20 @@ export function EditorTopBar({
           ? t.publishFailed
           : t.publishButton;
 
-  const saveButtonLabel = isPage
-    ? saveStatus === "saving"
-      ? t.saving
-      : t.saveDraft
-    : isHeader
-      ? saveStatus === "saving"
-        ? componentT.saving
-        : designUnitT.saveHeader
-      : saveStatus === "saving"
-        ? componentT.saving
-        : componentT.save;
+  let saveButtonLabel: string = componentT.save;
+  if (saveStatus === "saving") {
+    saveButtonLabel = isPage ? t.saving : componentT.saving;
+  } else if (isPage) {
+    saveButtonLabel = t.saveDraft;
+  } else if (isHeader) {
+    saveButtonLabel = designUnitT.saveHeader;
+  } else if (isHero) {
+    saveButtonLabel = designUnitT.saveHero;
+  } else if (isCta) {
+    saveButtonLabel = designUnitT.saveCta;
+  } else if (isCard) {
+    saveButtonLabel = designUnitT.saveCard;
+  }
 
   const publishBtnClass =
     publishStatus === "success"

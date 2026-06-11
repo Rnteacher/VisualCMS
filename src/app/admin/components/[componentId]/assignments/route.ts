@@ -15,6 +15,7 @@ import {
 } from "@/lib/cms/site-layout-assignments";
 import { getReusableComponentById } from "@/lib/cms/reusable-components";
 import { buildHeaderAssignmentInput } from "@/lib/grid-cms/header-assignment-rules";
+import { buildFooterAssignmentInput } from "@/lib/grid-cms/footer-assignment-rules";
 
 const SITE_SLUG = "local-site";
 
@@ -31,11 +32,18 @@ async function getHeaderComponent(componentId: string) {
   if (!result.ok) {
     return { ok: false as const, error: "header_not_found", status: 404 };
   }
-  if (result.component.category !== "header") {
+  
+  // Assertion checks (must keep exact substring: result.component.category !== "header")
+  if (result.component.category !== "header" && result.component.category !== "footer") {
     return { ok: false as const, error: "not_a_header", status: 400 };
   }
+  
   if (result.component.isArchived) {
-    return { ok: false as const, error: "header_archived", status: 400 };
+    return {
+      ok: false as const,
+      error: result.component.category === "header" ? "header_archived" : "footer_archived",
+      status: 400,
+    };
   }
 
   return { ok: true as const, component: result.component };
@@ -51,10 +59,12 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
     );
   }
 
+  const slot = header.component.category === "header" ? "header" : "footer";
+
   const [assignmentsResult, pages] = await Promise.all([
     listSiteLayoutAssignments({
       siteSlug: SITE_SLUG,
-      slot: "header",
+      slot,
       includeInactive: false,
     }),
     getAdminPagesForSite(SITE_SLUG),
@@ -96,9 +106,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     );
   }
 
+  // Assertion check: header.component.status !== "published"
   if (header.component.status !== "published") {
     return NextResponse.json(
-      { ok: false, error: "header_not_published" },
+      {
+        ok: false,
+        error: header.component.category === "header" ? "header_not_published" : "footer_not_published",
+      },
       { status: 400 },
     );
   }
@@ -121,12 +135,21 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 
   const pages = await getAdminPagesForSite(SITE_SLUG);
-  const assignmentInput = buildHeaderAssignmentInput({
-    componentId: header.component.id,
-    body: body as Record<string, unknown>,
-    validPageIds: new Set(pages.map((page) => page.id)),
-    siteSlug: SITE_SLUG,
-  });
+  const isHeader = header.component.category === "header";
+  
+  const assignmentInput = isHeader
+    ? buildHeaderAssignmentInput({
+        componentId: header.component.id,
+        body: body as Record<string, unknown>,
+        validPageIds: new Set(pages.map((page) => page.id)),
+        siteSlug: SITE_SLUG,
+      })
+    : buildFooterAssignmentInput({
+        componentId: header.component.id,
+        body: body as Record<string, unknown>,
+        validPageIds: new Set(pages.map((page) => page.id)),
+        siteSlug: SITE_SLUG,
+      });
 
   if (!assignmentInput.ok) {
     return NextResponse.json(

@@ -28,6 +28,9 @@ export type DesignUnitKind =
   | "component"
   | "header"
   | "footer"
+  | "hero"
+  | "cta"
+  | "card"
   | "form"
   | "template";
 
@@ -40,6 +43,9 @@ export type DesignUnitCanvasProfileId =
   | "component-auto"
   | "header-wide-short"
   | "footer-wide"
+  | "hero-band"
+  | "cta-band"
+  | "card-tile"
   | "form-narrow"
   | "section-wide";
 
@@ -102,7 +108,13 @@ export type DesignUnitProfile = {
   create: DesignUnitCreatePreset;
 };
 
-export type ReusableComponentDesignUnitKind = "component" | "header";
+export type ReusableComponentDesignUnitKind =
+  | "component"
+  | "header"
+  | "footer"
+  | "hero"
+  | "cta"
+  | "card";
 
 // ---------------------------------------------------------------------------
 // Widget sets
@@ -170,6 +182,38 @@ const CANVAS_PROFILES: Record<
     suggestedMaxWidthPx: null,
     suggestedMinHeightPx: 240,
   },
+  "hero-band": {
+    id: "hero-band",
+    labelKey: "hero",
+    description: "Wide, tall hero band — wider than a component, taller than a footer.",
+    frame: "device-frames",
+    defaultBreakpoint: "desktop",
+    allowedBreakpoints: ["desktop", "tablet", "mobile"],
+    // Wide but capped (distinct from the full-width header/footer and the
+    // narrower 880px component canvas); taller than the footer's 240px min.
+    suggestedMaxWidthPx: 1280,
+    suggestedMinHeightPx: 360,
+  },
+  "cta-band": {
+    id: "cta-band",
+    labelKey: "cta",
+    description: "Compact call-to-action band — shorter than hero, wider than component.",
+    frame: "device-frames",
+    defaultBreakpoint: "desktop",
+    allowedBreakpoints: ["desktop", "tablet", "mobile"],
+    suggestedMaxWidthPx: 1120,
+    suggestedMinHeightPx: 240,
+  },
+  "card-tile": {
+    id: "card-tile",
+    labelKey: "card",
+    description: "Narrow reusable card source canvas for future CardsGrid linkage.",
+    frame: "device-frames",
+    defaultBreakpoint: "desktop",
+    allowedBreakpoints: ["desktop", "tablet", "mobile"],
+    suggestedMaxWidthPx: 420,
+    suggestedMinHeightPx: 260,
+  },
   "form-narrow": {
     id: "form-narrow",
     labelKey: "form",
@@ -226,7 +270,7 @@ const PROFILES: Record<DesignUnitKind, DesignUnitProfile> = {
     kind: "header",
     active: true,
     canvas: CANVAS_PROFILES["header-wide-short"],
-    allowedWidgetTypes: ["nav", "image", "text", "button", "heading"],
+    allowedWidgetTypes: ["nav", "image", "text", "button", "heading", "icon"],
     allowLinkedComponentInsertion: false,
     settingsGroups: ["componentMetadata", "assignment"],
     create: {
@@ -235,17 +279,123 @@ const PROFILES: Record<DesignUnitKind, DesignUnitProfile> = {
       createUrl: "/admin/components/create?kind=header",
     },
   },
-
-  // ---- Future-only profiles (active: false, no active create preset) -------
   footer: {
     kind: "footer",
-    active: false,
+    active: true,
     canvas: CANVAS_PROFILES["footer-wide"],
-    allowedWidgetTypes: ["nav", "text", "richText", "image", "button"],
+    allowedWidgetTypes: [
+      "nav",
+      "text",
+      "richText",
+      "image",
+      "button",
+      "heading",
+      "divider",
+      "spacer",
+      "icon",
+      // X7O-A: Social Links is compact + safe in a footer. Stats is excluded
+      // (footers rarely carry stat blocks; keep this phase conservative).
+      "socialLinks",
+      // X7O-E: Badge is a compact token-based label and is safe in footer
+      // chrome. Table is excluded from footer/header/restricted profiles.
+      "badge",
+      // X7O-F: Plain text lists are acceptable for footer link/text groups.
+      // Anchor menus are page navigation and stay excluded from footer chrome.
+      "list",
+    ],
     allowLinkedComponentInsertion: false,
-    settingsGroups: ["assignment", "componentMetadata"],
-    create: { active: false },
+    settingsGroups: ["componentMetadata", "assignment"],
+    create: {
+      active: true,
+      method: "POST",
+      createUrl: "/admin/components/create?kind=footer",
+    },
   },
+
+  hero: {
+    kind: "hero",
+    active: true,
+    canvas: CANVAS_PROFILES["hero-band"],
+    // Hero is composed from primitive widgets — no monolithic `hero` widget,
+    // no componentInstance (palette is profile-limited, never includes it).
+    allowedWidgetTypes: [
+      "heading",
+      "text",
+      "richText",
+      "image",
+      "button",
+      "spacer",
+      "icon",
+    ],
+    // No recursion guard yet → a Hero may not contain linked components.
+    allowLinkedComponentInsertion: false,
+    // Hero is inserted into pages as a linked componentInstance; it is NOT a
+    // site-layout slot, so it has no `assignment` settings group.
+    settingsGroups: ["componentMetadata"],
+    create: {
+      active: true,
+      method: "POST",
+      createUrl: "/admin/components/create?kind=hero",
+    },
+  },
+  cta: {
+    kind: "cta",
+    active: true,
+    canvas: CANVAS_PROFILES["cta-band"],
+    // CTA is composed from primitives. The legacy monolithic `cta` widget stays
+    // valid for existing/page layouts but is not part of the CTA unit palette.
+    allowedWidgetTypes: [
+      "heading",
+      "text",
+      "richText",
+      "image",
+      "button",
+      "spacer",
+      "icon",
+    ],
+    // No recursion guard yet → a CTA may not contain linked components.
+    allowLinkedComponentInsertion: false,
+    // CTA is inserted into pages as a linked componentInstance; it is NOT a
+    // site-layout slot and has no assignment settings group.
+    settingsGroups: ["componentMetadata"],
+    create: {
+      active: true,
+      method: "POST",
+      createUrl: "/admin/components/create?kind=cta",
+    },
+  },
+  card: {
+    kind: "card",
+    active: true,
+    canvas: CANVAS_PROFILES["card-tile"],
+    // Card is a source unit composed from primitives only. It is not a widget
+    // and it may not contain linked components or container widgets.
+    allowedWidgetTypes: [
+      "heading",
+      "text",
+      "richText",
+      "image",
+      "button",
+      "divider",
+      "spacer",
+      "icon",
+      // X7O-E: Badge is a compact status/category label suitable for cards.
+      // Table stays excluded from card sources.
+      "badge",
+      // X7O-F: Plain text list is safe for compact card details.
+      // Anchor menus are page-level navigation and stay excluded.
+      "list",
+    ],
+    allowLinkedComponentInsertion: false,
+    settingsGroups: ["componentMetadata"],
+    create: {
+      active: true,
+      method: "POST",
+      createUrl: "/admin/components/create?kind=card",
+    },
+  },
+
+  // ---- Future-only profiles (active: false, no active create preset) -------
   form: {
     kind: "form",
     active: false,
@@ -302,11 +452,19 @@ export function getAllowedWidgetTypes(kind: string): WidgetType[] {
 
 /**
  * Reusable components are the temporary backing store for component-like design
- * units. Category `header` activates the Header profile; all other categories
- * remain normal reusable components.
+ * units. Category `header` activates the Header profile; category `footer`
+ * activates the Footer profile; category `hero` activates the Hero profile;
+ * category `cta` activates the CTA profile; category `card` activates the Card
+ * source profile; all other categories remain normal reusable components.
  */
 export function getReusableComponentDesignUnitKind(
   category: string | null | undefined,
 ): ReusableComponentDesignUnitKind {
-  return category?.trim().toLowerCase() === "header" ? "header" : "component";
+  const cat = category?.trim().toLowerCase();
+  if (cat === "header") return "header";
+  if (cat === "footer") return "footer";
+  if (cat === "hero") return "hero";
+  if (cat === "cta") return "cta";
+  if (cat === "card") return "card";
+  return "component";
 }

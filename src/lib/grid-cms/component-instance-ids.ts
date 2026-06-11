@@ -9,37 +9,20 @@
  * `src/lib/cms/reusable-components.ts` (`resolveReusableComponents`).
  */
 
-import type {
-  ComponentInstanceWidgetProps,
-  GridPageLayout,
-} from "./schema";
+import type { GridPageLayout } from "./schema";
+import { collectReusableComponentReferenceIdsFromLayout } from "./containment-policy";
 
 /**
- * Walks a GridPageLayout and returns all distinct reusable component IDs
- * referenced by `componentInstance` widgets.
+ * Walks a GridPageLayout and returns all distinct reusable component IDs it
+ * references — via top-level `componentInstance` widgets AND via CardsGrid
+ * linked Card slots (`cardsGrid.cards[].componentId` in `linkedCard` mode,
+ * X7N-E). These IDs are resolved server-side so both ordinary linked components
+ * and linked Cards render.
  *
- * Pure — no I/O, no side effects. Safe to call on any normalized layout.
- * Returns an empty array when no widgets carry component instance references
- * or when all references have empty / missing `componentId` values.
- *
- * Deduplicated: each ID appears at most once even if referenced by multiple
- * `componentInstance` widgets on the same page.
+ * Pure — no I/O, no side effects. Deduplicated.
  */
 export function collectReusableComponentIds(
   layout: GridPageLayout,
 ): string[] {
-  const ids = new Set<string>();
-
-  for (const section of layout.sections) {
-    for (const widget of section.widgets) {
-      if (widget.type === "componentInstance") {
-        const props = widget.props as ComponentInstanceWidgetProps;
-        if (props.componentId && props.componentId.trim() !== "") {
-          ids.add(props.componentId.trim());
-        }
-      }
-    }
-  }
-
-  return Array.from(ids);
+  return collectReusableComponentReferenceIdsFromLayout(layout);
 }

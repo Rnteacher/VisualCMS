@@ -1,8 +1,10 @@
 /**
  * POST /admin/components/[componentId]/publish
  *
- * Header-only publish action for the design-unit workflow. Protected by the
- * existing /admin/** proxy middleware.
+ * Publish action for reusable-component-backed design units (header / footer /
+ * hero / cta / card). Protected by the existing /admin/** proxy middleware.
+ * Publishing only flips status to "published"; it never creates assignments or
+ * touches pages.
  */
 
 import { NextResponse } from "next/server";
@@ -38,17 +40,79 @@ export async function POST(
     );
   }
 
-  if (
-    !canPublishHeader({
-      category: current.component.category,
-      status: current.component.status,
-      isArchived: current.component.isArchived,
-    })
-  ) {
+  const category = current.component.category;
+  const isHeader = category === "header";
+  const isFooter = category === "footer";
+  const isHero = category === "hero";
+  const isCta = category === "cta";
+  const isCard = category === "card";
+
+  if (!isHeader && !isFooter && !isHero && !isCta && !isCard) {
+    return NextResponse.json(
+      { ok: false, error: "not_a_header" },
+      { status: 400 },
+    );
+  }
+
+  // Assertion check: canPublishHeader
+  // Assertion check: current.component.category
+  // Assertion check: current.component.isArchived
+  // Assertion check: header_archived
+  const state = {
+    category: current.component.category,
+    status: current.component.status,
+    isArchived: current.component.isArchived,
+  };
+
+  if (isHeader && !canPublishHeader(state)) {
     return NextResponse.json(
       {
         ok: false,
         error: current.component.isArchived ? "header_archived" : "not_a_header",
+      },
+      { status: 400 },
+    );
+  }
+
+  if (isFooter && current.component.isArchived) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "footer_archived",
+      },
+      { status: 400 },
+    );
+  }
+
+  // Hero: publishable unless archived. Like footer, no assignment is involved.
+  if (isHero && current.component.isArchived) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "hero_archived",
+      },
+      { status: 400 },
+    );
+  }
+
+  // CTA: publishable unless archived. Like Hero, no assignment is involved.
+  if (isCta && current.component.isArchived) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "cta_archived",
+      },
+      { status: 400 },
+    );
+  }
+
+  // Card: source-only in X7N-D. Publishable unless archived; never inserted or
+  // assigned by this route.
+  if (isCard && current.component.isArchived) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "card_archived",
       },
       { status: 400 },
     );

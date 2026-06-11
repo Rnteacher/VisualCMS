@@ -8,7 +8,7 @@ const headingClasses: Record<HeadingWidgetProps["level"], string> = {
 };
 
 const headingStyle = {
-  color: "var(--cms-color-text, #0f172a)",
+  color: "var(--cms-widget-text-color, var(--cms-color-text, #0f172a))",
   fontFamily: "var(--cms-font-heading, 'Heebo', sans-serif)",
 };
 

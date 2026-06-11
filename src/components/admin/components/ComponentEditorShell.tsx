@@ -25,7 +25,8 @@ import {
   getReusableComponentDesignUnitKind,
 } from "@/lib/grid-cms/design-unit-profiles";
 import { he } from "@/lib/i18n/he";
-import { HeaderAssignmentPanel } from "@/components/admin/components/HeaderAssignmentPanel";
+import { DesignUnitAssignmentPanel } from "@/components/admin/components/DesignUnitAssignmentPanel";
+import { DesignUnitPublishPanel } from "@/components/admin/components/DesignUnitPublishPanel";
 import { DesignUnitVisualEditor } from "@/components/admin/pages/visual-editor/shell/DesignUnitVisualEditor";
 import type {
   DesignUnitEditorCapabilities,
@@ -66,6 +67,26 @@ export function ComponentEditorShell({
   const [currentStatus, setCurrentStatus] = useState(status);
   const designUnitKind = getReusableComponentDesignUnitKind(category);
   const isHeader = designUnitKind === "header";
+  const isFooter = designUnitKind === "footer";
+  const isHero = designUnitKind === "hero";
+  const isCta = designUnitKind === "cta";
+  const isCard = designUnitKind === "card";
+  // "Assigned" design units (header/footer) get the assignment panel; Hero/CTA
+  // are inserted (not assigned), while Card is source-only; all get a
+  // publish-only panel instead of assignments.
+  const isAssignedDesignUnit = isHeader || isFooter;
+  const isPublishOnlyDesignUnit = isHero || isCta || isCard;
+  const typeLabel = isHeader
+    ? he.admin.designUnits.typeHeader
+    : isFooter
+      ? he.admin.designUnits.typeFooter
+      : isHero
+        ? he.admin.designUnits.typeHero
+        : isCta
+          ? he.admin.designUnits.typeCta
+          : isCard
+            ? he.admin.designUnits.typeCard
+            : category;
 
   const config: EditorUnitConfig = {
     kind: designUnitKind,
@@ -109,7 +130,7 @@ export function ComponentEditorShell({
       metaLabels={[
         {
           label: componentT.categoryLabel,
-          value: isHeader ? he.admin.designUnits.typeHeader : category,
+          value: typeLabel,
         },
         ...(isHeader
           ? [
@@ -119,16 +140,32 @@ export function ComponentEditorShell({
               },
             ]
           : []),
+        ...(isFooter
+          ? [
+              {
+                label: he.admin.designUnits.footerAssignmentMetaLabel || he.admin.designUnits.headerAssignmentMetaLabel,
+                value: he.admin.designUnits.footerAssignmentAvailable || he.admin.designUnits.headerAssignmentAvailable,
+              },
+            ]
+          : []),
         { label: componentT.versionLabel, value: String(version) },
       ]}
       initialLayout={initialLayout}
       mediaAssets={mediaAssets}
       reusableComponents={reusableComponents}
       unitSettingsPanel={
-        isHeader ? (
-          <HeaderAssignmentPanel
+        isAssignedDesignUnit ? (
+          <DesignUnitAssignmentPanel
             componentId={componentId}
             status={currentStatus}
+            category={isHeader ? "header" : "footer"}
+            onStatusChange={setCurrentStatus}
+          />
+        ) : isPublishOnlyDesignUnit ? (
+          <DesignUnitPublishPanel
+            componentId={componentId}
+            status={currentStatus}
+            kind={isCard ? "card" : isCta ? "cta" : "hero"}
             onStatusChange={setCurrentStatus}
           />
         ) : undefined

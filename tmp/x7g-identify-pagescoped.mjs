@@ -1,0 +1,10 @@
+import { createClient } from "@supabase/supabase-js";
+import fs from "fs"; import path from "path";
+const env={}; fs.readFileSync(path.resolve(process.cwd(),".env.local"),"utf-8").split("\n").forEach(l=>{l=l.trim();if(l&&!l.startsWith("#")){const p=l.split("=");env[p[0].trim()]=p.slice(1).join("=").trim();}});
+const sb=createClient(env.NEXT_PUBLIC_SUPABASE_URL||"http://127.0.0.1:54321",env.SUPABASE_SECRET_KEY);
+const { data: sites } = await sb.from("sites").select("id,slug");
+const site = sites.find(s=>s.slug==="local-site");
+const { data: a } = await sb.from("site_layout_assignments").select("*").eq("site_id",site.id).eq("scope","page").eq("is_active",true);
+const { data: pages } = await sb.from("pages").select("id,slug");
+const slugById=new Map(pages.map(p=>[p.id,p.slug]));
+for (const x of a) console.log(`${x.slot.padEnd(6)} -> page ${slugById.get(x.page_id)||x.page_id} comp=${x.component_id.slice(0,8)} p${x.priority} id=${x.id}`);

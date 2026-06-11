@@ -76,18 +76,35 @@ assertEqual("textAlign / justify", getWidgetStyleClassName({ typography: { textA
 // 8. Colors variables mappings
 assertEqual(
   "colors / backgroundToken",
-  getWidgetInlineStyle({ background: { colorToken: "primary" } }),
-  { backgroundColor: "var(--cms-color-primary)" }
+  getWidgetInlineStyle({ background: { colorToken: "primary" } }) as
+    | Record<string, unknown>
+    | undefined,
+  {
+    backgroundColor: "var(--cms-color-primary)",
+    "--cms-widget-background-color": "var(--cms-color-primary)",
+  }
 );
 assertEqual(
   "colors / textToken",
-  getWidgetInlineStyle({ color: { textToken: "surface" } }),
-  { color: "var(--cms-color-surface)" }
+  getWidgetInlineStyle({ color: { textToken: "surface" } }) as
+    | Record<string, unknown>
+    | undefined,
+  {
+    color: "var(--cms-color-surface)",
+    "--cms-widget-text-color": "var(--cms-color-surface)",
+  }
 );
 assertEqual(
   "colors / combined colors",
-  getWidgetInlineStyle({ background: { colorToken: "background" }, color: { textToken: "text" } }),
-  { backgroundColor: "var(--cms-color-background)", color: "var(--cms-color-text)" }
+  getWidgetInlineStyle({ background: { colorToken: "background" }, color: { textToken: "text" } }) as
+    | Record<string, unknown>
+    | undefined,
+  {
+    backgroundColor: "var(--cms-color-background)",
+    "--cms-widget-background-color": "var(--cms-color-background)",
+    color: "var(--cms-color-text)",
+    "--cms-widget-text-color": "var(--cms-color-text)",
+  }
 );
 
 // 9. Mixed valid combinations
@@ -171,8 +188,12 @@ assertEqual(
   getWidgetInlineStyle({
     typography: { fontToken: "body" },
     color: { textToken: "primary" },
-  }),
-  { color: "var(--cms-color-primary)", fontFamily: "var(--cms-font-body, inherit)" },
+  }) as Record<string, unknown> | undefined,
+  {
+    color: "var(--cms-color-primary)",
+    "--cms-widget-text-color": "var(--cms-color-primary)",
+    fontFamily: "var(--cms-font-body, inherit)",
+  },
 );
 
 // 18. Absent typography fields produce no output

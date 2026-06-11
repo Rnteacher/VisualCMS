@@ -27,6 +27,8 @@ const pageCanvas = getDesignUnitProfile("page").canvas;
 const componentCanvas = getDesignUnitProfile("component").canvas;
 const headerCanvas = getDesignUnitProfile("header").canvas;
 const footerCanvas = getDesignUnitProfile("footer").canvas;
+const ctaCanvas = getDesignUnitProfile("cta").canvas;
+const cardCanvas = getDesignUnitProfile("card").canvas;
 const formCanvas = getDesignUnitProfile("form").canvas;
 
 console.log("editor-canvas-frame assertions");
@@ -64,6 +66,8 @@ check(
 // --- future frames (definitions only; resolved via pure helper) ------------
 const headerDesktop = resolveEditorCanvasFrame(headerCanvas, "desktop");
 const footerDesktop = resolveEditorCanvasFrame(footerCanvas, "desktop");
+const ctaDesktop = resolveEditorCanvasFrame(ctaCanvas, "desktop");
+const cardDesktop = resolveEditorCanvasFrame(cardCanvas, "desktop");
 const formDesktop = resolveEditorCanvasFrame(formCanvas, "desktop");
 check(
   "header-wide-short has a small min height (88) and wide frame",
@@ -72,6 +76,14 @@ check(
 check(
   "footer-wide min height is taller than header",
   footerDesktop.minHeightPx > headerDesktop.minHeightPx,
+);
+check(
+  "cta-band is compact and wider than component-auto",
+  ctaDesktop.maxWidthPx === 1120 && ctaDesktop.minHeightPx === 240,
+);
+check(
+  "card-tile is narrow and compact",
+  cardDesktop.maxWidthPx === 420 && cardDesktop.minHeightPx === 260,
 );
 check(
   "form-narrow has a narrow max width (560)",
@@ -131,12 +143,72 @@ check(
 // --- X7B invariants still hold ---------------------------------------------
 const activeKinds = getActiveDesignUnitKinds().sort();
 check(
-  "active kinds are page + component + header",
+  "active kinds are page + component + header + footer + hero + cta + card",
   JSON.stringify(activeKinds) ===
-    JSON.stringify(["component", "header", "page"]),
+    JSON.stringify(["card", "component", "cta", "footer", "header", "hero", "page"]),
 );
 check("header is active", getDesignUnitProfile("header").active === true);
-for (const kind of ["footer", "form", "template"] as const) {
+check("footer is active", getDesignUnitProfile("footer").active === true);
+check("hero is active", getDesignUnitProfile("hero").active === true);
+check("cta is active", getDesignUnitProfile("cta").active === true);
+check("card is active", getDesignUnitProfile("card").active === true);
+
+// --- hero-band canvas resolves to a wide, tall band (X7I) ------------------
+const heroCanvas = getDesignUnitProfile("hero").canvas;
+check("hero canvas is hero-band", heroCanvas.id === "hero-band");
+const heroDesktop = resolveEditorCanvasFrame(heroCanvas, "desktop");
+check(
+  "hero-band desktop is wide-capped (1280) and tall (minHeight 360)",
+  heroDesktop.maxWidthPx === 1280 && heroDesktop.minHeightPx === 360,
+);
+const heroTablet = resolveEditorCanvasFrame(heroCanvas, "tablet");
+check(
+  "hero-band tablet uses the 768 device cap (smaller than the 1280 profile cap)",
+  heroTablet.maxWidthPx === 768,
+);
+const heroMobile = resolveEditorCanvasFrame(heroCanvas, "mobile");
+check("hero-band mobile uses the 390 device cap", heroMobile.maxWidthPx === 390);
+
+// --- cta-band canvas resolves to a compact CTA band (X7J) ------------------
+check("cta canvas is cta-band", ctaCanvas.id === "cta-band");
+check(
+  "cta-band desktop is shorter and narrower than hero-band",
+  ctaDesktop.maxWidthPx !== null &&
+    heroDesktop.maxWidthPx !== null &&
+    ctaDesktop.maxWidthPx < heroDesktop.maxWidthPx &&
+    ctaDesktop.minHeightPx < heroDesktop.minHeightPx,
+);
+check(
+  "cta-band desktop differs from component-auto",
+  ctaDesktop.maxWidthPx !== componentDesktop.maxWidthPx &&
+    ctaDesktop.minHeightPx !== componentDesktop.minHeightPx,
+);
+check(
+  "cta-band tablet uses the 768 device cap",
+  resolveEditorCanvasFrame(ctaCanvas, "tablet").maxWidthPx === 768,
+);
+check(
+  "cta-band mobile uses the 390 device cap",
+  resolveEditorCanvasFrame(ctaCanvas, "mobile").maxWidthPx === 390,
+);
+
+// --- card-tile canvas resolves to a narrow source tile (X7N-D) -------------
+check("card canvas is card-tile", cardCanvas.id === "card-tile");
+check(
+  "card-tile desktop is narrower than component-auto",
+  cardDesktop.maxWidthPx !== null &&
+    componentDesktop.maxWidthPx !== null &&
+    cardDesktop.maxWidthPx < componentDesktop.maxWidthPx,
+);
+check(
+  "card-tile tablet uses the 420 profile cap",
+  resolveEditorCanvasFrame(cardCanvas, "tablet").maxWidthPx === 420,
+);
+check(
+  "card-tile mobile uses the 390 device cap",
+  resolveEditorCanvasFrame(cardCanvas, "mobile").maxWidthPx === 390,
+);
+for (const kind of ["form", "template"] as const) {
   check(`${kind} remains inactive`, getDesignUnitProfile(kind).active === false);
 }
 check(

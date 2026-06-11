@@ -15,30 +15,72 @@ import type { WidgetPartialProps } from "@/lib/grid-cms/editor-utils";
 import type { ActiveEntryContext } from "./bindings/WidgetPropBindingPanel";
 import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import type {
+  AccordionWidgetProps,
+  AnchorMenuWidgetProps,
+  BadgeWidgetProps,
   ButtonWidgetProps,
+  CardsGridWidgetProps,
   CardsWidgetProps,
   ComponentInstanceWidgetProps,
   CtaWidgetProps,
+  DividerWidgetProps,
   DynamicFieldWidgetProps,
+  EmbedWidgetProps,
+  FaqWidgetProps,
+  FeatureListWidgetProps,
+  GalleryWidgetProps,
+  GridSection,
+  LogoStripWidgetProps,
+  ListWidgetProps,
+  MapWidgetProps,
+  SocialLinksWidgetProps,
+  StatsWidgetProps,
+  TableWidgetProps,
+  TestimonialWidgetProps,
+  TimelineWidgetProps,
   HeadingWidgetProps,
   HeroWidgetProps,
   ImageWidgetProps,
+  IconWidgetProps,
   NavWidgetProps,
   RichTextWidgetProps,
+  TabsWidgetProps,
   TextWidgetProps,
+  VideoWidgetProps,
   WidgetInstance,
 } from "@/lib/grid-cms/schema";
+import { AccordionContentEditor } from "./widget-editors/AccordionContentEditor";
+import { AnchorMenuContentEditor } from "./widget-editors/AnchorMenuContentEditor";
+import { BadgeContentEditor } from "./widget-editors/BadgeContentEditor";
 import { ButtonContentEditor } from "./widget-editors/ButtonContentEditor";
 import { CardsContentEditor } from "./widget-editors/CardsContentEditor";
+import { CardsGridContentEditor } from "./widget-editors/CardsGridContentEditor";
 import { ComponentInstanceContentEditor } from "./widget-editors/ComponentInstanceContentEditor";
 import { CtaContentEditor } from "./widget-editors/CtaContentEditor";
+import { DividerContentEditor } from "./widget-editors/DividerContentEditor";
 import { DynamicFieldContentEditor } from "./widget-editors/DynamicFieldContentEditor";
+import { EmbedContentEditor } from "./widget-editors/EmbedContentEditor";
+import { GalleryContentEditor } from "./widget-editors/GalleryContentEditor";
+import { SocialLinksContentEditor } from "./widget-editors/SocialLinksContentEditor";
+import { StatsContentEditor } from "./widget-editors/StatsContentEditor";
+import { LogoStripContentEditor } from "./widget-editors/LogoStripContentEditor";
+import { ListContentEditor } from "./widget-editors/ListContentEditor";
+import { TestimonialContentEditor } from "./widget-editors/TestimonialContentEditor";
+import { FeatureListContentEditor } from "./widget-editors/FeatureListContentEditor";
+import { FaqContentEditor } from "./widget-editors/FaqContentEditor";
+import { TimelineContentEditor } from "./widget-editors/TimelineContentEditor";
+import { MapContentEditor } from "./widget-editors/MapContentEditor";
+import { TableContentEditor } from "./widget-editors/TableContentEditor";
 import { HeadingContentEditor } from "./widget-editors/HeadingContentEditor";
 import { HeroContentEditor } from "./widget-editors/HeroContentEditor";
+import { IconContentEditor } from "./widget-editors/IconContentEditor";
 import { ImageContentEditor } from "./widget-editors/ImageContentEditor";
 import { NavContentEditor } from "./widget-editors/NavContentEditor";
 import { RichTextContentEditor } from "./widget-editors/RichTextContentEditor";
+import { SpacerContentEditor } from "./widget-editors/SpacerContentEditor";
+import { TabsContentEditor } from "./widget-editors/TabsContentEditor";
 import { TextContentEditor } from "./widget-editors/TextContentEditor";
+import { VideoContentEditor } from "./widget-editors/VideoContentEditor";
 
 type Props = {
   widget: WidgetInstance;
@@ -59,6 +101,15 @@ type Props = {
   activeEntryContext?: ActiveEntryContext;
   /** Resolved reusable components, when available in the current editor. */
   reusableComponents?: ReusableComponentMap;
+  /** Enters the focused nested-panel editor for a container widget (X7L-B). */
+  onEnterNestedPanelEdit?: (containerWidgetId: string, panelId: string) => void;
+  /** Live-resolves a picked CardsGrid linked Card source into preview (X7N-F). */
+  onResolveLinkedCardSource?: (componentId: string) => void;
+  /** Creates/converts a Card source for a CardsGrid slot, returns its id (X7N-H). */
+  onCreateCardSource?: (input?: {
+    layout?: GridSection[];
+    name?: string;
+  }) => Promise<{ ok: true; componentId: string } | { ok: false }>;
 };
 
 export function WidgetPropsEditor({
@@ -68,6 +119,9 @@ export function WidgetPropsEditor({
   pageSlug,
   activeEntryContext,
   reusableComponents,
+  onEnterNestedPanelEdit,
+  onResolveLinkedCardSource,
+  onCreateCardSource,
 }: Props) {
   switch (widget.type) {
     case "hero":
@@ -92,6 +146,111 @@ export function WidgetPropsEditor({
       return (
         <ImageContentEditor
           props={widget.props as ImageWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "video":
+      return (
+        <VideoContentEditor
+          props={widget.props as VideoWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "embed":
+      return (
+        <EmbedContentEditor
+          props={widget.props as EmbedWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "gallery":
+      return (
+        <GalleryContentEditor
+          props={widget.props as GalleryWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "socialLinks":
+      return (
+        <SocialLinksContentEditor
+          props={widget.props as SocialLinksWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "stats":
+      return (
+        <StatsContentEditor
+          props={widget.props as StatsWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "logoStrip":
+      return (
+        <LogoStripContentEditor
+          props={widget.props as LogoStripWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "testimonial":
+      return (
+        <TestimonialContentEditor
+          props={widget.props as TestimonialWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "featureList":
+      return (
+        <FeatureListContentEditor
+          props={widget.props as FeatureListWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "faq":
+      return (
+        <FaqContentEditor
+          props={widget.props as FaqWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "timeline":
+      return (
+        <TimelineContentEditor
+          props={widget.props as TimelineWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "map":
+      return (
+        <MapContentEditor
+          props={widget.props as MapWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "table":
+      return (
+        <TableContentEditor
+          props={widget.props as TableWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "list":
+      return (
+        <ListContentEditor
+          props={widget.props as ListWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "anchorMenu":
+      return (
+        <AnchorMenuContentEditor
+          props={widget.props as AnchorMenuWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "badge":
+      return (
+        <BadgeContentEditor
+          props={widget.props as BadgeWidgetProps}
           onChange={(next) => onChange(next)}
         />
       );
@@ -123,6 +282,42 @@ export function WidgetPropsEditor({
           onChange={(next) => onChange(next)}
         />
       );
+    case "divider":
+      return (
+        <DividerContentEditor
+          props={widget.props as DividerWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "spacer":
+      // X7K-Fix: Spacer has no inspector props — height is controlled by
+      // resizing the widget frame in the editor (grid rowSpan).
+      return <SpacerContentEditor />;
+    case "tabs":
+      return (
+        <TabsContentEditor
+          props={widget.props as TabsWidgetProps}
+          onChange={(next) => onChange(next)}
+          widgetId={widget.id}
+          onEnterNestedPanelEdit={onEnterNestedPanelEdit}
+        />
+      );
+    case "accordion":
+      return (
+        <AccordionContentEditor
+          props={widget.props as AccordionWidgetProps}
+          onChange={(next) => onChange(next)}
+          widgetId={widget.id}
+          onEnterNestedPanelEdit={onEnterNestedPanelEdit}
+        />
+      );
+    case "icon":
+      return (
+        <IconContentEditor
+          props={widget.props as IconWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
     case "dynamicField":
       return (
         <DynamicFieldContentEditor
@@ -146,6 +341,18 @@ export function WidgetPropsEditor({
         <CardsContentEditor
           props={widget.props as CardsWidgetProps}
           onChange={(next) => onChange(next)}
+        />
+      );
+    case "cardsGrid":
+      return (
+        <CardsGridContentEditor
+          props={widget.props as CardsGridWidgetProps}
+          onChange={(next) => onChange(next)}
+          widgetId={widget.id}
+          onEnterNestedPanelEdit={onEnterNestedPanelEdit}
+          reusableComponents={reusableComponents}
+          onResolveSource={onResolveLinkedCardSource}
+          onCreateSource={onCreateCardSource}
         />
       );
     case "componentInstance": {

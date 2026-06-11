@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Visual CMS — עורך ויזואלי</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700;800&display=swap" />
+  <style>
+    html, body, #root { height: 100%; margin: 0; }
+    body { font-family: 'Heebo', system-ui, sans-serif; background: #f0eee9; color: #0f172a; -webkit-font-smoothing: antialiased; }
+    * { box-sizing: border-box; }
+    button { font: inherit; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <template id="__bundler_thumbnail" data-bg-color="#f0eee9">
+    <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+      <rect x="80" y="120" width="1040" height="560" rx="24" fill="#ffffff" stroke="#e5e7eb" stroke-width="3"/>
+      <rect x="80" y="120" width="1040" height="56" rx="24" fill="#ffffff"/>
+      <rect x="80" y="172" width="1040" height="3" fill="#e5e7eb"/>
+      <rect x="110" y="140" width="48" height="18" rx="4" fill="#6366f1"/>
+      <rect x="170" y="142" width="120" height="14" rx="3" fill="#0f172a"/>
+      <rect x="920" y="140" width="80" height="20" rx="5" fill="#eef2ff"/>
+      <rect x="1010" y="140" width="80" height="20" rx="5" fill="#6366f1"/>
+      <rect x="860" y="200" width="260" height="480" rx="0" fill="#fafafa" stroke="#e5e7eb" stroke-width="2"/>
+      <rect x="880" y="230" width="80" height="10" rx="3" fill="#0f172a"/>
+      <rect x="880" y="260" width="220" height="32" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+      <g>
+        <rect x="880" y="310" width="65" height="55" rx="6" fill="#eef2ff" stroke="#6366f1"/>
+        <rect x="955" y="310" width="65" height="55" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+        <rect x="1030" y="310" width="65" height="55" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+        <rect x="880" y="375" width="65" height="55" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+        <rect x="955" y="375" width="65" height="55" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+        <rect x="1030" y="375" width="65" height="55" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+      </g>
+      <rect x="80" y="200" width="240" height="480" rx="0" fill="#ffffff" stroke="#e5e7eb" stroke-width="2"/>
+      <rect x="100" y="230" width="60" height="10" rx="3" fill="#0f172a"/>
+      <rect x="100" y="260" width="200" height="24" rx="4" fill="#eef2ff"/>
+      <rect x="100" y="295" width="200" height="20" rx="4" fill="#f3f4f6"/>
+      <rect x="100" y="325" width="200" height="20" rx="4" fill="#f3f4f6"/>
+      <rect x="320" y="200" width="540" height="380" fill="#fff" stroke="#e5e7eb" stroke-width="2"/>
+      <rect x="360" y="240" width="120" height="14" rx="3" fill="#6366f1"/>
+      <rect x="360" y="270" width="320" height="28" rx="4" fill="#0f172a"/>
+      <rect x="360" y="305" width="240" height="28" rx="4" fill="#0f172a"/>
+      <rect x="360" y="350" width="280" height="10" rx="3" fill="#94a3b8"/>
+      <rect x="360" y="368" width="220" height="10" rx="3" fill="#94a3b8"/>
+      <rect x="360" y="405" width="100" height="36" rx="6" fill="#6366f1"/>
+      <rect x="700" y="240" width="120" height="210" rx="8" fill="#eef2ff" stroke="#c7d2fe"/>
+      <rect x="320" y="580" width="540" height="100" fill="#fff" stroke="#e5e7eb" stroke-width="2"/>
+      <g>
+        <rect x="340" y="600" width="80" height="60" rx="6" fill="#fff" stroke="#6366f1" stroke-width="2.5"/>
+        <rect x="430" y="600" width="80" height="60" rx="6" fill="#fff" stroke="#e5e7eb"/>
+        <rect x="520" y="600" width="80" height="60" rx="6" fill="#fff" stroke="#e5e7eb"/>
+        <rect x="610" y="600" width="80" height="60" rx="6" fill="#fff" stroke="#e5e7eb"/>
+        <rect x="700" y="600" width="80" height="60" rx="6" fill="#fff" stroke="#e5e7eb"/>
+      </g>
+    </svg>
+  </template>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <script type="text/babel" src="design-canvas.jsx"></script>
+  <script type="text/babel" src="icons.jsx"></script>
+  <script type="text/babel" src="editor-data.jsx"></script>
+  <script type="text/babel" src="school-canvas.jsx"></script>
+  <script type="text/babel" src="editor-chrome.jsx"></script>
+  <script type="text/babel" src="editor-panels.jsx"></script>
+  <script type="text/babel" src="editor.jsx"></script>
+  <script type="text/babel" src="app.jsx"></script>
+</body>
+</html>

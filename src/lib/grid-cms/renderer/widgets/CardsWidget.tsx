@@ -35,12 +35,12 @@ function safeCardHref(raw: string | undefined): string | undefined {
 // ---------------------------------------------------------------------------
 
 const sectionTitleStyle = {
-  color: "var(--cms-color-text, #0f172a)",
+  color: "var(--cms-widget-text-color, var(--cms-color-text, #0f172a))",
   fontFamily: "var(--cms-font-heading, 'Heebo', sans-serif)",
 };
 
 const introStyle = {
-  color: "var(--cms-color-muted-text, #475569)",
+  color: "var(--cms-widget-text-color, var(--cms-color-muted-text, #475569))",
   fontFamily: "var(--cms-font-body, 'Heebo', sans-serif)",
 };
 
@@ -56,12 +56,12 @@ const cardAccentStyle = {
 };
 
 const cardTitleStyle = {
-  color: "var(--cms-color-text, #0f172a)",
+  color: "var(--cms-widget-text-color, var(--cms-color-text, #0f172a))",
   fontFamily: "var(--cms-font-heading, 'Heebo', sans-serif)",
 };
 
 const cardTextStyle = {
-  color: "var(--cms-color-muted-text, #475569)",
+  color: "var(--cms-widget-text-color, var(--cms-color-muted-text, #475569))",
   fontFamily: "var(--cms-font-body, 'Heebo', sans-serif)",
 };
 

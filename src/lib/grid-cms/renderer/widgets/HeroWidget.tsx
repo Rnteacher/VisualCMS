@@ -7,14 +7,17 @@ export function HeroWidget({ props }: { props: HeroWidgetProps }) {
   const cardStyle = {
     backgroundColor: "var(--cms-color-surface, #ffffff)",
     borderColor: "var(--cms-color-border, #e5e5e5)",
-    color: "var(--cms-color-text, #0f172a)",
+    color: "var(--cms-widget-text-color, var(--cms-color-text, #0f172a))",
   };
   const headingStyle = {
+    color: "var(--cms-widget-text-color, var(--cms-color-text, #0f172a))",
     fontFamily: "var(--cms-font-heading, 'Heebo', sans-serif)",
   };
-  const subheadingStyle = hasBackground
-    ? undefined
-    : { color: "var(--cms-color-muted-text, var(--cms-color-muted, #64748b))" };
+  const subheadingStyle = {
+    color: hasBackground
+      ? "var(--cms-widget-text-color, currentColor)"
+      : "var(--cms-widget-text-color, var(--cms-color-muted-text, var(--cms-color-muted, #64748b)))",
+  };
 
   return (
     <div

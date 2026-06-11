@@ -34,10 +34,10 @@ body {
 
 .cms-themed-button {
   /* Default / filled — applies when ThemeVariables wrapper is absent */
-  background-color: var(--cms-color-primary, #2563eb);
+  background-color: var(--cms-widget-background-color, var(--cms-color-primary, #2563eb));
   border: 1px solid transparent;
   border-radius: var(--cms-btn-radius, 0.75rem);
-  color: var(--cms-color-surface, #ffffff);
+  color: var(--cms-widget-text-color, var(--cms-color-surface, #ffffff));
   text-decoration: none;
   transition: opacity 150ms ease, background-color 150ms ease,
     color 150ms ease, border-color 150ms ease;
@@ -48,19 +48,19 @@ body {
 }
 
 [data-cms-button-style="filled"] .cms-themed-button {
-  background-color: var(--cms-color-primary, #2563eb);
+  background-color: var(--cms-widget-background-color, var(--cms-color-primary, #2563eb));
   border: 1px solid transparent;
-  color: var(--cms-color-surface, #ffffff);
+  color: var(--cms-widget-text-color, var(--cms-color-surface, #ffffff));
 }
 
 [data-cms-button-style="outline"] .cms-themed-button {
   background-color: transparent;
   border: 1px solid var(--cms-color-primary, #2563eb);
-  color: var(--cms-color-primary, #2563eb);
+  color: var(--cms-widget-text-color, var(--cms-color-primary, #2563eb));
 }
 
 [data-cms-button-style="ghost"] .cms-themed-button {
   background-color: transparent;
   border: 1px solid transparent;
-  color: var(--cms-color-primary, #2563eb);
+  color: var(--cms-widget-text-color, var(--cms-color-primary, #2563eb));
 }

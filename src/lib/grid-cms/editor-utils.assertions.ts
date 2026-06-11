@@ -482,6 +482,14 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
   assertEqual("text default rowSpan", widgetRegistry.text.defaultPlacement.rowSpan, 3);
   assertEqual("button default colSpan", widgetRegistry.button.defaultPlacement.colSpan, 3);
   assertEqual("button default rowSpan", widgetRegistry.button.defaultPlacement.rowSpan, 2);
+  assertEqual("divider default colSpan", widgetRegistry.divider.defaultPlacement.colSpan, 12);
+  assertEqual("divider default rowSpan", widgetRegistry.divider.defaultPlacement.rowSpan, 1);
+  assertEqual("spacer default colSpan", widgetRegistry.spacer.defaultPlacement.colSpan, 12);
+  // X7K-Fix: Spacer is frame-size-driven; default rowSpan 2 gives visible,
+  // resizable starting space (the author controls final height in the editor).
+  assertEqual("spacer default rowSpan", widgetRegistry.spacer.defaultPlacement.rowSpan, 2);
+  assertEqual("icon default colSpan", widgetRegistry.icon.defaultPlacement.colSpan, 2);
+  assertEqual("icon default rowSpan", widgetRegistry.icon.defaultPlacement.rowSpan, 2);
   assertEqual("dynamicField default colSpan", widgetRegistry.dynamicField.defaultPlacement.colSpan, 6);
   assertEqual("dynamicField default rowSpan", widgetRegistry.dynamicField.defaultPlacement.rowSpan, 2);
   assertEqual("nav default colSpan", widgetRegistry.nav.defaultPlacement.colSpan, 12);

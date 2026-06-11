@@ -6,11 +6,11 @@ import { DEFAULT_HEADER_ASSIGNMENT_PRIORITY } from "@/lib/grid-cms/header-assign
 import { canAssignHeader } from "@/lib/grid-cms/header-lifecycle-rules";
 import { he } from "@/lib/i18n/he";
 
-type HeaderAssignmentScope = "all" | "page";
+type AssignmentScope = "all" | "page";
 
 type Assignment = {
   id: string;
-  scope: HeaderAssignmentScope | "route_base" | "content_type";
+  scope: AssignmentScope | "route_base" | "content_type";
   pageId?: string;
   routeBase?: string;
   contentTypeId?: string;
@@ -34,22 +34,22 @@ type FetchState =
 type SaveState = "idle" | "saving" | "saved" | "error";
 type PublishState = "idle" | "publishing" | "published" | "error";
 
-const t = he.admin.designUnits.headerAssignments;
-
-export function HeaderAssignmentPanel({
+export function DesignUnitAssignmentPanel({
   componentId,
   status,
+  category,
   onStatusChange,
 }: {
   componentId: string;
   status: string;
+  category: "header" | "footer";
   onStatusChange?: (status: string) => void;
 }) {
   const [currentStatus, setCurrentStatus] = useState(status);
   const [fetchState, setFetchState] = useState<FetchState>({
     phase: "loading",
   });
-  const [scope, setScope] = useState<HeaderAssignmentScope>("page");
+  const [scope, setScope] = useState<AssignmentScope>("page");
   const [pageId, setPageId] = useState("");
   const [priority, setPriority] = useState(String(DEFAULT_HEADER_ASSIGNMENT_PRIORITY));
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -57,6 +57,10 @@ export function HeaderAssignmentPanel({
   const [publishState, setPublishState] = useState<PublishState>("idle");
   const [publishError, setPublishError] = useState<string | null>(null);
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+
+  const t = category === "header"
+    ? he.admin.designUnits.headerAssignments
+    : (he.admin.designUnits as any).footerAssignments;
 
   const isArchived = currentStatus === "archived";
   const isPublished = canAssignHeader({
@@ -220,6 +224,30 @@ export function HeaderAssignmentPanel({
           ? t.saveFailed
           : t.createButton;
 
+  function mapError(error?: string): string {
+    switch (error) {
+      case "header_not_published":
+      case "footer_not_published":
+        return t.errorNotPublished;
+      case "header_archived":
+      case "footer_archived":
+        return t.errorArchived;
+      case "not_a_header":
+      case "not_a_footer":
+        return t.errorNotHeader || (t as any).errorNotFooter;
+      case "invalid_scope":
+        return t.errorInvalidScope;
+      case "invalid_priority":
+        return t.errorInvalidPriority;
+      case "invalid_target":
+        return t.errorInvalidTarget;
+      case "assignment_not_found":
+        return t.errorAssignmentNotFound;
+      default:
+        return t.errorUnknown;
+    }
+  }
+
   return (
     <section className="space-y-3 rounded-lg border border-emerald-100 bg-emerald-50/40 p-3">
       <div>
@@ -302,7 +330,7 @@ export function HeaderAssignmentPanel({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-[11.5px] font-semibold text-slate-800">
-                          {scopeLabel(assignment, pagesById)}
+                          {scopeLabel(assignment, pagesById, t)}
                         </p>
                         <p className="mt-0.5 text-[10.5px] text-slate-400">
                           {t.priorityLabel}: {assignment.priority}
@@ -336,7 +364,7 @@ export function HeaderAssignmentPanel({
                   {t.slotLabel}
                 </span>
                 <input
-                  value={t.slotHeader}
+                  value={category === "header" ? t.slotHeader : (t as any).slotFooter}
                   readOnly
                   className={inputClass}
                   dir="ltr"
@@ -350,7 +378,7 @@ export function HeaderAssignmentPanel({
                 <select
                   value={scope}
                   onChange={(event) => {
-                    setScope(event.target.value as HeaderAssignmentScope);
+                    setScope(event.target.value as AssignmentScope);
                     setSaveState("idle");
                     setSaveError(null);
                   }}
@@ -369,9 +397,9 @@ export function HeaderAssignmentPanel({
                   <select
                     value={pageId}
                     onChange={(event) => {
-                      setPageId(event.target.value);
-                      setSaveState("idle");
-                      setSaveError(null);
+                       setPageId(event.target.value);
+                       setSaveState("idle");
+                       setSaveError(null);
                     }}
                     disabled={!hasPages}
                     className={inputClass}
@@ -440,6 +468,7 @@ const inputClass =
 function scopeLabel(
   assignment: Assignment,
   pagesById: Map<string, PageOption>,
+  t: any,
 ): string {
   if (assignment.scope === "all") return t.targetAll;
   if (assignment.scope === "page" && assignment.pageId) {
@@ -453,27 +482,6 @@ function scopeLabel(
     return `${t.targetContentType}: ${assignment.contentTypeId}`;
   }
   return t.targetUnknown;
-}
-
-function mapError(error?: string): string {
-  switch (error) {
-    case "header_not_published":
-      return t.errorNotPublished;
-    case "header_archived":
-      return t.errorArchived;
-    case "not_a_header":
-      return t.errorNotHeader;
-    case "invalid_scope":
-      return t.errorInvalidScope;
-    case "invalid_priority":
-      return t.errorInvalidPriority;
-    case "invalid_target":
-      return t.errorInvalidTarget;
-    case "assignment_not_found":
-      return t.errorAssignmentNotFound;
-    default:
-      return t.errorUnknown;
-  }
 }
 
 function statusLabel(status: string): string {

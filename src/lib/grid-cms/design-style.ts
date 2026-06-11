@@ -125,6 +125,7 @@ export type DesignBorderWidthToken =
   (typeof DESIGN_BORDER_WIDTH_TOKENS)[number];
 
 export const DESIGN_BORDER_STYLE_TOKENS = [
+  "none",
   "solid",
   "dashed",
   "dotted",
@@ -142,6 +143,75 @@ export const DESIGN_WIDTH_BEHAVIOR_TOKENS = [
 
 export type DesignWidthBehaviorToken =
   (typeof DESIGN_WIDTH_BEHAVIOR_TOKENS)[number];
+
+export type DesignColorValue =
+  | { kind: "token"; token: DesignColorToken }
+  | { kind: "custom"; hex: string };
+
+export type DesignFontFamilyValue =
+  | DesignFontToken
+  | { kind: "custom"; value: string };
+
+export type DesignTypographySizeValue =
+  | DesignTypographySizeToken
+  | { kind: "custom"; px: number };
+
+export type DesignLineHeightValue =
+  | DesignLineHeightToken
+  | { kind: "custom"; value: number };
+
+export type DesignBorder = {
+  width?: DesignBorderWidthToken | number;
+  colorToken?: DesignColorToken;
+  color?: DesignColorValue;
+  style?: DesignBorderStyleToken;
+  radius?: DesignRadiusToken | number;
+};
+
+export type DesignBoxShadow = {
+  enabled?: boolean;
+  offsetX?: number;
+  offsetY?: number;
+  blur?: number;
+  spread?: number;
+  color?: DesignColorValue;
+  opacity?: number;
+  preset?: DesignShadowToken;
+};
+
+export type DesignTextShadow = {
+  enabled?: boolean;
+  offsetX?: number;
+  offsetY?: number;
+  blur?: number;
+  color?: DesignColorValue;
+  opacity?: number;
+};
+
+export const DESIGN_BORDER_WIDTH_MIN = 0;
+export const DESIGN_BORDER_WIDTH_MAX = 12;
+export const DESIGN_RADIUS_PX_MIN = 0;
+export const DESIGN_RADIUS_PX_MAX = 120;
+export const DESIGN_FONT_SIZE_PX_MIN = 8;
+export const DESIGN_FONT_SIZE_PX_MAX = 96;
+export const DESIGN_FONT_WEIGHT_MIN = 100;
+export const DESIGN_FONT_WEIGHT_MAX = 900;
+export const DESIGN_LINE_HEIGHT_MIN = 0.8;
+export const DESIGN_LINE_HEIGHT_MAX = 3;
+export const DESIGN_LETTER_SPACING_MIN = -5;
+export const DESIGN_LETTER_SPACING_MAX = 20;
+export const DESIGN_BOX_SHADOW_OFFSET_MIN = -100;
+export const DESIGN_BOX_SHADOW_OFFSET_MAX = 100;
+export const DESIGN_BOX_SHADOW_BLUR_MIN = 0;
+export const DESIGN_BOX_SHADOW_BLUR_MAX = 160;
+export const DESIGN_BOX_SHADOW_SPREAD_MIN = -80;
+export const DESIGN_BOX_SHADOW_SPREAD_MAX = 80;
+export const DESIGN_TEXT_SHADOW_OFFSET_MIN = -50;
+export const DESIGN_TEXT_SHADOW_OFFSET_MAX = 50;
+export const DESIGN_TEXT_SHADOW_BLUR_MIN = 0;
+export const DESIGN_TEXT_SHADOW_BLUR_MAX = 80;
+export const DESIGN_OPACITY_MIN = 0;
+export const DESIGN_OPACITY_MAX = 100;
 
 // ---------------------------------------------------------------------------
 // Numeric box spacing (Elementor-like) — Phase X8H
@@ -199,26 +269,30 @@ export type DesignStyle = {
   /** Numeric (px) box spacing — Elementor-like padding controls (X8H). */
   spacingBox?: DesignSpacingBox;
   background?: {
+    color?: DesignColorValue;
+    /** Legacy X8I-A token field. Normalized/rendered alongside `color`. */
     colorToken?: DesignColorToken;
   };
   typography?: {
+    fontFamily?: DesignFontFamilyValue;
+    fontSize?: DesignTypographySizeValue;
     fontToken?: DesignFontToken;
-    size?: DesignTypographySizeToken;
-    weight?: DesignFontWeightToken;
-    lineHeight?: DesignLineHeightToken;
+    size?: DesignTypographySizeValue;
+    weight?: DesignFontWeightToken | number;
+    lineHeight?: DesignLineHeightValue;
+    letterSpacing?: number;
     textAlign?: DesignTextAlignToken;
   };
   color?: {
+    text?: DesignColorValue;
+    /** Legacy X8I-A token field. Normalized/rendered alongside `text`. */
     textToken?: DesignColorToken;
+    link?: DesignColorValue;
     linkToken?: DesignColorToken;
   };
-  border?: {
-    width?: DesignBorderWidthToken;
-    colorToken?: DesignColorToken;
-    style?: DesignBorderStyleToken;
-    radius?: DesignRadiusToken;
-  };
-  shadow?: DesignShadowToken;
+  border?: DesignBorder;
+  shadow?: DesignShadowToken | DesignBoxShadow;
+  textShadow?: DesignTextShadow;
   alignment?: {
     horizontal?: DesignHorizontalAlignToken;
     vertical?: DesignVerticalAlignToken;
@@ -270,27 +344,12 @@ export function normalizeDesignStyle(value: unknown): DesignStyle | undefined {
     gap: DESIGN_SPACING_TOKENS,
   });
   const spacingBox = normalizeDesignSpacingBox(value.spacingBox);
-  const background = normalizeGroup(value.background, {
-    colorToken: DESIGN_COLOR_TOKENS,
-  });
-  const typography = normalizeGroup(value.typography, {
-    fontToken: DESIGN_FONT_TOKENS,
-    size: DESIGN_TYPOGRAPHY_SIZE_TOKENS,
-    weight: DESIGN_FONT_WEIGHT_TOKENS,
-    lineHeight: DESIGN_LINE_HEIGHT_TOKENS,
-    textAlign: DESIGN_TEXT_ALIGN_TOKENS,
-  });
-  const color = normalizeGroup(value.color, {
-    textToken: DESIGN_COLOR_TOKENS,
-    linkToken: DESIGN_COLOR_TOKENS,
-  });
-  const border = normalizeGroup(value.border, {
-    width: DESIGN_BORDER_WIDTH_TOKENS,
-    colorToken: DESIGN_COLOR_TOKENS,
-    style: DESIGN_BORDER_STYLE_TOKENS,
-    radius: DESIGN_RADIUS_TOKENS,
-  });
-  const shadow = normalizeToken(value.shadow, DESIGN_SHADOW_TOKENS);
+  const background = normalizeBackground(value.background);
+  const typography = normalizeTypography(value.typography);
+  const color = normalizeColorGroup(value.color);
+  const border = normalizeDesignBorder(value.border);
+  const shadow = normalizeDesignShadow(value.shadow);
+  const textShadow = normalizeDesignTextShadow(value.textShadow);
   const alignment = normalizeGroup(value.alignment, {
     horizontal: DESIGN_HORIZONTAL_ALIGN_TOKENS,
     vertical: DESIGN_VERTICAL_ALIGN_TOKENS,
@@ -305,6 +364,7 @@ export function normalizeDesignStyle(value: unknown): DesignStyle | undefined {
     color,
     border,
     shadow,
+    textShadow,
     alignment,
   });
 }
@@ -352,6 +412,243 @@ export function normalizeDesignSpacingBox(
   if (!isRecord(value)) return undefined;
   const padding = normalizeDesignBoxSpacing(value.padding);
   return emptyToUndefined({ padding });
+}
+
+export function normalizeDesignHexColor(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  const short = /^#([0-9a-fA-F]{3})$/.exec(trimmed);
+  if (short) {
+    return `#${short[1]!
+      .split("")
+      .map((char) => `${char}${char}`)
+      .join("")
+      .toLowerCase()}`;
+  }
+  const long = /^#([0-9a-fA-F]{6})$/.exec(trimmed);
+  return long ? `#${long[1]!.toLowerCase()}` : undefined;
+}
+
+export function normalizeDesignColorValue(
+  value: unknown,
+): DesignColorValue | undefined {
+  if (!isRecord(value)) return undefined;
+
+  if (value.kind === "token") {
+    const token = normalizeToken(value.token, DESIGN_COLOR_TOKENS);
+    return token ? { kind: "token", token } : undefined;
+  }
+
+  if (value.kind === "custom") {
+    const hex = normalizeDesignHexColor(value.hex);
+    return hex ? { kind: "custom", hex } : undefined;
+  }
+
+  return undefined;
+}
+
+function normalizeBackground(value: unknown): DesignStyle["background"] | undefined {
+  if (!isRecord(value)) return undefined;
+  const color = normalizeDesignColorValue(value.color);
+  const colorToken = normalizeToken(value.colorToken, DESIGN_COLOR_TOKENS);
+  return emptyToUndefined({ color, colorToken });
+}
+
+function normalizeColorGroup(value: unknown): DesignStyle["color"] | undefined {
+  if (!isRecord(value)) return undefined;
+  const text = normalizeDesignColorValue(value.text);
+  const textToken = normalizeToken(value.textToken, DESIGN_COLOR_TOKENS);
+  const link = normalizeDesignColorValue(value.link);
+  const linkToken = normalizeToken(value.linkToken, DESIGN_COLOR_TOKENS);
+  return emptyToUndefined({ text, textToken, link, linkToken });
+}
+
+function normalizeTypography(value: unknown): DesignStyle["typography"] | undefined {
+  if (!isRecord(value)) return undefined;
+
+  const fontFamily = normalizeDesignFontFamilyValue(value.fontFamily);
+  const fontToken = normalizeToken(value.fontToken, DESIGN_FONT_TOKENS);
+  const fontSize = normalizeDesignTypographySizeValue(value.fontSize);
+  const size = normalizeDesignTypographySizeValue(value.size);
+  const weight = normalizeDesignFontWeightValue(value.weight);
+  const lineHeight = normalizeDesignLineHeightValue(value.lineHeight);
+  const letterSpacing = normalizeBoundedNumber(
+    value.letterSpacing,
+    DESIGN_LETTER_SPACING_MIN,
+    DESIGN_LETTER_SPACING_MAX,
+    1,
+  );
+  const textAlign = normalizeToken(value.textAlign, DESIGN_TEXT_ALIGN_TOKENS);
+
+  return emptyToUndefined({
+    fontFamily,
+    fontSize,
+    fontToken,
+    size,
+    weight,
+    lineHeight,
+    letterSpacing,
+    textAlign,
+  });
+}
+
+function normalizeDesignFontFamilyValue(
+  value: unknown,
+): DesignFontFamilyValue | undefined {
+  const token = normalizeToken(value, DESIGN_FONT_TOKENS);
+  if (token) return token;
+
+  if (!isRecord(value) || value.kind !== "custom") return undefined;
+  if (typeof value.value !== "string") return undefined;
+  const names = value.value
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => /^[A-Za-z0-9 _-]{1,60}$/.test(part))
+    .slice(0, 4);
+  return names.length > 0
+    ? { kind: "custom", value: names.join(", ") }
+    : undefined;
+}
+
+function normalizeDesignTypographySizeValue(
+  value: unknown,
+): DesignTypographySizeValue | undefined {
+  const token = normalizeToken(value, DESIGN_TYPOGRAPHY_SIZE_TOKENS);
+  if (token) return token;
+  if (!isRecord(value) || value.kind !== "custom") return undefined;
+  const px = normalizeBoundedInteger(
+    value.px,
+    DESIGN_FONT_SIZE_PX_MIN,
+    DESIGN_FONT_SIZE_PX_MAX,
+  );
+  return px !== undefined ? { kind: "custom", px } : undefined;
+}
+
+function normalizeDesignFontWeightValue(
+  value: unknown,
+): DesignFontWeightToken | number | undefined {
+  const token = normalizeToken(value, DESIGN_FONT_WEIGHT_TOKENS);
+  if (token) return token;
+  const numeric = normalizeBoundedInteger(
+    value,
+    DESIGN_FONT_WEIGHT_MIN,
+    DESIGN_FONT_WEIGHT_MAX,
+  );
+  if (numeric === undefined) return undefined;
+  return Math.round(numeric / 100) * 100;
+}
+
+function normalizeDesignLineHeightValue(
+  value: unknown,
+): DesignLineHeightValue | undefined {
+  const token = normalizeToken(value, DESIGN_LINE_HEIGHT_TOKENS);
+  if (token) return token;
+  if (!isRecord(value) || value.kind !== "custom") return undefined;
+  const normalized = normalizeBoundedNumber(
+    value.value,
+    DESIGN_LINE_HEIGHT_MIN,
+    DESIGN_LINE_HEIGHT_MAX,
+    2,
+  );
+  return normalized !== undefined
+    ? { kind: "custom", value: normalized }
+    : undefined;
+}
+
+export function normalizeDesignBorder(value: unknown): DesignBorder | undefined {
+  if (!isRecord(value)) return undefined;
+
+  const width =
+    normalizeToken(value.width, DESIGN_BORDER_WIDTH_TOKENS) ??
+    normalizeBoundedInteger(
+      value.width,
+      DESIGN_BORDER_WIDTH_MIN,
+      DESIGN_BORDER_WIDTH_MAX,
+    );
+  const colorToken = normalizeToken(value.colorToken, DESIGN_COLOR_TOKENS);
+  const color = normalizeDesignColorValue(value.color);
+  const style = normalizeToken(value.style, DESIGN_BORDER_STYLE_TOKENS);
+  const radius =
+    normalizeToken(value.radius, DESIGN_RADIUS_TOKENS) ??
+    normalizeBoundedInteger(value.radius, DESIGN_RADIUS_PX_MIN, DESIGN_RADIUS_PX_MAX);
+
+  return emptyToUndefined({ width, colorToken, color, style, radius });
+}
+
+function normalizeDesignShadow(
+  value: unknown,
+): DesignStyle["shadow"] | undefined {
+  const token = normalizeToken(value, DESIGN_SHADOW_TOKENS);
+  if (token) return token;
+  if (!isRecord(value)) return undefined;
+
+  const enabled = typeof value.enabled === "boolean" ? value.enabled : undefined;
+  const offsetX = normalizeBoundedInteger(
+    value.offsetX,
+    DESIGN_BOX_SHADOW_OFFSET_MIN,
+    DESIGN_BOX_SHADOW_OFFSET_MAX,
+  );
+  const offsetY = normalizeBoundedInteger(
+    value.offsetY,
+    DESIGN_BOX_SHADOW_OFFSET_MIN,
+    DESIGN_BOX_SHADOW_OFFSET_MAX,
+  );
+  const blur = normalizeBoundedInteger(
+    value.blur,
+    DESIGN_BOX_SHADOW_BLUR_MIN,
+    DESIGN_BOX_SHADOW_BLUR_MAX,
+  );
+  const spread = normalizeBoundedInteger(
+    value.spread,
+    DESIGN_BOX_SHADOW_SPREAD_MIN,
+    DESIGN_BOX_SHADOW_SPREAD_MAX,
+  );
+  const color = normalizeDesignColorValue(value.color);
+  const opacity = normalizeBoundedInteger(
+    value.opacity,
+    DESIGN_OPACITY_MIN,
+    DESIGN_OPACITY_MAX,
+  );
+  const preset = normalizeToken(value.preset, DESIGN_SHADOW_TOKENS);
+
+  return emptyToUndefined({
+    enabled,
+    offsetX,
+    offsetY,
+    blur,
+    spread,
+    color,
+    opacity,
+    preset,
+  });
+}
+
+function normalizeDesignTextShadow(value: unknown): DesignTextShadow | undefined {
+  if (!isRecord(value)) return undefined;
+  const enabled = typeof value.enabled === "boolean" ? value.enabled : undefined;
+  const offsetX = normalizeBoundedInteger(
+    value.offsetX,
+    DESIGN_TEXT_SHADOW_OFFSET_MIN,
+    DESIGN_TEXT_SHADOW_OFFSET_MAX,
+  );
+  const offsetY = normalizeBoundedInteger(
+    value.offsetY,
+    DESIGN_TEXT_SHADOW_OFFSET_MIN,
+    DESIGN_TEXT_SHADOW_OFFSET_MAX,
+  );
+  const blur = normalizeBoundedInteger(
+    value.blur,
+    DESIGN_TEXT_SHADOW_BLUR_MIN,
+    DESIGN_TEXT_SHADOW_BLUR_MAX,
+  );
+  const color = normalizeDesignColorValue(value.color);
+  const opacity = normalizeBoundedInteger(
+    value.opacity,
+    DESIGN_OPACITY_MIN,
+    DESIGN_OPACITY_MAX,
+  );
+
+  return emptyToUndefined({ enabled, offsetX, offsetY, blur, color, opacity });
 }
 
 export function normalizeDesignAdvanced(
@@ -407,6 +704,7 @@ export function validateDesignStyle(value: unknown): DesignValidationResult {
     "color",
     "border",
     "shadow",
+    "textShadow",
     "alignment",
   ], errors);
 
@@ -416,27 +714,12 @@ export function validateDesignStyle(value: unknown): DesignValidationResult {
     gap: DESIGN_SPACING_TOKENS,
   }, errors);
   validateSpacingBox(value.spacingBox, errors);
-  validateTokenGroup(value.background, "style.background", {
-    colorToken: DESIGN_COLOR_TOKENS,
-  }, errors);
-  validateTokenGroup(value.typography, "style.typography", {
-    fontToken: DESIGN_FONT_TOKENS,
-    size: DESIGN_TYPOGRAPHY_SIZE_TOKENS,
-    weight: DESIGN_FONT_WEIGHT_TOKENS,
-    lineHeight: DESIGN_LINE_HEIGHT_TOKENS,
-    textAlign: DESIGN_TEXT_ALIGN_TOKENS,
-  }, errors);
-  validateTokenGroup(value.color, "style.color", {
-    textToken: DESIGN_COLOR_TOKENS,
-    linkToken: DESIGN_COLOR_TOKENS,
-  }, errors);
-  validateTokenGroup(value.border, "style.border", {
-    width: DESIGN_BORDER_WIDTH_TOKENS,
-    colorToken: DESIGN_COLOR_TOKENS,
-    style: DESIGN_BORDER_STYLE_TOKENS,
-    radius: DESIGN_RADIUS_TOKENS,
-  }, errors);
-  validateOptionalToken(value.shadow, "style.shadow", DESIGN_SHADOW_TOKENS, errors);
+  validateBackground(value.background, errors);
+  validateTypography(value.typography, errors);
+  validateColorGroup(value.color, errors);
+  validateBorder(value.border, errors);
+  validateShadow(value.shadow, errors);
+  validateTextShadow(value.textShadow, errors);
   validateTokenGroup(value.alignment, "style.alignment", {
     horizontal: DESIGN_HORIZONTAL_ALIGN_TOKENS,
     vertical: DESIGN_VERTICAL_ALIGN_TOKENS,
@@ -504,6 +787,32 @@ function normalizeToken<TToken extends string>(
   tokens: readonly TToken[],
 ): TToken | undefined {
   return isToken(value, tokens) ? value : undefined;
+}
+
+function normalizeBoundedInteger(
+  value: unknown,
+  min: number,
+  max: number,
+): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  const rounded = Math.round(value);
+  if (rounded < min) return min;
+  if (rounded > max) return max;
+  return rounded;
+}
+
+function normalizeBoundedNumber(
+  value: unknown,
+  min: number,
+  max: number,
+  decimals: number,
+): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  const factor = 10 ** decimals;
+  const rounded = Math.round(value * factor) / factor;
+  if (rounded < min) return min;
+  if (rounded > max) return max;
+  return rounded;
 }
 
 function normalizeGroup<
@@ -672,6 +981,420 @@ function validateBoxSpacing(
   }
   if (value.unit !== undefined && value.unit !== "px") {
     errors.push(`${path}.unit must be "px"`);
+  }
+}
+
+function validateBackground(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    errors.push("style.background must be an object");
+    return;
+  }
+  assertKnownKeys(value, "style.background", ["color", "colorToken"], errors);
+  validateColorValue(value.color, "style.background.color", errors);
+  validateOptionalToken(
+    value.colorToken,
+    "style.background.colorToken",
+    DESIGN_COLOR_TOKENS,
+    errors,
+  );
+}
+
+function validateColorGroup(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    errors.push("style.color must be an object");
+    return;
+  }
+  assertKnownKeys(
+    value,
+    "style.color",
+    ["text", "textToken", "link", "linkToken"],
+    errors,
+  );
+  validateColorValue(value.text, "style.color.text", errors);
+  validateOptionalToken(
+    value.textToken,
+    "style.color.textToken",
+    DESIGN_COLOR_TOKENS,
+    errors,
+  );
+  validateColorValue(value.link, "style.color.link", errors);
+  validateOptionalToken(
+    value.linkToken,
+    "style.color.linkToken",
+    DESIGN_COLOR_TOKENS,
+    errors,
+  );
+}
+
+function validateColorValue(
+  value: unknown,
+  path: string,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    errors.push(`${path} must be an object`);
+    return;
+  }
+  assertKnownKeys(value, path, ["kind", "token", "hex"], errors);
+  if (value.kind === "token") {
+    validateOptionalToken(value.token, `${path}.token`, DESIGN_COLOR_TOKENS, errors);
+    if (!isToken(value.token, DESIGN_COLOR_TOKENS)) {
+      errors.push(`${path}.token is required for token colors`);
+    }
+    return;
+  }
+  if (value.kind === "custom") {
+    if (normalizeDesignHexColor(value.hex) !== value.hex) {
+      errors.push(`${path}.hex must be normalized #rrggbb`);
+    }
+    return;
+  }
+  errors.push(`${path}.kind must be token or custom`);
+}
+
+function validateTypography(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    errors.push("style.typography must be an object");
+    return;
+  }
+  assertKnownKeys(
+    value,
+    "style.typography",
+    [
+      "fontFamily",
+      "fontSize",
+      "fontToken",
+      "size",
+      "weight",
+      "lineHeight",
+      "letterSpacing",
+      "textAlign",
+    ],
+    errors,
+  );
+  validateFontFamilyValue(value.fontFamily, "style.typography.fontFamily", errors);
+  validateTypographySizeValue(value.fontSize, "style.typography.fontSize", errors);
+  validateOptionalToken(
+    value.fontToken,
+    "style.typography.fontToken",
+    DESIGN_FONT_TOKENS,
+    errors,
+  );
+  validateTypographySizeValue(value.size, "style.typography.size", errors);
+  validateFontWeightValue(value.weight, "style.typography.weight", errors);
+  validateLineHeightValue(value.lineHeight, "style.typography.lineHeight", errors);
+  validateBoundedNumberValue(
+    value.letterSpacing,
+    "style.typography.letterSpacing",
+    DESIGN_LETTER_SPACING_MIN,
+    DESIGN_LETTER_SPACING_MAX,
+    errors,
+  );
+  validateOptionalToken(
+    value.textAlign,
+    "style.typography.textAlign",
+    DESIGN_TEXT_ALIGN_TOKENS,
+    errors,
+  );
+}
+
+function validateFontFamilyValue(
+  value: unknown,
+  path: string,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (isToken(value, DESIGN_FONT_TOKENS)) return;
+  if (!isRecord(value)) {
+    errors.push(`${path} must be a font token or custom object`);
+    return;
+  }
+  assertKnownKeys(value, path, ["kind", "value"], errors);
+  const normalized = normalizeDesignFontFamilyValue(value);
+  if (
+    value.kind !== "custom" ||
+    typeof value.value !== "string" ||
+    typeof normalized !== "object" ||
+    normalized.kind !== "custom"
+  ) {
+    errors.push(`${path} must be a safe custom font family`);
+  }
+}
+
+function validateTypographySizeValue(
+  value: unknown,
+  path: string,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (isToken(value, DESIGN_TYPOGRAPHY_SIZE_TOKENS)) return;
+  if (!isRecord(value)) {
+    errors.push(`${path} must be a size token or custom object`);
+    return;
+  }
+  assertKnownKeys(value, path, ["kind", "px"], errors);
+  if (
+    value.kind !== "custom" ||
+    typeof value.px !== "number" ||
+    !Number.isInteger(value.px) ||
+    value.px < DESIGN_FONT_SIZE_PX_MIN ||
+    value.px > DESIGN_FONT_SIZE_PX_MAX
+  ) {
+    errors.push(
+      `${path}.px must be an integer from ${DESIGN_FONT_SIZE_PX_MIN} to ${DESIGN_FONT_SIZE_PX_MAX}`,
+    );
+  }
+}
+
+function validateFontWeightValue(
+  value: unknown,
+  path: string,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (isToken(value, DESIGN_FONT_WEIGHT_TOKENS)) return;
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < DESIGN_FONT_WEIGHT_MIN ||
+    value > DESIGN_FONT_WEIGHT_MAX ||
+    value % 100 !== 0
+  ) {
+    errors.push(`${path} must be a token or 100-900 step 100`);
+  }
+}
+
+function validateLineHeightValue(
+  value: unknown,
+  path: string,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (isToken(value, DESIGN_LINE_HEIGHT_TOKENS)) return;
+  if (!isRecord(value)) {
+    errors.push(`${path} must be a line-height token or custom object`);
+    return;
+  }
+  assertKnownKeys(value, path, ["kind", "value"], errors);
+  if (
+    value.kind !== "custom" ||
+    typeof value.value !== "number" ||
+    value.value < DESIGN_LINE_HEIGHT_MIN ||
+    value.value > DESIGN_LINE_HEIGHT_MAX
+  ) {
+    errors.push(
+      `${path}.value must be a number from ${DESIGN_LINE_HEIGHT_MIN} to ${DESIGN_LINE_HEIGHT_MAX}`,
+    );
+  }
+}
+
+function validateBorder(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    errors.push("style.border must be an object");
+    return;
+  }
+  assertKnownKeys(
+    value,
+    "style.border",
+    ["width", "colorToken", "color", "style", "radius"],
+    errors,
+  );
+  validateTokenOrInteger(
+    value.width,
+    "style.border.width",
+    DESIGN_BORDER_WIDTH_TOKENS,
+    DESIGN_BORDER_WIDTH_MIN,
+    DESIGN_BORDER_WIDTH_MAX,
+    errors,
+  );
+  validateOptionalToken(
+    value.colorToken,
+    "style.border.colorToken",
+    DESIGN_COLOR_TOKENS,
+    errors,
+  );
+  validateColorValue(value.color, "style.border.color", errors);
+  validateOptionalToken(
+    value.style,
+    "style.border.style",
+    DESIGN_BORDER_STYLE_TOKENS,
+    errors,
+  );
+  validateTokenOrInteger(
+    value.radius,
+    "style.border.radius",
+    DESIGN_RADIUS_TOKENS,
+    DESIGN_RADIUS_PX_MIN,
+    DESIGN_RADIUS_PX_MAX,
+    errors,
+  );
+}
+
+function validateShadow(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (isToken(value, DESIGN_SHADOW_TOKENS)) return;
+  if (!isRecord(value)) {
+    errors.push("style.shadow must be a token or object");
+    return;
+  }
+  assertKnownKeys(
+    value,
+    "style.shadow",
+    ["enabled", "offsetX", "offsetY", "blur", "spread", "color", "opacity", "preset"],
+    errors,
+  );
+  validateOptionalBoolean(value.enabled, "style.shadow.enabled", errors);
+  validateBoundedIntegerValue(
+    value.offsetX,
+    "style.shadow.offsetX",
+    DESIGN_BOX_SHADOW_OFFSET_MIN,
+    DESIGN_BOX_SHADOW_OFFSET_MAX,
+    errors,
+  );
+  validateBoundedIntegerValue(
+    value.offsetY,
+    "style.shadow.offsetY",
+    DESIGN_BOX_SHADOW_OFFSET_MIN,
+    DESIGN_BOX_SHADOW_OFFSET_MAX,
+    errors,
+  );
+  validateBoundedIntegerValue(
+    value.blur,
+    "style.shadow.blur",
+    DESIGN_BOX_SHADOW_BLUR_MIN,
+    DESIGN_BOX_SHADOW_BLUR_MAX,
+    errors,
+  );
+  validateBoundedIntegerValue(
+    value.spread,
+    "style.shadow.spread",
+    DESIGN_BOX_SHADOW_SPREAD_MIN,
+    DESIGN_BOX_SHADOW_SPREAD_MAX,
+    errors,
+  );
+  validateColorValue(value.color, "style.shadow.color", errors);
+  validateBoundedIntegerValue(
+    value.opacity,
+    "style.shadow.opacity",
+    DESIGN_OPACITY_MIN,
+    DESIGN_OPACITY_MAX,
+    errors,
+  );
+  validateOptionalToken(
+    value.preset,
+    "style.shadow.preset",
+    DESIGN_SHADOW_TOKENS,
+    errors,
+  );
+}
+
+function validateTextShadow(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    errors.push("style.textShadow must be an object");
+    return;
+  }
+  assertKnownKeys(
+    value,
+    "style.textShadow",
+    ["enabled", "offsetX", "offsetY", "blur", "color", "opacity"],
+    errors,
+  );
+  validateOptionalBoolean(value.enabled, "style.textShadow.enabled", errors);
+  validateBoundedIntegerValue(
+    value.offsetX,
+    "style.textShadow.offsetX",
+    DESIGN_TEXT_SHADOW_OFFSET_MIN,
+    DESIGN_TEXT_SHADOW_OFFSET_MAX,
+    errors,
+  );
+  validateBoundedIntegerValue(
+    value.offsetY,
+    "style.textShadow.offsetY",
+    DESIGN_TEXT_SHADOW_OFFSET_MIN,
+    DESIGN_TEXT_SHADOW_OFFSET_MAX,
+    errors,
+  );
+  validateBoundedIntegerValue(
+    value.blur,
+    "style.textShadow.blur",
+    DESIGN_TEXT_SHADOW_BLUR_MIN,
+    DESIGN_TEXT_SHADOW_BLUR_MAX,
+    errors,
+  );
+  validateColorValue(value.color, "style.textShadow.color", errors);
+  validateBoundedIntegerValue(
+    value.opacity,
+    "style.textShadow.opacity",
+    DESIGN_OPACITY_MIN,
+    DESIGN_OPACITY_MAX,
+    errors,
+  );
+}
+
+function validateTokenOrInteger(
+  value: unknown,
+  path: string,
+  tokens: readonly string[],
+  min: number,
+  max: number,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (isToken(value, tokens)) return;
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < min ||
+    value > max
+  ) {
+    errors.push(`${path} must be a token or integer from ${min} to ${max}`);
+  }
+}
+
+function validateOptionalBoolean(
+  value: unknown,
+  path: string,
+  errors: string[],
+): void {
+  if (value !== undefined && typeof value !== "boolean") {
+    errors.push(`${path} must be a boolean`);
+  }
+}
+
+function validateBoundedIntegerValue(
+  value: unknown,
+  path: string,
+  min: number,
+  max: number,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < min ||
+    value > max
+  ) {
+    errors.push(`${path} must be an integer from ${min} to ${max}`);
+  }
+}
+
+function validateBoundedNumberValue(
+  value: unknown,
+  path: string,
+  min: number,
+  max: number,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) {
+    errors.push(`${path} must be a number from ${min} to ${max}`);
   }
 }
 

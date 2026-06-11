@@ -34,6 +34,7 @@ import {
   getSectionPaddingYClass,
   getSectionPaddingXClass,
 } from "@/lib/grid-cms/section-style";
+import { getSpacerMinHeightPx } from "@/lib/grid-cms/foundation-widgets";
 
 // ---------------------------------------------------------------------------
 // Inner widget renderer (depth-capped, no RGL)
@@ -56,11 +57,20 @@ import { WidgetRenderer } from "../WidgetRenderer";
 // Placement style helper (mirrors SectionRenderer)
 // ---------------------------------------------------------------------------
 
-function getPlacementStyle(placement: WidgetPlacement): CSSProperties {
-  return {
+function getPlacementStyle(
+  placement: WidgetPlacement,
+  widgetType?: string,
+): CSSProperties {
+  const base: CSSProperties = {
     gridColumn: `${placement.col} / span ${placement.colSpan}`,
     gridRow: `${placement.row} / span ${placement.rowSpan}`,
   };
+  // X7K-Fix: spacers nested inside a linked unit (hero/cta/footer/component)
+  // also get their height from the grid frame (rowSpan), not from props.size.
+  if (widgetType === "spacer") {
+    base.minHeight = getSpacerMinHeightPx(placement.rowSpan);
+  }
+  return base;
 }
 
 // ---------------------------------------------------------------------------
@@ -98,6 +108,7 @@ function ComponentSectionRenderer({
                 className="block md:hidden"
                 section={section}
                 widgetId={widget.id}
+                widgetType={widget.type}
               >
                 <WidgetRenderer
                   widget={widget}
@@ -112,6 +123,7 @@ function ComponentSectionRenderer({
                 className="hidden md:block lg:hidden"
                 section={section}
                 widgetId={widget.id}
+                widgetType={widget.type}
               >
                 <WidgetRenderer
                   widget={widget}
@@ -126,6 +138,7 @@ function ComponentSectionRenderer({
                 className="hidden lg:block"
                 section={section}
                 widgetId={widget.id}
+                widgetType={widget.type}
               >
                 <WidgetRenderer
                   widget={widget}
@@ -147,12 +160,14 @@ function ComponentWidgetCell({
   className,
   section,
   widgetId,
+  widgetType,
   children,
 }: {
   breakpoint: BreakpointName;
   className: string;
   section: GridSection;
   widgetId: string;
+  widgetType?: string;
   children: React.ReactNode;
 }) {
   const placement = getPlacementForWidget(section, widgetId, breakpoint);
@@ -160,7 +175,7 @@ function ComponentWidgetCell({
     <div
       dir="rtl"
       className={className}
-      style={placement ? getPlacementStyle(placement) : undefined}
+      style={placement ? getPlacementStyle(placement, widgetType) : undefined}
     >
       {children}
     </div>
@@ -217,14 +232,17 @@ export function ComponentInstanceWidget({
     );
   }
 
-  // Render each section of the component's layout read-only (depth + 1 so
-  // any nested componentInstance widgets within the component become placeholders).
+  // Render each section of the component's layout (depth + 1 so any nested
+  // componentInstance widgets within the component become placeholders).
+  //
+  // "Read-only" here means the host page cannot EDIT the component's internals —
+  // it is NOT a visual lock. On the public site the resolved content must be
+  // fully interactive (links, buttons, nav, mailto/tel all clickable), so this
+  // wrapper must never disable pointer interaction. The editor seals the
+  // preview separately via a dedicated sealing wrapper inside
+  // EditorComponentInstanceFrame, so editor locking is unaffected by this path.
   return (
-    <div
-      data-component-id={componentId}
-      data-component-name={component.name}
-      style={{ pointerEvents: "none" }}
-    >
+    <div data-component-id={componentId} data-component-name={component.name}>
       {component.layoutJson.map((section) => (
         <ComponentSectionRenderer
           key={section.id}

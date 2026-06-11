@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { DesignStyle } from "./design-style";
+import type { DesignColorValue, DesignStyle } from "./design-style";
 
 /**
  * Maps widget visual design tokens to Tailwind utility classes.
@@ -33,7 +33,7 @@ export function getWidgetStyleClassName(style?: DesignStyle): string {
   }
 
   // 3. Border Radius
-  if (style.border?.radius) {
+  if (typeof style.border?.radius === "string") {
     const r = style.border.radius;
     if (r === "none") classes.push("rounded-none");
     else if (r === "sm") classes.push("rounded-sm");
@@ -44,7 +44,7 @@ export function getWidgetStyleClassName(style?: DesignStyle): string {
   }
 
   // 4. Shadow
-  if (style.shadow) {
+  if (typeof style.shadow === "string") {
     const s = style.shadow;
     if (s === "none") classes.push("shadow-none");
     else if (s === "sm") classes.push("shadow-sm");
@@ -71,8 +71,9 @@ export function getWidgetStyleClassName(style?: DesignStyle): string {
   }
 
   // 7. Font Size
-  if (style.typography?.size) {
-    const s = style.typography.size;
+  const fontSize = style.typography?.fontSize ?? style.typography?.size;
+  if (typeof fontSize === "string") {
+    const s = fontSize;
     if (s === "xs") classes.push("text-xs");
     else if (s === "sm") classes.push("text-sm");
     else if (s === "base") classes.push("text-base");
@@ -83,7 +84,7 @@ export function getWidgetStyleClassName(style?: DesignStyle): string {
   }
 
   // 8. Font Weight
-  if (style.typography?.weight) {
+  if (typeof style.typography?.weight === "string") {
     const w = style.typography.weight;
     if (w === "normal") classes.push("font-normal");
     else if (w === "medium") classes.push("font-medium");
@@ -92,7 +93,7 @@ export function getWidgetStyleClassName(style?: DesignStyle): string {
   }
 
   // 9. Line Height
-  if (style.typography?.lineHeight) {
+  if (typeof style.typography?.lineHeight === "string") {
     const lh = style.typography.lineHeight;
     if (lh === "tight") classes.push("leading-tight");
     else if (lh === "normal") classes.push("leading-normal");
@@ -108,29 +109,134 @@ export function getWidgetStyleClassName(style?: DesignStyle): string {
 export function getWidgetInlineStyle(style?: DesignStyle): CSSProperties | undefined {
   if (!style) return undefined;
 
-  const inline: CSSProperties = {};
+  const inline: CSSProperties & {
+    "--cms-widget-text-color"?: string;
+    "--cms-widget-background-color"?: string;
+  } = {};
 
-  if (style.background?.colorToken) {
-    const token = style.background.colorToken;
-    inline.backgroundColor = `var(--cms-color-${token})`;
+  const backgroundColor = resolveDesignColor(
+    style.background?.color,
+    style.background?.colorToken,
+  );
+  if (backgroundColor) {
+    inline.backgroundColor = backgroundColor;
+    inline["--cms-widget-background-color"] = backgroundColor;
   }
 
-  if (style.color?.textToken) {
-    const token = style.color.textToken;
-    inline.color = `var(--cms-color-${token})`;
+  const textColor = resolveDesignColor(style.color?.text, style.color?.textToken);
+  if (textColor) {
+    const value = textColor;
+    inline.color = value;
+    inline["--cms-widget-text-color"] = value;
   }
 
   // fontToken: only allowlisted CSS variables; never raw font strings.
-  if (style.typography?.fontToken) {
-    const ft = style.typography.fontToken;
+  const fontFamily = style.typography?.fontFamily ?? style.typography?.fontToken;
+  if (fontFamily) {
+    const ft = fontFamily;
     if (ft === "heading") {
       inline.fontFamily = "var(--cms-font-heading, inherit)";
     } else if (ft === "body") {
       inline.fontFamily = "var(--cms-font-body, inherit)";
+    } else if (typeof ft === "object" && ft.kind === "custom") {
+      inline.fontFamily = `${ft.value}, var(--cms-font-body, sans-serif)`;
     }
   }
 
+  const fontSize = style.typography?.fontSize ?? style.typography?.size;
+  if (typeof fontSize === "object" && fontSize.kind === "custom") {
+    inline.fontSize = `${fontSize.px}px`;
+  }
+  if (typeof style.typography?.weight === "number") {
+    inline.fontWeight = style.typography.weight;
+  }
+  const lineHeight = style.typography?.lineHeight;
+  if (typeof lineHeight === "object" && lineHeight.kind === "custom") {
+    inline.lineHeight = String(lineHeight.value);
+  }
+  if (typeof style.typography?.letterSpacing === "number") {
+    inline.letterSpacing = `${style.typography.letterSpacing}px`;
+  }
+
+  const borderInline = getBorderInlineStyle(style);
+  Object.assign(inline, borderInline);
+
+  if (typeof style.shadow === "object") {
+    const boxShadow = getBoxShadowCss(style.shadow);
+    if (boxShadow) inline.boxShadow = boxShadow;
+  }
+
+  const textShadow = getTextShadowCss(style.textShadow);
+  if (textShadow) inline.textShadow = textShadow;
+
   return Object.keys(inline).length > 0 ? inline : undefined;
+}
+
+function resolveDesignColor(
+  value?: DesignColorValue,
+  legacyToken?: string,
+): string | undefined {
+  if (value?.kind === "custom") return value.hex;
+  const token = value?.kind === "token" ? value.token : legacyToken;
+  return token ? `var(--cms-color-${token})` : undefined;
+}
+
+function getBorderInlineStyle(style: DesignStyle): CSSProperties | undefined {
+  const border = style.border;
+  if (!border) return undefined;
+
+  const inline: CSSProperties = {};
+  if (typeof border.radius === "number") {
+    inline.borderRadius = `${border.radius}px`;
+  }
+
+  const borderWidth =
+    typeof border.width === "number"
+      ? border.width
+      : border.width === "none"
+        ? 0
+        : border.width === "sm"
+          ? 1
+          : border.width === "md"
+            ? 2
+            : border.width === "lg"
+              ? 4
+              : undefined;
+
+  if (borderWidth !== undefined) inline.borderWidth = `${borderWidth}px`;
+  if (border.style) inline.borderStyle = border.style;
+
+  const borderColor = resolveDesignColor(border.color, border.colorToken);
+  if (borderColor) inline.borderColor = borderColor;
+
+  return Object.keys(inline).length > 0 ? inline : undefined;
+}
+
+function getBoxShadowCss(shadow: NonNullable<DesignStyle["shadow"]>): string | undefined {
+  if (typeof shadow !== "object") return undefined;
+  if (shadow.enabled === false) return "none";
+  if (shadow.enabled !== true) return undefined;
+
+  const color = withOpacity(resolveDesignColor(shadow.color, undefined) ?? "#000000", shadow.opacity ?? 25);
+  return `${shadow.offsetX ?? 0}px ${shadow.offsetY ?? 8}px ${shadow.blur ?? 24}px ${shadow.spread ?? 0}px ${color}`;
+}
+
+function getTextShadowCss(shadow?: DesignStyle["textShadow"]): string | undefined {
+  if (!shadow) return undefined;
+  if (shadow.enabled === false) return "none";
+  if (shadow.enabled !== true) return undefined;
+
+  const color = withOpacity(resolveDesignColor(shadow.color, undefined) ?? "#000000", shadow.opacity ?? 35);
+  return `${shadow.offsetX ?? 0}px ${shadow.offsetY ?? 2}px ${shadow.blur ?? 6}px ${color}`;
+}
+
+function withOpacity(color: string, opacity: number): string {
+  if (!color.startsWith("#") || color.length !== 7) return color;
+  const alpha = Math.max(0, Math.min(100, opacity)) / 100;
+  const red = Number.parseInt(color.slice(1, 3), 16);
+  const green = Number.parseInt(color.slice(3, 5), 16);
+  const blue = Number.parseInt(color.slice(5, 7), 16);
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
 
 /**

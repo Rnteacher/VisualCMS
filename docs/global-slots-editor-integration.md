@@ -84,6 +84,39 @@ The component editor title is now `עריכת רכיב`. It continues to show co
 
 Component editor links opened from `/admin/site-layout` include `?from=site-layout`. In that context, the editor back button returns to `/admin/site-layout`; otherwise it returns to `/admin`.
 
+## 16. Locked Slot Previews Follow The Editor Breakpoint (X7G-Editor-Slot-Responsive-Fix)
+
+**Phase:** X7G-Editor-Slot-Responsive-Fix · **Date:** 2026-06-03
+
+The §6 canvas composition originally rendered the locked Header/Footer previews
+through the public `GridPageRenderer`. That renderer emits all three responsive
+copies gated by **viewport** media queries (`block md:hidden`,
+`hidden md:block lg:hidden`, `hidden lg:block`) plus a viewport-driven
+`grid-cols-4 md:grid-cols-8 lg:grid-cols-12`. Inside the wide editor viewport
+those media queries always resolve to the desktop copy, so the locked slots
+stayed desktop-sized when the editor switched to tablet/mobile — even though the
+editable body (`GridVisualSectionEditor`) reflows because it renders the selected
+`activeBreakpoint` explicitly.
+
+The locked slots now render through an editor-only, read-only component,
+`LockedSlotPreview`
+(`src/components/admin/pages/visual-editor/LockedSlotPreview.tsx`), which renders
+the assigned slot at the **single** `activeBreakpoint` currently selected in the
+editor, with an explicit fixed column count (desktop 12 / tablet 8 / mobile 4).
+It reuses the same pure helpers as the public renderer
+(`getPlacementForWidget`, `isWidgetHiddenOnBreakpoint`, the section-style class
+helpers, and `WidgetRenderer`), so its output matches a real render at that
+breakpoint. `GridVisualEditor` passes its `activeBreakpoint` and the resolved
+canvas-frame widths into the slot preview, so the locked Header/Footer reflow in
+lockstep with the page body and align to the tablet (768) / mobile (390) frame
+width (desktop is unconstrained, matching a full-width body).
+
+This is an editor-display change only. The public renderer files are unchanged
+and remain RGL-free; the locked slots remain read-only, non-selectable,
+non-draggable, non-resizable, excluded from the section dock and selection/save
+state, and are never written into `pages.layout` (§7, §9 still hold). Saving a
+page after switching breakpoints still posts only the editable body.
+
 ## 15. Footer Tel Fix And QA
 
 The global Footer component (`30154f99-41b3-46ff-8765-ad1515e20c2d`) was validated and updated from `tel:0978845490` to `tel:097884549`, while keeping the visible text `09-7884549`. The component version incremented from 1 to 2. The same stale href was also corrected in the Contact page body telephone card after public preview QA exposed it outside the global footer. Programmatic DB QA passed 29/29 checks before the contact-card follow-up: real page body section counts remain 5/6/5/4, slots are not persisted into pages, active all-scoped Header/Footer assignments exist, both slot components validate and are published/non-archived, and the footer tel value is corrected. Public preview QA then confirmed all four real pages return 200 with header/page/footer slot markers, no RGL markers, no runtime error markers, no `tel:0978845490`, and `tel:097884549` present.

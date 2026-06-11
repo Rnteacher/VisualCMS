@@ -5,6 +5,1192 @@ Current state lives in [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ---
 
+## Session 250 - Phase X8J-Owner-QA: Auth Blocked / X8K Decision
+
+**Date:** 2026-06-11
+
+Attempted the requested authenticated manual QA of the X8J widget Design tab.
+The local server on port 3000 was already running, but the in-app browser
+navigated from `/admin/pages` to `/admin/login`. The browser context had no
+existing authenticated localhost admin tabs to reuse, so the checklist could not
+be executed manually. No Google login flow was clicked through, no session was
+fabricated, and no feature/code changes were made.
+
+Manual checklist status:
+- Heading/Text/RichText styling: not manually verified.
+- Button/Badge/Nav variant-vs-wrapper behavior: not manually verified.
+- Image/Gallery/LogoStrip box styling and irrelevant text controls: not manually
+  verified.
+- Tabs/Accordion host/nested/public parity: not manually verified.
+- CardsGrid host/local/linked-card behavior: not manually verified.
+- `componentInstance` host-only styling and sealed internals: not manually
+  verified.
+
+Available source/assertion evidence from X8J-QA remains the current basis:
+style writes stay under `widget.style`; editor-only previews use the shared
+generated style helper path; representative renderer inheritance gaps were
+hardened; no packages, migrations, arbitrary CSS/className controls, margin,
+z-index, animation, Forms, Content Engine, or CardsGrid/Card model changes were
+introduced.
+
+X8K decision: do not start a new product track from this blocked session. The
+next actionable step remains owner-authenticated QA. If that QA shows no visible
+renderer inheritance issues, prefer **A: small UX polish of the Design panel**.
+Choose **B** only for specific visible/proven renderer inheritance failures.
+Choose **C** only after authenticated owner QA confirms the Design panel is good
+enough to move on.
+
+---
+
+## Session 249 - Phase X8J-QA: Widget Style System Hardening
+
+**Date:** 2026-06-11
+
+Performed a narrow hardening pass on the completed X8J widget style system.
+Audited style storage, editor/public wrapper parity, and renderer inheritance
+without adding widgets, packages, migrations, panels, arbitrary CSS/class
+editing, margin, z-index, animations, Forms, Content Engine, or CardsGrid/Card
+model changes.
+
+Confirmed X8J style controls still write through `onStyleChange` and
+`updateWidgetStyle`, so style data remains under `widget.style` and does not
+move into `widget.props`. Confirmed normal editor previews use `WidgetRenderer`
+and editor-only special previews use the shared `EditorWidgetStyleFrame` path
+with `getWidgetStyleClassName`, `getWidgetInlineStyle`, and
+`getWidgetSpacingStyle`. Component-instance internals remain sealed by stripping
+host style before rendering the inner source.
+
+Fixed clear representative inheritance gaps where text-gated renderers pinned
+inner prose to theme text/muted colors instead of honoring the wrapper
+`--cms-widget-text-color` variable. Hardened Hero, CTA, Cards, FAQ, Nav, Anchor
+Menu, Social Links, RichText prose sub-elements, Stats descriptions,
+Testimonial roles, FeatureList/Timeline descriptions, and Table captions.
+Intentional widget variant/accent colors remain widget-owned.
+
+Expanded `widget-design-controls.assertions.ts` to cover style-vs-props storage,
+editor/public helper parity, representative public render inheritance, and the
+new hardened renderer paths.
+
+Validation passed: `npx next typegen`, `npx tsc --noEmit`, `npm run build`, full
+`*.assertions.ts` sweep, Hebrew scan, RGL boundary scan, full RGL scan, package
+diff, and Supabase/migration diff. Package diff remains the pre-existing
+`lucide-react` dependency only; Supabase diff is empty. Authenticated browser QA
+was not performed because admin UI access requires `/admin/login`; source,
+assertion, and build QA were used instead.
+
+---
+
+## Session 248 - Phase X8J: Real Widget Style System Foundation
+
+**Date:** 2026-06-11
+
+Expanded the minimal X8I-A widget Design surface into a safer Elementor-like
+foundation. X8I-A is explicitly treated as a conservative first draft, not the
+final styling direction.
+
+Implemented additive `DesignStyle` support for token/custom colors, custom hex
+normalization, typography custom values, full border settings, configurable box
+shadow, and text shadow. Existing X8I-A fields (`background.colorToken`,
+`color.textToken`, token radius, token shadow, text alignment, and horizontal
+alignment) remain accepted and rendered. Style updates are normalized after
+merge and still persist only under `widget.style`; `widget.props` remains clean.
+
+`WidgetDesignControls` now shows compact builder-like groups for colors,
+typography, border, shadow, text shadow, and alignment. Custom colors use native
+color inputs plus safe hex text input and selected swatches. Numeric controls
+use bounded sliders/inputs. There are still no arbitrary CSS textareas, raw
+class editing, raw JS/HTML, margin controls, packages, migrations, Forms,
+Section Patterns, Content Engine expansion, or CardsGrid/Card model changes.
+
+Fixed the main editor/public parity failure: normal editor previews already used
+`WidgetRenderer`, but editor-only special previews bypassed the style wrapper.
+`GridVisualSectionEditor` now applies the same style helper frame to
+spacer/video/embed/tabs/accordion/cardsGrid and the locked component-instance
+host preview. Component-instance internals remain sealed by stripping the host
+style from the inner source render. Button, badge, table, list, stats,
+feature-list, timeline, and testimonial text paths now opt into
+`--cms-widget-text-color` where needed so selected text colors are visible.
+
+Focused validation passed: `npx tsc --noEmit`,
+`npx tsx src/lib/grid-cms/widget-style.assertions.ts`, and
+`npx tsx src/lib/grid-cms/widget-design-controls.assertions.ts`. The X8J
+assertions cover safe hex acceptance/rejection, bounded custom typography,
+border/shadow/text-shadow rendering, clearing behavior, style-vs-props storage,
+legacy X8I-A compatibility, no arbitrary CSS/class controls, no margin UI,
+Hebrew scan, RGL boundary, package diff, and Supabase diff. Full final command
+status is recorded in the session response.
+
+Authenticated browser QA was not completed in this automated session; manual
+owner QA remains recommended for editor interactions across representative
+widgets and nested/container hosts.
+
+---
+
+## Session 247 - Phase X8I-A: Minimal Widget Style Controls
+
+**Date:** 2026-06-08
+
+Restored a compact shared widget Design panel using the existing `DesignStyle`
+model and `widget-style.ts` renderer helpers. The panel is gated by widget type:
+text color/text alignment for reliable text widgets, box controls for visible
+wrapper styling, and horizontal block alignment only for small widgets where it
+visibly works. Spacer, container hosts, video/embed special previews, and
+`componentInstance` remain deferred rather than presenting fake controls.
+
+Style changes are stored only under `widget.style`; clearing controls removes
+empty groups. Heading/Text/RichText/DynamicField now inherit a safe
+`--cms-widget-text-color` wrapper variable so text color is visibly meaningful
+while retaining theme fallbacks. Added `widget-design-controls.assertions.ts`
+covering allowed/forbidden controls, style-vs-props storage, clearing behavior,
+public render QA, Hebrew scan, RGL boundary, package diff, and Supabase diff.
+No schema, widget registry, packages, migrations, CardsGrid/Card behavior,
+Section Patterns, Forms, Content Engine, margin, arbitrary CSS/classes,
+animations, z-index, or bespoke panels were added.
+
+Validation passed: `npx next typegen`, full assertion sweep, `npx tsc --noEmit`,
+`npm run build`, Hebrew scan, RGL boundary/full scans, package diff check
+(pre-existing `lucide-react` only), and Supabase diff check. Read-only local DB
+count check: `pages` total 12 (10 published, 2 draft) and
+`site_layout_assignments` total 12; no scratch rows were created.
+
+---
+
+## Session 246 - Phase X8I: Widget Controls Audit and Improvement Plan
+
+**Date:** 2026-06-08
+
+Completed a planning/source audit of the current widget authoring surface.
+Created `docs/widget-controls-audit-and-roadmap.md` with an inventory of all
+registered widgets, Content/Design/Advanced coverage, preview parity notes,
+pain points, prioritized roadmap, deferred items, and validation checklist. No
+runtime source, schema, registry, public renderer, CardsGrid/Card, site
+assignment, package, migration, or saved-data changes were made by this phase.
+Validation passed: `npx next typegen`, `npx tsc --noEmit`, and
+`npm run build`. Next recommended phase is X8I-A: restore a minimal reliable
+shared Widget Style controls surface using existing `DesignStyle` and renderer
+mappings only.
+
+---
+
+## Session 245 - Phase X7O-G-Fix: Compact Widget Palette
+
+**Date:** 2026-06-08
+
+Compacted the grouped widget palette while preserving X7O-G search and profile
+filtering. Widget tiles now show icon + short label only; descriptions and long
+legacy hints remain searchable and available through tile `title` instead of
+visible tile paragraphs. Group headers show title + count only. Legacy widgets
+keep the small legacy badge and subtle styling. No widgets, schemas, props,
+public renderers, CardsGrid/Card behavior, saved data, packages, migrations, or
+RGL boundaries changed.
+
+---
+
+## Session 244 - Phase X7O-G: Widget Palette Organization and Discoverability
+
+**Date:** 2026-06-08
+
+Improved the visual editor widget palette UX to organize the growing set of 31 widgets for better discoverability and legibility. Organized widgets in `EditorLeftSidebar.tsx` into six category groups: בסיס (Base), מבנה ותוכן (Structure), מדיה והטמעות (Media), שיווק ואמון (Marketing), אינטראקטיבי / אזורי תוכן (Interactive), and מורשת / פשוטים (Legacy). Empty groups are automatically hidden, and design-unit profile restrictions are respected prior to grouping. Search was enhanced to check Hebrew labels, detailed descriptions, keywords/synonyms, and type IDs. Added tiny category badges, secondary descriptions to tiles, and warning legacy hints for old widgets (`cards`, `hero`, `cta`) to help authors distinguish them. All group names, descriptions, keywords, tooltips, and badges are fully localized in `he.ts` with zero raw Hebrew in TS/TSX source code.
+
+Validation: `next typegen`, `tsc --noEmit`, and `npm run build` succeeded. Created new programmatic test assertions in `palette-discoverability.assertions.ts` verifying all 20 Part G requirements (label/description presence, keyword search matches, legacy warnings, profile filters, RGL boundaries, and clean Hebrew scans), and all 1200+ workspace assertions passed. No package changes other than the pre-existing `lucide-react`, and no schema/renderer/migration changes were made.
+
+---
+
+## Session 243 - Phase X7O-F: List + Anchor Menu leaf widgets
+
+**Date:** 2026-06-07
+
+Added `list` and `anchorMenu` as simple leaf/structured widgets, not Design
+Units and not Container Widgets. `list` is a semantic plain-text `<ul>/<ol>`
+widget with unordered/ordered/check kinds, density, allowlisted marker tones,
+20-item cap, string caps, id repair, and item id regeneration on duplicate and
+pattern insert. `anchorMenu` is a manual same-page `<nav>` widget: stored
+anchors are normalized section ids without `#`, public links are internal
+`href="#id"` only, empty labels/anchors are skipped, max 12 items, and there is
+no automatic heading scan/TOC, external URL storage, raw HTML, or scripts.
+
+Files added include `list-utils.ts`, `anchor-menu-utils.ts`, public renderers
+`ListWidget.tsx`/`AnchorMenuWidget.tsx`, inspectors `ListContentEditor.tsx`/
+`AnchorMenuContentEditor.tsx`, `list-anchor-menu.assertions.ts`, and scratch QA
+scripts `tmp/x7of-qa.ts`/`tmp/x7of-http-qa.ts`. Wired into schema, registry,
+defaults, renderer dispatch, inspector dispatch, palette tiles, label map,
+profiles, Hebrew strings, and duplicate/pattern insert id regeneration. Profiles:
+page/component allow both; footer/Card allow `list` only; header/hero/cta and
+nested Tabs/Accordion/CardsGrid palettes exclude both.
+
+Validation: `next typegen`, `tsc --noEmit`, `npm run build`, and all assertion
+suites passed. Programmatic QA and HTTP preview QA passed, including scratch
+list/anchorMenu preview, existing preview HTTP 200 checks, raw HTML escaping,
+internal hash anchors only, no public RGL/editor markers, unchanged page counts
+5/6/5/4, unchanged `site_layout_assignments` count 12, and scratch cleanup.
+Source Hebrew scan was clean outside `he.ts`; public renderer RGL scan was clean;
+no migrations/Supabase files changed. Package diff remained the pre-existing
+`lucide-react` change only. In-app browser QA confirmed `/preview/home-draft`
+loads with no public RGL markers; authenticated editor QA was unavailable because
+admin redirects to `/admin/login`.
+
+No CardsGrid/Card, Forms, Content Engine, Entry List/Archive, auto TOC, media
+traversal, packages, migrations, raw RGL persistence, or
+`site_layout_assignments` changes were introduced by this phase.
+
+---
+
+## Session 242 - Phase X7O-E: Table + Badge leaf widgets
+
+**Date:** 2026-06-07
+
+Added `table` and `badge` as simple leaf/structured widgets, not Design Units and
+not Container Widgets. `table` is a static semantic text table with caption,
+headers, rows, density/style/align options, optional first-column row headers,
+6-column/20-row caps, malformed row repair, and header/row/cell id regeneration
+on duplicate and pattern insert. `badge` is a token-based plain-text label with
+allowlisted variant/tone/size, capped text, and empty-text null rendering.
+
+Files added include `table-utils.ts`, `badge-utils.ts`, public renderers
+`TableWidget.tsx`/`BadgeWidget.tsx`, inspectors `TableContentEditor.tsx`/
+`BadgeContentEditor.tsx`, `table-badge.assertions.ts`, and scratch QA scripts
+`tmp/x7oe-qa.ts`/`tmp/x7oe-http-qa.ts`. Wired into schema, registry, defaults,
+renderer dispatch, inspector dispatch, palette tiles, label map, profiles, Hebrew
+strings, and table id regeneration for duplicate/pattern insert. Profiles: page
+and component allow both; footer and card allow badge only; header/hero/cta and
+nested Tabs/Accordion/CardsGrid palettes exclude both.
+
+Validation: `next typegen`, `tsc --noEmit`, `npm run build`, and all 59 assertion
+suites passed. Programmatic QA and HTTP preview QA passed, including table/badge
+scratch preview, existing preview HTTP 200 checks, raw HTML escaping, no public
+RGL/editor markers, unchanged page counts 5/6/5/4, unchanged
+`site_layout_assignments` count 12, and scratch cleanup. Hebrew/RGL/migration
+scans were clean; package diff remained the pre-existing `lucide-react` change
+only. Authenticated browser editor QA was unavailable because the browser
+redirected to `/admin/login`.
+
+No CardsGrid/Card, Forms, Content Engine, Entry List/Archive, media traversal,
+packages, migrations, raw RGL persistence, or `site_layout_assignments` changes
+were introduced by this phase.
+
+---
+
+## Session 241 - Phase X7O-D: Timeline + Map leaf widgets
+
+**Date:** 2026-06-06
+
+Added two more leaf/structured widgets (NOT Design Units / Container Widgets),
+continuing the X7O track.
+
+**Files created:** `src/lib/grid-cms/timeline-utils.ts`,
+`src/lib/grid-cms/map-utils.ts` (pure normalize/cap/factory; timeline validates
+icons against the curated allowlist; `sanitizeMapEmbedUrl` is a fail-closed https
+host/path allowlist); `renderer/widgets/TimelineWidget.tsx` (semantic `<ol>`,
+marker number/dot/icon), `MapWidget.tsx` (iframe only via `sanitizeMapEmbedUrl`,
+narrow sandbox + referrerPolicy + lazy + title, else placeholder); inspectors
+`TimelineContentEditor.tsx`, `MapContentEditor.tsx`; `timeline.assertions.ts`,
+`map.assertions.ts`; `tmp/x7od-qa.ts`.
+
+**Files updated:** `schema.ts` (WidgetType + props + WidgetPropsByType);
+`widgets.ts` (registry: both `12×5`); `defaults.ts` (createDefaultWidget
+factories); `renderer/WidgetRenderer.tsx` (cases; timeline normalized before
+render); `WidgetPropsEditor.tsx` (cases); `EditorLeftSidebar.tsx` (palette tiles);
+`editor-utils.ts` + `section-pattern-helpers.ts` (timeline deep-clone id regen);
+`SectionEditorPanel.tsx` (exhaustive label map); `he.ts` (labels, descriptions,
+inspector strings). No `media-asset-ids.ts` change.
+
+**Key decisions:** timeline icons restricted to the curated allowlist (unknown ids
+dropped); layout vertical / number marker / align start; max 12. Map is **strict
+allowlist iframe only** — Google maps/embed + maps.google.com/maps, OSM
+export/embed.html; https-only; raw `<iframe>` and dangerous schemes rejected → safe
+placeholder; iframe sandboxed `allow-scripts allow-same-origin allow-popups`
+(documented: a no-token sandbox blanks provider maps). Profiles: page + component
+only; footer/header/hero/cta/card exclude both; nested palettes unchanged.
+
+**Validation:** `next typegen`/`tsc`/`build` ✓, 58 assertion suites ✓,
+Hebrew/RGL/package(pre-existing lucide-react)/migration scans clean, programmatic
+QA (`tmp/x7od-qa.ts`) green — timeline renders titles/text/meta; valid map →
+allowlisted iframe; unsafe map URL → placeholder with no `javascript:`/iframe; no
+RGL/script/pointer-events markers; page counts 5/6/5/4 + assignments 12 unchanged;
+scratch cleaned. Browser QA unavailable (admin auth; computer-use MCP offline). No
+CardsGrid/Card/Accordion/Forms/Content-Engine changes; no packages/migrations.
+
+---
+
+## Session 240 - Phase X7O-C: Feature List + FAQ leaf widgets
+
+**Date:** 2026-06-06
+
+Added two more simple leaf/structured widgets (NOT Design Units / Container
+Widgets), continuing the X7O track.
+
+**Files created:** `src/lib/grid-cms/feature-list-utils.ts`,
+`src/lib/grid-cms/faq-utils.ts` (pure normalize/clone/cap/factory; featureList
+validates icons against the curated allowlist);
+`renderer/widgets/FeatureListWidget.tsx` (semantic `<ul>`, marker = icon/number/
+check/none), `FaqWidget.tsx` (native `<details>/<summary>`, plain-text answers with
+`whitespace-pre-line`, single→`details name` grouping; NOT a container, no
+`SectionRenderer`); inspectors `FeatureListContentEditor.tsx`,
+`FaqContentEditor.tsx`; `feature-list.assertions.ts`, `faq.assertions.ts`;
+`tmp/x7oc-qa.ts`.
+
+**Files updated:** `schema.ts` (WidgetType + props + WidgetPropsByType);
+`widgets.ts` (registry: both full-width medium); `defaults.ts` (createDefaultWidget
+factories); `renderer/WidgetRenderer.tsx` (cases; featureList normalized before
+render); `WidgetPropsEditor.tsx` (cases); `EditorLeftSidebar.tsx` (palette tiles);
+`editor-utils.ts` + `section-pattern-helpers.ts` (deep-clone id regen for both);
+`SectionEditorPanel.tsx` (exhaustive label map); `he.ts` (labels, descriptions,
+inspector strings). No `media-asset-ids.ts` change (neither widget uses media).
+
+**Key decisions:** featureList icons restricted to the curated allowlist (unknown
+ids dropped); iconStyle default `check`; layout grid / 3 cols / align start; max 12.
+FAQ stored directly in props (not the Accordion Container Widget), native
+details/summary for zero-JS accessibility, answers plain text only (no raw HTML, no
+schema.org); behavior default multiple, style default cards, max 12. Profiles: page
++ component only; footer/header/hero/cta/card exclude both; nested palettes
+unchanged.
+
+**Validation:** `next typegen`/`tsc`/`build` ✓, 56 assertion suites ✓,
+Hebrew/RGL/package(pre-existing lucide-react)/migration scans clean, programmatic
+QA (`tmp/x7oc-qa.ts`) green — featureList titles/text/icons render, faq native
+details/summary with Q/A SSR-visible + initiallyOpen open, no RGL/script/
+pointer-events markers, page counts 5/6/5/4 + assignments 12 unchanged, scratch
+cleaned. Browser QA unavailable (admin auth; computer-use MCP offline). No
+CardsGrid/Card/Accordion/Forms/Content-Engine changes; no packages/migrations.
+
+---
+
+## Session 239 - Phase X7O-B: Logo Strip + Testimonial leaf widgets
+
+**Date:** 2026-06-06
+
+Added two more simple marketing leaf widgets (NOT Design Units / Container
+Widgets), continuing the X7O track.
+
+**Files created:** `src/lib/grid-cms/logo-strip-utils.ts`,
+`src/lib/grid-cms/testimonial-utils.ts` (pure normalize/sanitize/clone/cap/factory
++ `safeLogoUrl`/`safeTestimonialUrl` http(s)-only);
+`renderer/widgets/LogoStripWidget.tsx`, `TestimonialWidget.tsx` (RGL-free, SSR,
+zero client JS; testimonial uses semantic figure/blockquote/figcaption); inspectors
+`LogoStripContentEditor.tsx`, `TestimonialContentEditor.tsx` (media picker
+`kind=image`); `logo-strip.assertions.ts`, `testimonial.assertions.ts`;
+`tmp/x7ob-qa.ts`.
+
+**Files updated:** `schema.ts` (WidgetType + props + WidgetPropsByType);
+`widgets.ts` (registry: logoStrip full-width short, testimonial medium);
+`defaults.ts` (createDefaultWidget factories); `renderer/WidgetRenderer.tsx` (cases
++ `resolveLogoStripItems`/`resolveTestimonialAvatar` media resolution via
+`pickAssetUrl`); `media-asset-ids.ts` (collect logoStrip item + testimonial avatar
+ids); `WidgetPropsEditor.tsx` (cases); `EditorLeftSidebar.tsx` (palette tiles);
+`editor-utils.ts` + `section-pattern-helpers.ts` (logoStrip deep-clone id regen);
+`SectionEditorPanel.tsx` (exhaustive label map); `he.ts` (labels, descriptions,
+inspector strings).
+
+**Key decisions:** logos/avatars prefer `mediaAssetId`, with safe http/https
+`imageUrl` fallback; per-logo `href` safe http/https only; unsafe schemes dropped;
+missing image → name placeholder. logoStrip max 24, no carousel/marquee/SVG-upload.
+Testimonial is a single static quote (no carousel/list/rating); missing quote
+renders nothing. Profiles: page + component only; footer/header/hero/cta/card
+exclude both; nested palettes unchanged.
+
+**Validation:** `next typegen`/`tsc`/`build` ✓, 54 assertion suites ✓,
+Hebrew/RGL/package(pre-existing lucide-react)/migration scans clean, programmatic
+QA (`tmp/x7ob-qa.ts`) green — real media asset resolves to `/media/<id>`, safe
+external logo + rel-protected link render, unsafe `javascript:` URL/href dropped to
+placeholder, testimonial semantic render, no RGL/script/pointer-events markers,
+page counts 5/6/5/4 + assignments 12 unchanged, scratch cleaned. Browser QA
+unavailable (admin auth; computer-use MCP offline). No CardsGrid/Card/Forms/
+Content-Engine changes; no packages/migrations.
+
+---
+
+## Session 238 - Phase X7O-A: Social Links + Stats leaf widgets
+
+**Date:** 2026-06-06
+
+Added two simple marketing leaf widgets (NOT Design Units / Container Widgets),
+pausing the CardsGrid/Card track per owner direction.
+
+**Files created:** `src/lib/grid-cms/social-links-utils.ts`,
+`src/lib/grid-cms/stats-utils.ts` (pure normalize/sanitize/clone/cap/factory +
+allowlisted class helpers); `src/lib/grid-cms/renderer/widgets/SocialLinksWidget.tsx`,
+`StatsWidget.tsx` (RGL-free, SSR-safe, zero client JS); inspectors
+`SocialLinksContentEditor.tsx`, `StatsContentEditor.tsx`;
+`src/lib/grid-cms/social-links.assertions.ts`, `stats-widgets.assertions.ts`;
+`tmp/x7oa-qa.ts`.
+
+**Files updated:** `schema.ts` (WidgetType + props + WidgetPropsByType);
+`widgets.ts` (registry entries, placements, constraints); `defaults.ts`
+(createDefaultWidget factories); `icon-registry.ts` (`SOCIAL_PLATFORM_ICONS` +
+`getSocialPlatformIcon` — generic lucide icons, the one lucide boundary);
+`renderer/WidgetRenderer.tsx` (cases); `WidgetPropsEditor.tsx` (cases);
+`EditorLeftSidebar.tsx` (palette tiles); `design-unit-profiles.ts` (footer adds
+`socialLinks`); `editor-utils.ts` + `section-pattern-helpers.ts` (deep-clone id
+regeneration); `SectionEditorPanel.tsx` (exhaustive label map);
+`design-unit-profiles.assertions.ts` (footer expected set); `he.ts` (labels,
+descriptions, inspector + platform strings).
+
+**Key decisions:** social platforms are a fixed allowlist; brand icons absent from
+this lucide build → generic icons + text label fallback (no second package).
+Per-platform href sanitiser rejects `javascript:`/`data:`/unsafe schemes and
+non-matching hosts; unsafe → non-clickable placeholder span, never `<a>`. Stats are
+static text only — `animate` persisted but ignored (zero JS). Caps: 12 links, 8
+stats. Footer allows `socialLinks` only; stats excluded; header/hero/cta/card
+exclude both; nested palettes unchanged.
+
+**Validation:** `next typegen`/`tsc`/`build` ✓, 52 assertion suites ✓,
+Hebrew/RGL/package(pre-existing lucide-react)/migration scans clean, programmatic
+QA (`tmp/x7oa-qa.ts`) green — safe links render, unsafe link dropped to
+placeholder, stats SSR text, no RGL/script/pointer-events markers, page counts
+5/6/5/4 + assignments 12 unchanged, scratch cleaned. Browser QA unavailable (admin
+auth; computer-use MCP offline). No CardsGrid/Card/Forms/Content-Engine changes; no
+packages/migrations.
+
+---
+
+## Session 237 - Phase X7N-H: CardsGrid inline Card-source creation + local→source conversion
+
+**Date:** 2026-06-06
+
+Implemented the deferred Part F (create a new Card source from inside CardsGrid)
+and Part G (convert a legacy local card to a Card source).
+
+**Files created:** `src/app/admin/components/create-card-source/route.ts` (protected
+`POST`; forces `category: "card"`, site fixed server-side, fail-closed
+`findDisallowedCardSourceEdges` check, create-and-publish, returns only
+`{ componentId, name }` — no `layout_json`/service leak); `tmp/x7nh-qa.ts`.
+
+**Files updated:** `cardsgrid-widgets.ts` (new pure `linkCardsGridCardToSource`
+helper — sets slot to linkedCard + componentId, clears sections; blank id no-op);
+`CardsGridContentEditor.tsx` (Part F "צור מקור כרטיס חדש" on empty slots; Part G
+"צור מקור כרטיס מהתוכן המקומי" on local cards; per-card busy/error; non-destructive
+ordering — link only after route success); `WidgetPropsEditor.tsx`,
+`EditorRightInspector.tsx`, `DesignUnitVisualEditor.tsx` (thread `onCreateCardSource`
+→ `onCreateSource`; `createCardSource` posts to the route then live-resolves);
+`he.ts` (create/convert strings); `cardsgrid-linked-card-polish.assertions.ts`
+(block J); docs (`card-and-cardsgrid-plan.md` §21, `design-unit-and-widget-expansion-map.md`,
+`PROJECT_STATE.md`).
+
+**Key decisions:** deliberate **create-and-publish** (Card sources have no
+standalone public surface, so publishing is safe and keeps the grid saveable — no
+validation weakened). Conversion is non-destructive: local sections cleared only
+after the published source exists; on failure the local card is untouched. CardsGrid
+→ Card remains the only nested linked edge; generic nested `componentInstance`, Card
+in Tabs/Accordion, Card in page linked-components, and Card-source-with-
+`componentInstance`/`cardsGrid` stay disabled. Legacy `cards` untouched; no
+auto-convert, no migration, no packages/tables.
+
+**Validation:** `next typegen`/`tsc`/`build` ✓ (route registered), 50 assertion
+suites ✓, Hebrew/RGL/package(pre-existing lucide-react)/migration scans clean,
+programmatic QA (`tmp/x7nh-qa.ts`) green — create+publish+resolve, convert preserves
+content, failed convert leaves card unchanged, negatives rejected, page counts
+5/6/5/4 + assignments 12 unchanged, scratch cleaned. Browser QA unavailable (admin
+auth).
+
+---
+
+## Session 236 - Phase X7N-G: CardsGrid Card-source-only direction + editor preview parity
+
+**Date:** 2026-06-06
+
+Owner: local-vs-linked CardsGrid model is too complex; a linked Card rendered
+publicly but **blank in the editor**, and editor/public card layout differed.
+Root cause: the editor canvas (`GridVisualSectionEditor.tsx`) used a bespoke
+`EditorCardsGridPreview` that received **no `reusableComponents`** and had **no
+`linkedCard` branch** (only iterated empty `card.sections`), with different layout
+classes — while the public path (`CardsGridWidget`) resolved linked sources
+correctly. Fix (B/C): `EditorCardsGridPreview` now renders through the **same
+public `CardsGridWidget`** with the resolved `reusableComponents`+`mediaAssets`
+map, sealed `pointer-events-none` → identical layout, live linked-card resolution,
+no RGL. Model (D/E/H): Card-source-only — removed the equal-mode segmented toggle;
+Card-source selection is primary (badge/choose/change/open/sealed note + create-
+under-Design-Units hint); new cards default to an unresolved linked slot
+(`createUnresolvedLinkedCard`, used by `addCardsGridCard`); existing local cards
+still normalize/render/edit with a transitional legacy note (no auto-convert, no
+data loss, schema unchanged). Deferred (documented): Part F "create new Card source
+from inside CardsGrid" and Part G "convert local card → source". `tsc`/`build` ✓,
+50 assertion suites ✓ (polish block G reframed source-first + new block I for
+editor/public parity, sealed preview, source-only defaults, local back-compat),
+Hebrew/RGL/package/migration scans clean (RGL only in `GridVisualSectionEditor.tsx`),
+programmatic QA (`tmp/x7ng-qa.ts`) green: shared source path renders linked Card,
+public linked + legacy-local render, unresolved slot safe, negatives rejected,
+page counts 5/6/5/4 + assignments 12 unchanged, scratch cleaned. Browser QA
+unavailable (admin auth). No packages/migrations.
+
+---
+
+## Session 235 - Phase X7N-Fix-2: legacy cards vs CardsGrid disambiguation
+
+**Date:** 2026-06-06
+
+Owner still couldn't find the Local/Linked toggle — the screenshot showed them
+editing the **legacy `cards`** widget. Root cause: `cardsGrid` had **no palette
+tile** in `EditorLeftSidebar.WIDGET_ENTRIES` (allowed by profile but never
+rendered), so the only card-like tile was legacy `cards`; the labels were also
+near-identical ("כרטיסיות" vs "רשת כרטיסיות"). Fix (UI/labels): relabeled `cards`
+→ "כרטיסיות פשוטות", `cardsGrid` → "גריד כרטיסים"; added `widgetDescriptions`;
+added a distinct `cardsGrid` palette tile (search now matches descriptions); legacy
+`cards` inspector got an amber legacy note + linked hint; CardsGrid description
+rewritten. `tsc`/`build` ✓, 50 suites ✓ (polish block H), scans clean, QA
+(`tmp/x7nfix2-qa.ts`) green (counts 5/6/5/4, assignments 12). No
+packages/migrations; legacy `cards` kept/unmigrated.
+
+---
+
+## Session 234 - Phase X7N-Fix: expose linked Card mode in page editor
+
+**Date:** 2026-06-05
+
+Owner bug: couldn't find how to turn a `cardsGrid` card into a linked Card while
+editing a page. Audit found no wiring break — the visual page editor already
+threaded `reusableComponents` + `onResolveLinkedCardSource` to
+`CardsGridContentEditor` and rendered the per-card mode control — the issue was
+discoverability (subtle `<select>`, no section hint, owners looked in the
+linked-components palette where Card is hidden). Fix (UI only): added an intro
+hint above the card list, replaced the buried mode select with a prominent
+segmented **Local / Linked Card** toggle rendered for every card, and gave the
+empty-picker an actionable hint ("create/publish a Card from Design Units first").
+New `he.ts` strings `modeIntro`/`noInsertableHint`; all prior behavior preserved
+(picker, live resolve, Open Card source, switch-back warning, sealed preview). The
+legacy `StructuredLayoutEditor` list editor is unreachable from the page detail and
+was left untouched. `next typegen`/`tsc`/`build` ✓, 50 assertion suites ✓
+(extended `cardsgrid-linked-card-polish.assertions.ts`), Hebrew/RGL/package/
+migration scans clean, programmatic QA (`tmp/x7nf-qa.ts`) green with real page
+counts (5/6/5/4) + assignments (12) unchanged and scratch cleaned. No
+packages/migrations/storage/renderer/legacy-`cards` changes; no feature surface
+expanded.
+
+---
+
+## Session 233 - Phase X7N-F: CardsGrid linked/local QA and polish
+
+**Date:** 2026-06-05
+
+Fixed the X7N-E live-preview gap: a newly-picked linked Card source now resolves
+immediately into the editor preview (no save+reload). Added a card-gated editor
+resolver route `GET /admin/components/card-preview-source/[componentId]`
+(published, non-archived, `category: "card"`; safe `component` + `mediaAssets`
+only) and threaded a `resolveLinkedCardSource` callback
+`DesignUnitVisualEditor → EditorRightInspector → WidgetPropsEditor →
+CardsGridContentEditor`, merging into the existing resolved-component map without
+resetting selection/breakpoint/dirty. Polished the inspector (linked badge,
+status, sealed + unresolved hints, retained switch-to-local warning) and the
+renderer (equal-height `h-full` for all cards, minimal empty/unresolved slot,
+zero-JS/RGL-free). Linked cards stay sealed (excluded from nested-editable
+panels). Legacy `cards` → CardsGrid converter decided **planning-only** (no
+auto-migration, legacy untouched). `next typegen`/`tsc`/`build` ✓, 50 assertion
+suites ✓ (new `cardsgrid-linked-card-polish.assertions.ts`), Hebrew/RGL/package/
+migration scans clean, programmatic QA (`tmp/x7nf-qa.ts`) green with scratch
+cleanup and real page counts (5/6/5/4) + assignments (12) unchanged. No new
+packages/migrations/tables/site-layout changes. Next: owner manual editor QA,
+then optional converter or next track.
+
+---
+
+## Session 232 - Phase X7N-E: controlled linked Card insertion into CardsGrid
+
+**Date:** 2026-06-05
+
+Enabled the one controlled nested linked-component case: a CardsGrid card slot
+may reference a published `category: "card"` source. Added an additive dual-mode
+storage model (`CardsGridCard.mode` + `componentId`, linked cards carry empty
+`sections`), pure reference-graph helpers + insertion validation in
+`containment-policy.ts` (cycle/depth/self, fail-closed; Card-source disallowed
+edges), the `/admin/components/insertable-cards` picker route (safe metadata
+only), inspector mode/picker/open-source UI, a server save/publish boundary
+(`cardsgrid-linked-card-validation.ts`) covering category/status/archived/cycle/
+depth/local-disallowed/card-source rules with Hebrew messages in `he.ts`, and an
+RGL-free interactive sealed renderer for linked slots. Generic nested
+`componentInstance`, linked Card in Tabs/Accordion, page-panel Card, Card-in-Card,
+and cardsGrid-in-cardsGrid all remain disabled. `next typegen`/`tsc`/`build` ✓,
+49 assertion suites ✓ (new `cardsgrid-linked-card.assertions.ts`), Hebrew/RGL/
+package/migration scans clean, programmatic QA (`tmp/x7ne-qa.ts`) green with
+scratch cleanup and real page counts (5/6/5/4) + assignments (12) unchanged.
+Known limitation: newly-picked linked Card previews in-editor only after
+save+reload (public preview is correct). Next: X7N-F polish.
+
+---
+
+## Session 231 - Phase X7N-D: Card source Design Unit activation
+
+**Date:** 2026-06-05
+
+Decision: activated `card` as a source-only Design Unit backed by
+`reusable_components.category = "card"` because the insertion surfaces can be
+kept explicit. Added the active Card profile, `card-tile` canvas, default Card
+source layout, create/edit/publish/library wiring, and a page linked-components
+category allowlist that keeps Card hidden while preserving `general`/Hero/CTA
+insertion. CardsGrid linked Card insertion, nested `componentInstance`, CardsGrid
+storage changes, legacy `cards` migration, Forms, packages, migrations, and
+site-layout changes remain disabled. Validation and scratch QA passed; real page
+counts and assignment count unchanged; scratch rows cleaned.
+
+---
+
+## Session 230 - Phase X7N-C: CardsGrid local Container Widget MVP
+
+**Date:** 2026-06-05
+
+Implemented `cardsGrid` as a local Container Widget separate from legacy
+`cards`: additive schema/registry/defaults, pure `cardsgrid-widgets.ts` helpers,
+conservative containment-policy classification/traversal, nested media traversal,
+deep clone/pattern insert ID regeneration, read-only editor host preview,
+`CardsGridContentEditor`, focused nested card editing through the existing single
+editor shell, and public RGL-free zero-JS `CardsGridWidget`. Nested content is
+restricted to heading/text/richText/image/button/divider/spacer/icon; linked
+Card, nested `componentInstance`, nested containers, Forms, migrations, packages,
+and legacy `cards` migration remain disabled. Validation: typegen, tsc, build,
+47 assertion suites, Hebrew/RGL scans, and scratch preview QA passed; real page
+counts and assignment count unchanged; scratch cleaned.
+
+---
+
+## Session 229 - Phase X7N-B: Card/CardsGrid planning alignment
+
+**Date:** 2026-06-05
+
+Aligned `docs/card-and-cardsgrid-plan.md` and the state summary with the final
+X7N roadmap: X7N-C local `cardsGrid` Container Widget MVP, X7N-D Card Design
+Unit profile planning/activation, X7N-E controlled linked Card insertion into
+CardsGrid using containment graph validation, and X7N-F QA/polish plus any
+explicit legacy `cards` conversion helper. Docs-only; no source/runtime/package/
+migration changes.
+
+---
+
+## Session 228 - Phase X7N-B: Card/CardsGrid container model planning
+
+**Date:** 2026-06-04
+
+Completed a docs-only architecture decision for Card/CardsGrid in
+`docs/card-and-cardsgrid-plan.md`. Decision: implement a local `cardsGrid`
+Container Widget first, separate from the legacy flat `cards` widget; store
+local `cards[].sections[]` in widget props; reuse the focused nested-container
+editor model from Tabs/Accordion; render publicly through an RGL-free CSS grid
+and existing `SectionRenderer`. The linked Card Design Unit is deferred until
+X7N-A containment graph validation is wired into editor/routes for insert and
+save/publish. Legacy `cards` remains valid and unmigrated. No source, runtime,
+package, migration, assignment, Header/Footer/Hero/CTA, Forms, renderer, or
+editor behavior changes in this phase. Next: X7N-C local `cardsGrid` Container
+Widget MVP with conservative nested leaf allowlist and linked components still
+disabled.
+
+---
+
+## Session 227 — Phase X7N-A: Recursion / Containment Guard Foundation
+
+**Date:** 2026-06-04
+
+Added `src/lib/grid-cms/containment-policy.ts` — a pure, framework-free
+(schema-types-only) containment/recursion guard foundation. Provides widget-type
+classification (`isContainerWidgetType`/`isLinkedWidgetType`/
+`isPotentiallyRecursiveWidgetType`), `getDefaultContainmentPolicy()`,
+`canInsertWidgetInContext`, `canInsertComponentInstance`, a
+`ComponentReferenceGraph` model with `detectSelfReference`/`detectCycle`/
+`detectCycleFrom`/`computeContainmentDepth`/`validateContainmentGraph`, and
+deterministic layout graph extraction (`collectContainmentEdgesFromLayout`/
+`…FromSections`, `collectComponentInstanceIdsFromSections`,
+`findDisallowedContainmentEdges`) with stable debuggable paths. Conservative
+defaults (no behavior change): componentInstance only at page top-level; nested
+panels accept leaf widgets only; linked-chain depth cap 3; cycles + malformed
+input fail closed. Part H: `container-widgets.ts` now derives its nested allowlist
+from the policy's `NESTED_PANEL_ALLOWED_WIDGET_TYPES` (one-directional import; no
+cycle; identical 8 types) — single source of truth. Editor + public renderer
+unchanged; renderer keeps its existing `depth >= 1` fail-safe guards. New
+`containment-policy.assertions.ts`. Validation: typegen ✓, tsc ✓ (0), build ✓, 46
+assertion suites ✓, Hebrew/RGL scans clean, no packages, no migrations.
+Programmatic QA (`tmp/x7na-qa.ts`): 10 containment scenarios pass; real page
+counts/previews/assignments unchanged (read-only). Still disabled: Card/Cards-Grid
+UI, nested componentInstance, container-in-container. Next: X7N-B (Card/Cards-Grid
+model) or controlled page-scoped nested componentInstance, gated by this policy.
+
+---
+
+## Session 226 — Phase X7L-E: Nested editing unified with the single editor shell
+
+**Date:** 2026-06-04
+
+Fixed an owner-reported issue: editing a Tabs/Accordion panel rendered a separate
+widget palette (`TabsNestedPalette`) and a separate inspector (`TabsNestedInspector`)
+instead of reusing the single shell panels. Refactored `DesignUnitVisualEditor` so
+the nested left slot renders the SAME `EditorLeftSidebar` (new `showHostTools` prop
+hides host navigator/responsive/patterns; `showLinkedComponents=false`; restricted
+`allowedWidgetTypes`; `paletteContextLabel`/`paletteContextHelper`) and the nested
+right slot renders the SAME `EditorRightInspector` (selected nested widget →
+normal chip + Content/Design/Advanced via `WidgetPropsEditor`, with change/
+duplicate/delete rewired to the nested panel section). Added pure
+`updateNestedWidgetStyle`/`updateNestedWidgetAdvanced` to `container-widgets.ts`
+to wire the Design/Advanced tabs for nested widgets. Trimmed `TabsNestedEditing.tsx`
+to export only `TabsNestedCanvas` (focused canvas + breadcrumb + panel switcher);
+deleted `TabsNestedPalette` + `TabsNestedInspector`. Panel-management controls
+remain solely in `TabsContentEditor`/`AccordionContentEditor`. Editor-only: no
+public renderer, schema, package, migration, or assignment changes; one active RGL
+canvas; RGL only in `GridVisualSectionEditor.tsx`. New
+`nested-editing-unification.assertions.ts` guards the unification. Validation:
+typegen ✓, tsc ✓ (0), build ✓, 45 assertion suites ✓ (incl. existing
+single-editor-boundary), Hebrew/RGL scans clean, no packages, no migrations.
+Programmatic QA (`tmp/x7le-qa.ts`) confirmed public Tabs/Accordion/Gallery output
+unchanged + real page counts/previews/assignments untouched.
+
+---
+
+## Session 225 — Phase X7M-B: Gallery widget MVP
+
+**Date:** 2026-06-04
+
+Implemented **Gallery** as the third media widget — a leaf media widget (not a
+Design Unit, not a Container Widget). `gallery` added to `WidgetType`/
+`WidgetPropsByType`; `GalleryWidgetProps = { items: GalleryItem[]; layout?;
+columns?; gap?; aspectRatio?; showCaptions? }`. New pure `gallery-utils.ts`
+(normalize with id repair/uniqueness, invalid-media→null, alt/caption caps,
+MAX_GALLERY_ITEMS=36, option fallbacks; item ops; `deepCloneGalleryProps`;
+allowlisted static Tailwind class helpers). Public `GalleryWidget` renders an
+RGL-free, zero-JS responsive CSS grid (or `overflow-x-auto` strip) of resolved
+`<img>`; captions only when enabled; safe placeholders; `WidgetRenderer` resolves
+item URLs via the media map to same-origin `/media/<id>` (Image/Cards convention).
+Editor uses the existing WidgetRenderer fallback (admin thumbnails) — no dedicated
+preview; new `GalleryContentEditor` inspector (single-select image picker
+add-one-at-a-time, per-item alt/caption, remove/reorder/clear, layout/columns/gap/
+aspect/showCaptions). `collectMediaAssetIds` extended for gallery items.
+`page`/`component` profiles include it automatically; hero/cta/header/footer and
+nested Tabs/Accordion panels exclude it. Duplicate + section-pattern insert
+regenerate item ids (media/options preserved); `WidgetPartialProps` gained
+`Partial<GalleryWidgetProps>`. Validation: typegen ✓, tsc ✓ (0), build ✓, 44
+assertion suites ✓ (new gallery suite), Hebrew/RGL scans clean, no packages, no
+migrations. Programmatic QA (`tmp/x7mb-qa.ts`) passed (gallery wrapper, resolved
+`/media/` images, caption gating, video regression, deep-clone/pattern dedup,
+media traversal, real page counts/previews/assignments unchanged). No lightbox/
+carousel/slider/masonry; Card/Cards-Grid + nested linked components still gated on
+X7N; no public-renderer-architecture, design-unit-kind, or assignment changes.
+
+---
+
+## Session 224 - Phase X7M-A: Video / YouTube-Vimeo Embed widgets MVP
+
+**Date:** 2026-06-04
+
+Implemented the first media widget wave: `video` and `embed`. Added canonical
+schema props, registry defaults, page/component palette exposure, public
+RGL-free renderers, non-playing editor previews, inspector editors, media asset
+traversal for video source/poster IDs, and pure `embed-utils.ts` helpers for
+safe URL parsing/normalization. Embed is YouTube/Vimeo-only and constructs
+iframe URLs from sanitized provider/video IDs; no raw iframe HTML, arbitrary
+URLs, scripts, packages, migrations, Gallery, Carousel/Lightbox, Card/Cards-Grid,
+Forms, recursion guard, or Header/Footer/Hero/CTA behavior changes were added.
+Nested Tabs/Accordion panel palettes remain unchanged and exclude media widgets.
+Focused assertions cover media security/rendering, media traversal, profile
+policy, and nested containment. Authenticated browser QA remains dependent on an
+available admin session.
+
+---
+
+## Session 223 — Phase X7L-D: Container Widgets QA & Polish
+
+**Date:** 2026-06-04
+
+Focused QA/polish pass over Tabs + Accordion. Audit confirmed the shared helpers
+are correctly generic and that nested editor labels are container-generic. Two
+issues fixed: (1) `WidgetPartialProps` (editor-utils) now includes
+`Partial<AccordionWidgetProps>` — previously the Accordion inspector's `onChange`
+was structurally widened to the Tabs shape; (2) **main safety fix** —
+`cloneSectionsForPatternInsert` now deep-clones container widgets via
+`deepCloneContainerWidgetProps`, regenerating every nested panel/section/widget/
+placement id and re-normalizing the nested model (drops disallowed nested types,
+strips raw RGL). Inserting a section pattern containing a Tabs/Accordion twice can
+no longer create duplicate nested ids. Accordion `single`-open verified safe across
+multiple instances (distinct native `details name` groups; zero-JS). Editor nested
+UX reviewed and found adequate (no redesign); drag-reorder deferred, up/down
+reorder retained. Extended `section-pattern-helpers.assertions.ts` (container
+insert dedup + sanitize) and `accordion-widgets.assertions.ts` (single-group-name
+non-interference). Validation: typegen ✓, tsc ✓ (0), build ✓, 42 assertion suites
+✓, Hebrew/RGL scans clean, no packages, no migrations. Programmatic QA
+(`tmp/x7ld-qa.ts`) passed; real page counts/previews/assignments unchanged. No new
+widgets, schema, design-unit kinds, or public-renderer-architecture changes;
+Card/Cards-Grid + nested linked components still gated on X7N.
+
+---
+
+## Session 222 — Phase X7L-C: Accordion Container Widget MVP
+
+**Date:** 2026-06-04
+
+Implemented **Accordion** as the second Container Widget, reusing X7L-B's
+infrastructure. `accordion` added to `WidgetType`/`WidgetPropsByType`;
+`AccordionWidgetProps = { behavior?: "single"|"multiple"; panels: AccordionPanel[] }`
+with `AccordionPanel = ContainerPanel & { initiallyOpen? }`. `container-widgets.ts`
+generalized: `CONTAINER_WIDGET_TYPES` adds `accordion`, shared restricted nested
+palette, nested-widget ops made generic over `{ panels }`, added
+`createDefaultAccordionProps`/`normalizeAccordionProps`/accordion panel ops +
+behavior/initiallyOpen setters; `clonePanelWithNewIds` + `normalizeContainerPanels`
+preserve `initiallyOpen`; `deepCloneContainerWidgetProps` gained an accordion
+branch; `defaults.createDefaultWidget("accordion")` builds fresh-id panels.
+Public renderer `AccordionWidget` uses native `<details>`/`<summary>` (nested via
+`SectionRenderer`), `initiallyOpen`→`open`, `behavior:"single"`→native
+`details name` grouping — RGL-free, JS-free, no packages. Editor: read-only host
+preview (`EditorAccordionPreview`); the Tabs focused nested-panel mode +
+selection model generalized to both container types (`TabsNestedEditing` uses
+container-generic strings + `breadcrumbLabel`; `DesignUnitVisualEditor` resolves
+tabs or accordion); inspector `AccordionContentEditor` (behavior + per-panel
+initially-open + panel mgmt). Restricted nested palette + depth guard unchanged
+(no container-in-container, no `componentInstance`/`dynamicField`/legacy hero/cta
+inside panels). Media collector + `duplicateWidgetInLayout` cover accordion.
+Validation: typegen/tsc/build ✓, all 42 assertion suites ✓ (new
+`accordion-widgets.assertions.ts`, Tabs suite intact), Hebrew + RGL scans clean
+(RGL only in `GridVisualSectionEditor.tsx`), package diff = prior lucide-react
+only, migration diff empty. Programmatic QA passed (scratch page Accordion+Tabs:
+native details/summary, panel titles + nested content in DOM, clickable nested
+anchor, Tabs still renders; pure-helper checks; real counts/previews/assignments
+unchanged; cleaned up). Authenticated browser QA unavailable (admin 307 → login).
+Next: X7L-D polish or next widget wave; Card/Cards-Grid gated on X7N guard.
+
+---
+
+## Session 221 — Phase X7L-B: Tabs Container Widget MVP
+
+**Date:** 2026-06-03
+
+Implemented **Tabs** as the first Container Widget per the X7L-A plan. `tabs`
+added to `WidgetType`/`WidgetPropsByType`; `TabsWidgetProps`/`ContainerPanel` in
+`schema.ts` (panels each hold `sections: GridSection[]`; MVP one section/panel;
+two default panels with complete responsive placements; nested content in
+`widget.props` — no table/route/migration). New pure module
+`container-widgets.ts` (factories, normalize/validate, panel + nested-widget ops,
+deep clone, media traversal; RGL-free, no editor-utils import → cycle-free);
+`defaults.createDefaultWidget("tabs")` builds fresh-id panels. Public renderer
+`TabsWidget` (server, renders panels via existing `SectionRenderer`) +
+`TabsClient` island (ARIA tabs, keyboard, RTL, SSR-all-panels PE) — RGL-free.
+Editor: read-only host preview (`EditorTabsPreview`), inspector panel management
+(`TabsContentEditor`: active/rename/add/duplicate/delete-with-last-guard/reorder
++ "Edit content"), and a focused nested-panel mode (`TabsNestedEditing` slots
+swapped into the shell) that reuses `GridVisualSectionEditor` for the active
+panel's section with a `Page → Tabs → panel` breadcrumb — only one active RGL
+canvas at a time; nested edits persist via `updateWidgetProps(layout,
+containerId, {panels})`. Restricted nested palette (heading/text/richText/image/
+button/divider/spacer/icon); `componentInstance`/nested-containers/`dynamicField`/
+legacy hero/cta disallowed. Media collector descends into tabs panels;
+`duplicateWidgetInLayout` deep-clones nested ids; `WidgetRenderer` depth-guards
+against tabs-in-tabs. Validation: typegen/tsc/build ✓, all 41 assertion suites ✓
+(new `container-widgets.assertions.ts`), Hebrew + RGL scans clean (RGL only in
+`GridVisualSectionEditor.tsx`), package diff = prior lucide-react only, migration
+diff empty. Programmatic QA passed (scratch page Tabs: ARIA roles, panel titles +
+nested content in DOM, clickable nested anchor, no RGL/editor/runtime markers;
+pure-helper checks; real counts/previews/assignments unchanged; cleaned up).
+Authenticated browser QA unavailable (admin 307 → login). Next: X7L-C Accordion.
+
+---
+
+## Session 220 — Phase X7L-A: Nested Container Widget Architecture (docs-only)
+
+**Date:** 2026-06-03
+
+Docs/planning phase that defines how Tabs and Accordion will be built as
+**Container Widgets** with internal editable canvases — owner clarified panels
+must hold real widget layouts, not a single text field. Sole deliverable:
+`docs/nested-container-widgets-plan.md` (17 sections) + these state notes; no
+code, schema, package, migration, or runtime change. Key decisions: a Container
+Widget is one host `WidgetInstance` whose `props.panels[]` each store
+`sections: GridSection[]` (canonical schema reused so the public `SectionRenderer`
+renders nested content unchanged; MVP = one section per panel, full responsive
+placements, globally-unique stable IDs, lives in `widget.props` → no migration);
+editor uses a **focused nested-panel mode** (not active-RGL-in-active-RGL) so only
+one RGL canvas is live at a time, with a `SelectionPath` (host vs
+nested-container) routing breadcrumb/inspector/delete/duplicate/save in one dirty
+state; public renderers stay CSS-Grid/RGL-free (Tabs = ARIA tablist + SSR all
+panels + small client island; Accordion = native `<details>` for multiple, light
+client for single); recursion bounded — no `componentInstance`,
+container-in-container, or `dynamicField` inside panels in MVP, deferring those
+and Card/Cards-Grid to the X7N guard (which this model reuses). Roadmap: X7L-B
+Tabs MVP → X7L-C Accordion (same helpers) → X7L-D QA/polish. Validation: docs-only
+(no package/migration/source diff). Next: X7L-B Tabs container widget MVP.
+
+---
+
+## Session 219 — Phase X7K-Fix: Spacer UX + Real Icon Library Picker
+
+**Date:** 2026-06-03
+
+Targeted fix to the two X7K foundation widgets on owner feedback. **Spacer** is
+now frame-size-driven: the inspector size selector was removed; public space
+follows the grid frame (rowSpan) via a rowSpan-derived `minHeight`
+(`SPACER_PUBLIC_ROW_HEIGHT_PX = 56`) applied in `SectionRenderer` /
+`ComponentSectionRenderer`, with a neutral `aria-hidden` `h-full` block and an
+editor-only "Spacer" label (no size token / px); legacy `props.size` is retained
+but ignored (no migration, no crash); default rowSpan is 2. **Icon** now uses one
+installed library, `lucide-react` (the only package added), via a new
+`icon-registry.ts` single-boundary mapping 24 curated allowlisted ids → imported
+components; the inspector is a visual RTL icon-button grid with search; public
+`IconWidget` renders the lucide component with `currentColor`, theme tones,
+allowlisted size, and decorative/non-decorative a11y; invalid ids fall back to
+`star`; brand icons omitted (absent in this lucide version, no second library).
+The hand-made `ICON_PATHS` allowlist was removed. No raw SVG/upload/HTML, no
+remote loading, no profile/assignment/public-architecture/canonical-placement
+change. Validation: typegen/tsc/build ✓, all 40 assertion suites ✓
+(foundation-widget assertions rewritten; editor-utils spacer rowSpan → 2), Hebrew
++ RGL scans clean, package diff = lucide-react only, migration diff empty.
+Programmatic QA passed (frame-driven spacer incl. ignored legacy `size:"2xl"`,
+real lucide SVGs + a11y, safe invalid-id fallback, real page counts/previews and
+assignment count unchanged, scratch cleaned up). Authenticated browser QA
+unavailable (admin 307 → login); verified by source assertions + programmatic QA.
+Next: owner manual editor QA, then X7L (Accordion/Tabs).
+
+---
+
+## Session 218 - Phase X7K: Foundation Widgets
+
+**Date:** 2026-06-03
+
+Added Divider, Spacer, and Icon as real foundation widgets, not design units.
+The canonical widget model now includes `divider`, `spacer`, and `icon` in
+`WidgetType` / `WidgetPropsByType`; the registry includes default props,
+canonical placements, constraints, and capabilities. No design-unit kind, DB
+table, migration, package, renderer architecture change, Form/Card activation,
+raw SVG/HTML support, arbitrary color input, or external icon dependency was
+added.
+
+Divider supports allowlisted orientation, thickness, line style, tone, optional
+label, and decorative mode. Public rendering uses semantic `<hr>` for a
+decorative horizontal divider without label, and a safe separator group for
+labelled/non-decorative cases. Spacer supports fixed size tokens only and
+renders publicly as a neutral non-focusable block with no label; the editor
+shows an editor-only placeholder/stripe so it remains visible and selectable.
+Icon uses a local allowlist of 16 inline SVG path definitions (`arrowRight`,
+`arrowLeft`, `check`, `plus`, `externalLink`, `mail`, `phone`, `mapPin`, `play`,
+`star`, `heart`, `users`, `lightbulb`, `bookOpen`, `image`, `calendar`) with
+decorative and accessible-label behavior.
+
+The full-screen palette and inspector now include widget-specific controls for
+Divider, Spacer, and Icon, with fixed Hebrew strings centralized in `he.ts`.
+The legacy structured panel was kept type-complete. Profile allowlists were
+updated conservatively: page/component inherit all three; Hero/CTA allow spacer
+and icon only; Header allows icon only; Footer allows all three. Non-page
+profiles still exclude `componentInstance` and keep linked insertion disabled.
+Legacy monolithic `hero` and `cta` widgets remain registered/rendered/valid.
+
+Validation covered targeted X7K assertions, design-unit profile assertions,
+editor utility assertions, strict TypeScript, full typegen/build/assertion
+sweep, Hebrew scan, RGL scans, package diff, and migration diff. Programmatic QA
+used a temporary layout/page path to verify public Divider/Spacer/Icon markup,
+no public editor label leakage, no arbitrary SVG/HTML echo, no RGL/runtime
+markers, real preview HTTP 200, unchanged real page section counts, unchanged
+Header/Footer assignments, and cleanup of temporary rows. Authenticated browser
+QA was not available in the agent context.
+
+Next recommended step: owner manual QA of drag-add/edit/save/publish for the
+three foundation widgets, then X7L interactive widgets (Accordion / Tabs) or
+owner review of X7K.
+---
+
+## Session 217 — Phase X7J: CTA Design Unit MVP
+
+**Date:** 2026-06-03
+
+Activated CTA as the second post-Header/Footer reusable **visual** design unit
+after Hero. CTA is backed by `reusable_components` with `category: "cta"` (no
+new table/migration/schema/package), uses a new `cta-band` profile-driven canvas
+(`1120px` desktop max width, `240px` min height; shorter/narrower than
+`hero-band`, distinct from `component-auto`), and has a restricted primitive
+palette: `heading`, `text`, `richText`, `image`, `button`. Linked-component
+insertion inside CTA stays disabled and CTA has only `componentMetadata`
+settings — no assignment group and no `site_layout_assignments` behavior.
+
+Creation is active from `/admin/design-units` via
+`POST /admin/components/create?kind=cta`, producing a draft CTA with a compact
+default layout (heading + text + button, complete desktop/tablet/mobile, no raw
+RGL, no `componentInstance`, no legacy `cta` widget). The CTA opens in the same
+`DesignUnitVisualEditor` through `ComponentEditorShell`: CTA canvas label,
+`cta-band` frame, CTA save label, category/version meta, no page-only controls,
+no linked-components panel, no assignment panel. `DesignUnitPublishPanel` now
+supports CTA-specific copy, and `POST /admin/components/[componentId]/publish`
+supports CTA while blocking archived CTA; publishing only changes status and
+never inserts or assigns.
+
+Published CTA units appear through the existing page-editor linked-components
+panel and insert as one sealed `componentInstance` reference (`props.componentId`)
+instead of cloning CTA internals. Public preview interactivity is inherited from
+X7I-Fix: CTA buttons/links render as real public anchors with no pointer blocker
+or editor overlay. The legacy monolithic `cta` widget remains registered,
+rendered, valid, and unchanged for compatibility; no migration was introduced.
+
+Added `cta-design-unit.assertions.ts` and extended profile/canvas-frame
+assertions for active CTA, `cta-band`, allowed widgets, default layout validity,
+no componentInstance/legacy-CTA in CTA defaults, publish route boundaries,
+library/create surface, and linked insertion boundaries. Programmatic QA created
+a temporary draft CTA, verified `category: "cta"` and valid layout, published it,
+inserted it into a temporary scratch page as one outer `componentInstance`,
+verified public preview HTTP 200 with CTA heading/button and clickable
+`https://example.com/x7j-cta-proof`, no pointer-event blocker, no editor overlay,
+no RGL/runtime markers, no assignment rows, unchanged real page hashes/counts
+(`home-draft` 5, `about` 6, `projects` 5, `contact` 4), then deleted the temp
+CTA/page rows. Real previews remained HTTP 200. Authenticated browser QA was not
+available (admin routes redirect to `/admin/login` in the agent context).
+
+Validation: targeted assertions passed before docs; full typegen, strict
+TypeScript, production build, all assertion suites, Hebrew scan, RGL boundary
+and full scans, package diff, and migration diff were run after the X7J docs
+update. Next recommended step: owner manual QA of CTA create/edit/publish/insert
+and public click-through, then X7K foundation widgets or owner review.
+
+---
+
+## Session 216 — Phase X7I-Fix: Public componentInstance Interactivity
+
+**Date:** 2026-06-03
+
+Fixed an owner-reported bug: links/buttons inside a linked design unit inserted
+as a `componentInstance` (Hero, etc.) were not clickable on the public
+preview/live site. Root cause: the public `ComponentInstanceWidget`
+(`src/lib/grid-cms/renderer/widgets/ComponentInstanceWidget.tsx`) wrapped resolved
+content in `style={{ pointerEvents: "none" }}` — editor-only sealing leaking into
+the public render path. Fix (public renderer only): removed that wrapper so
+resolved content renders as ordinary interactive content; kept the
+`data-component-id` wrapper as a read-only (not-editable) marker that no longer
+blocks clicks. Editor sealing is untouched and independent — the
+`EditorComponentInstanceFrame` in `GridVisualSectionEditor.tsx` seals the preview
+with its own wrapper + outer-frame stop-propagation, so the editor still locks
+internals and offers edit-source. No schema/storage/assignment/Header-Footer/
+Hero-profile/editor change; legacy hero widget untouched. Added
+`componentInstance-interactivity.assertions.ts` (no pointer-events/overlay in the
+public widget; no editor-frame import in public renderers; editor sealing +
+edit-source markers still present). Programmatic QA: published Hero with CTA
+button + mailto/tel links inserted into a temp scratch page as one
+componentInstance → public preview HTTP 200 with real clickable anchors, no
+pointer-events blocker, no editor chrome, no RGL/error markers; no assignments
+created; real page counts intact (5/6/5/4); previews 200; cleaned up. typegen ✓,
+tsc ✓, build ✓ (38/38), all assertion suites ✓, Hebrew/RGL/package/migration
+scans clean. Authenticated editor browser QA + live click-through not run (admin
+307 → `/admin/login`); verified via rendered public HTML + assertions. See
+`docs/design-unit-type-profiles.md` §17. Next: X7J — CTA design unit MVP.
+
+---
+
+## Session 215 — Phase X7I: Hero Design Unit MVP
+
+**Date:** 2026-06-03
+
+Activated Hero as the first post-Header/Footer **visual** design unit, following
+the proven header/footer pattern. Backed by `reusable_components`
+`category: "hero"` (no new table/migration/schema change). Added the `hero-band`
+canvas profile (wide 1280 / tall min-360, resolved via the existing
+`resolveEditorCanvasFrame`; tablet/mobile keep 768/390 device caps) and an active
+`hero` profile (palette `heading/text/richText/image/button`, linked-insertion
+off, settings `componentMetadata` only, no assignment group). Created from
+`/admin/design-units` via `POST /admin/components/create?kind=hero` with a valid
+default layout composing heading + text + button + image (complete bp layouts, no
+raw RGL, no componentInstance). Opens in the same `DesignUnitVisualEditor`
+(Hero canvas label, hero-band frame, restricted palette, `שמור הירו`); a new
+publish-only `DesignUnitPublishPanel` replaces the assignment panel for Hero. The
+publish route was generalized to header/footer/hero. Hero is **inserted** into
+pages as a sealed linked `componentInstance` (appears in the existing
+linked-components panel once published) — never assigned, never cloned, depth-1,
+no new recursion risk. Legacy `hero` widget preserved and not hidden. New
+`hero-design-unit.assertions.ts` + extended profile/canvas-frame assertions;
+programmatic lifecycle QA (create → publish → insert → preview → cleanup) passed,
+no `site_layout_assignments` created, real page counts intact (5/6/5/4), previews
+200. typegen ✓, tsc ✓, build ✓ (38/38), all assertion suites ✓,
+Hebrew/RGL/package/migration scans clean. Authenticated browser QA unavailable
+(admin route 307 → `/admin/login`). See `docs/design-unit-type-profiles.md` §16
+and `docs/design-unit-and-widget-expansion-map.md` §15. Next: X7J — CTA design
+unit MVP.
+
+---
+
+## Session 214 — Phase X7H: Design Unit & Widget Expansion Map (docs-only)
+
+**Date:** 2026-06-03
+
+Docs-only planning phase. Created
+`docs/design-unit-and-widget-expansion-map.md`: a decision-oriented map for
+expanding design-unit kinds and widgets. Defined the four-concept taxonomy
+(Widget / Section Pattern / Design Unit / Linked Component) with explicit
+decision rules; recommended **Hero (X7I) then CTA (X7J)** as
+`reusable_components`-backed design units placed as locked linked instances
+(depth-1, no new recursion risk), reusing the header/footer mechanism;
+**explicitly deferred Forms** to a separate future track (the `form` profile
+stays an inactive placeholder); deferred a **Card** design unit to X7N pending a
+recursion/containment guard and the Cards/Grid container decision (the `cards`
+widget stays as-is). Produced a prioritized, classified widget backlog
+(foundation → interactive → media → content/external/Content-Engine) gated by a
+strict "behavior/semantics/a11y not composable from primitives" rule, and
+documented recursion/containment requirements (no cycles, max depth ~3, fail-safe
+render, editor-side insertion blocking) for future nested units. Kept legacy
+`hero`/`cta` compound widgets for back-compat with a gradual, non-destructive
+migration plan. No code, schema, migration, package, renderer, or editor change;
+state docs updated. Next: owner review, then X7I — Hero design unit MVP.
+
+---
+
+## Session 213 — Phase X7G-Editor-Slot-Responsive-Fix: Locked Header/Footer Follow Editor Breakpoint
+
+**Date:** 2026-06-03
+
+Fixed an editor-only bug: switching the page editor between desktop/tablet/mobile
+reflowed the editable body but left the locked global Header/Footer at desktop
+size/layout. Root cause: the locked slots were rendered via the public
+`GridPageRenderer`, which emits all three responsive copies gated by viewport
+media queries; inside the wide editor viewport they always resolved to desktop,
+unlike the body (`GridVisualSectionEditor`) which renders the selected
+`activeBreakpoint` explicitly. Fix: new editor-only, read-only `LockedSlotPreview`
+that renders the assigned slot at a single chosen breakpoint with an explicit
+fixed column count (12/8/4), reusing the same pure helpers as the public renderer
+(`getPlacementForWidget`, `isWidgetHiddenOnBreakpoint`, section-style helpers,
+`WidgetRenderer`). `GridVisualEditor` threads its `activeBreakpoint` and canvas
+frame widths into the slot preview so locked slots reflow with the body and fit
+the tablet (768) / mobile (390) frame (desktop unconstrained); the public
+`GridPageRenderer` import was removed from the slot path. Public renderer files
+untouched and RGL-free. Slots stay read-only, non-selectable/draggable/resizable,
+out of the section dock, out of selection/save state, and never written to
+`pages.layout`. New `locked-slot-breakpoint.assertions.ts` covers the breakpoint
+wiring, dock/save exclusions, and renderer RGL-freeness; a server-render proof
+shows the live candidate Header/Footer producing distinct 12/8/4-column markup
+per breakpoint. DB safety re-verified (section counts 5/6/5/4; X7G-Activate
+priority-200 + baseline priority-100 assignments still active; no `pages.layout`
+or `site_layout_assignments` change; previews HTTP 200 with one header + one
+footer wrapper). Validation: typegen ✓, `tsc --noEmit` ✓, build ✓ (38/38), 37
+assertion suites ✓, Hebrew/RGL/package/migration scans clean. Authenticated
+browser QA unavailable (admin route 307 → `/admin/login`). See
+`docs/global-slots-editor-integration.md` §16.
+
+---
+
+## Session 212 — Phase X7G-Activate: Intentional Global Header/Footer Activation
+
+**Date:** 2026-06-03
+
+Intentionally activated the X7G-proven Header/Footer replacements as the live
+global Header/Footer for the local site. Safe activation phase only — no code,
+schema, renderer, migration, package, table, or `pages.layout` change. Because
+the assignment API exposes only create + deactivate (no reactivation
+route/helper), the inactive X7G proof rows were left as-is and, per the decision
+rule, **two new all-site `priority: 200` assignments** were created via a
+local-proof script mirroring `createSiteLayoutAssignment`'s insert: Header
+`8262e643-8979-4a8c-9b4d-e7de3973a7ce` → candidate `7154728c`, Footer
+`74381afc-5589-489e-8aab-7cd3bf776aa9` → candidate `fa4305dd`. The baseline
+priority-100 assignments (`914fdd6e`, `aeea8705`) and components stay active as
+fallback; nothing was deleted. Resolver QA: the four real pages resolve the
+priority-200 candidate for both slots, `component-instance-scratch` keeps its
+page-scoped X5 overrides. Preview QA: all five `/preview/*` slugs HTTP 200, one
+header + one footer wrapper each, no RGL/runtime/secret markers, real pages show
+the activated candidate chrome, section counts unchanged (`home-draft` 5,
+`about` 6, `projects` 5, `contact` 4). Page safety: all real page / candidate /
+baseline layout hashes unchanged; only two intended `scope=all` rows written, no
+page-scoped rows, no `pages.layout` change. Validation: typegen ✓, `tsc --noEmit`
+✓, build ✓ (38/38), 36 assertion suites ✓, Hebrew/RGL/package/migration scans
+clean. Admin UI verified by source inspection (authenticated Chrome QA
+unavailable — admin routes 307 → `/admin/login`). Rollback (documented, no
+`pages.layout` rollback): deactivate `8262e643` + `74381afc` and the baseline
+priority-100 assignments resume. See `docs/design-unit-type-profiles.md` §15.
+
+---
+
+## Session 210 — Phase X7F: Footer Design Unit MVP
+
+**Date:** 2026-06-03
+
+Activated Footer as the second design-unit kind, following the same architecture, backing model (reusable components with `category: "footer"`), and single-editor shell as Header.
+* **Profile Activation:** Marked `footer` active in `src/lib/grid-cms/design-unit-profiles.ts`, assigned the `footer-wide` canvas frame, limited the palette to footer-appropriate widgets (`nav`, `text`, `richText`, `image`, `button`, and `heading`), disabled linked-component insertion (no recursion guard), and registered the metadata and assignment settings groups.
+* **Creation Flow:** Reused `/admin/components/create?kind=footer` to create a draft Footer with `category: "footer"`, seeding a valid default footer layout consisting of one section, a `richText` widget for default copyright, and complete desktop/tablet/mobile layouts (no raw RGL coordinates, no `componentInstance` block).
+* **Generalized Settings Inspector:** Generalized the Header-only assignment settings panel into a reusable `DesignUnitAssignmentPanel.tsx` that supports both `"header"` and `"footer"` categories and slots, accepting all localized strings from the catalog.
+* **API Generalization:** Refactored assignment routes, publish route, and deactivation routes under `/admin/components/[componentId]/assignments` and `publish` to dynamically process both header and footer components. Retained all matching comment and naming constraints to satisfy existing source assertions.
+* **Verification & QA:** Added a pure assertion suite `footer-assignment-rules.assertions.ts` covering validation rules. Next typegen, strict TypeScript compilations, and production build succeeded with zero errors. All scans (Hebrew Scan, RGL boundary/full-presence scan) are completely clean. Programmatic QA successfully verified the draft creation, publish, page-scoped assignment, layout resolution, and deactivation lifecycle on a scratch page, confirming no regressions on real pages (`home-draft` 5, `about` 6, `projects` 5, `contact` 4).
+No database migrations, new tables, consolidations, or external packages were added.
+
+---
+
 ## Session 209 — Phase X7E-Fix: Header Publish Unlocks Assignment
 
 **Date:** 2026-06-03
@@ -6575,9 +7761,9 @@ npm run build                                           → ✓ 23/23 pages, com
 ```
 
 Scans:
-- Hebrew scan: 0 matches outside `he.ts` ✓  
-- RGL boundary scan: 0 matches in renderer/preview/schema ✓  
-- RGL full presence: matches only in `GridVisualSectionEditor.tsx` ✓  
+- Hebrew scan: 0 matches outside `he.ts` ✓
+- RGL boundary scan: 0 matches in renderer/preview/schema ✓
+- RGL full presence: matches only in `GridVisualSectionEditor.tsx` ✓
 - Package diff: `googleapis` only (from Drive Phase 4C, not this session) ✓
 
 ### Constraints Respected
@@ -11427,3 +12613,58 @@ Fix the two owner-reported X5.7 gaps: linked reusable components inserted into t
 ### Remaining Gap
 
 Interactive authenticated admin QA for insert/save/refresh/publish still requires an available local admin OAuth session.
+
+---
+
+## Session 211 - Phase X7G: Global Header/Footer Replacement Readiness
+
+**Date:** 2026-06-03
+
+### Goal
+
+Prove that published Header/Footer design units can safely replace the existing
+global Header/Footer through explicit all-site assignments, and prove rollback
+without mutating real page layouts.
+
+### Results
+
+- Read-only audit found one active all-site Header assignment
+  `914fdd6e-ab66-4345-8171-2c1a9f55a214` and one active all-site Footer
+  assignment `aeea8705-917f-4633-9f35-c966e7c3ca89`, both priority `100`,
+  published, non-archived, and valid.
+- Real pages (`home-draft`, `about`, `projects`, `contact`) had no page-scoped
+  Header/Footer overrides. `component-instance-scratch` had page-scoped X5
+  Header/Footer overrides, so page scope correctly remained higher precedence
+  than all-site scope.
+- Used existing published candidates: Header
+  `7154728c-7e20-4e57-8dbf-df673b19ddae` and Footer
+  `fa4305dd-9fea-4e6f-96d4-1be0f45888a5`.
+- Created explicit all-site proof assignments at priority `200`: Header
+  `ea6b9e9a-ed92-4d36-86ec-9bf6486cfe25`, Footer
+  `df1c1bf5-f6b1-499f-bd1a-fda5b2a19ab1`. Old priority-100 assignments stayed
+  active during proof.
+- Resolver QA confirmed the priority-200 assignments won on the four real pages,
+  while the scratch page kept its page-scoped overrides.
+- Preview QA during activation and after rollback returned HTTP 200 for all five
+  requested previews, with exactly one header wrapper and one footer wrapper per
+  page and no public RGL/runtime/secret markers.
+- Rollback was tested by soft-deactivating the two X7G proof assignments only.
+  After rollback, resolver output returned to the baseline priority-100 global
+  Header/Footer assignments. The proof assignments remain inactive and
+  production/global slots are unchanged.
+
+### Safety
+
+No `pages.layout` rows changed. Real page body section counts remained
+`home-draft` 5, `about` 6, `projects` 5, `contact` 4. Selected candidate
+component layout hashes were unchanged. No old global components or assignments
+were deleted. No database migrations, tables, packages, renderer architecture
+changes, schema changes, new editor, automatic assignments, or manual page slot
+insertions were added.
+
+### Validation
+
+`npx next typegen`, `npx tsc --noEmit`, `npm run build`, assertion suites,
+Hebrew scan, RGL scans, package diff, and migration diff were run after the
+documentation update. Authenticated Chrome QA was not available in this run; the
+admin assignment path was verified by source inspection and programmatic QA.

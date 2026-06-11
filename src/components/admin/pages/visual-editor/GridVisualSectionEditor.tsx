@@ -3,20 +3,44 @@
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, type CSSProperties, type ReactNode } from "react";
 import { GridLayout } from "react-grid-layout";
 import { noOverlapCompactor } from "react-grid-layout/core";
 import type { Layout } from "react-grid-layout";
 import { applyRglLayoutToSection, toRglLayout } from "@/lib/grid-cms/adapters";
 import type {
+  AccordionWidgetProps,
   BreakpointName,
+  CardsGridWidgetProps,
   ComponentInstanceWidgetProps,
+  EmbedWidgetProps,
   GridSection,
+  ImageWidgetProps,
+  TabsWidgetProps,
+  VideoWidgetProps,
   WidgetInstance,
   WidgetPlacement,
   WidgetType,
 } from "@/lib/grid-cms/schema";
 import { WidgetRenderer } from "@/lib/grid-cms/renderer/WidgetRenderer";
+import {
+  getWidgetInlineStyle,
+  getWidgetSpacingStyle,
+  getWidgetStyleClassName,
+} from "@/lib/grid-cms/widget-style";
+import { SectionRenderer } from "@/lib/grid-cms/renderer/SectionRenderer";
+import { CardsGridWidget } from "@/lib/grid-cms/renderer/widgets/CardsGridWidget";
+import {
+  normalizeAccordionProps,
+  normalizeTabsProps,
+} from "@/lib/grid-cms/container-widgets";
+import { collectCardsGridMediaAssetIds } from "@/lib/grid-cms/cardsgrid-widgets";
+import {
+  buildEmbedSrc,
+  getMediaAspectRatioClass,
+  normalizeEmbedProps,
+  normalizeVideoProps,
+} from "@/lib/grid-cms/embed-utils";
 import type { MediaAsset, MediaAssetMap } from "@/lib/media/media-assets";
 import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import {
@@ -121,6 +145,11 @@ function buildEditorMediaAssetsForWidget(
     if (assetId) mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
   }
 
+  if (widget.type === "video" && "posterMediaAssetId" in props) {
+    const assetId = props.posterMediaAssetId;
+    if (assetId) mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
+  }
+
   if (widget.type === "cards" && "items" in props && Array.isArray(props.items)) {
     for (const item of props.items) {
       if (!item || typeof item !== "object") continue;
@@ -128,6 +157,22 @@ function buildEditorMediaAssetsForWidget(
       if (typeof assetId === "string" && assetId) {
         mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
       }
+    }
+  }
+
+  if (widget.type === "gallery" && "items" in props && Array.isArray(props.items)) {
+    for (const item of props.items) {
+      if (!item || typeof item !== "object") continue;
+      const assetId = (item as { mediaAssetId?: unknown }).mediaAssetId;
+      if (typeof assetId === "string" && assetId) {
+        mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
+      }
+    }
+  }
+
+  if (widget.type === "cardsGrid") {
+    for (const assetId of collectCardsGridMediaAssetIds(props)) {
+      mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
     }
   }
 
@@ -243,8 +288,8 @@ function getEditorPlaceholderType(widget: WidgetInstance) {
   }
 
   if (widget.type === "image") {
-    if (!("src" in props)) return null;
-    return props.src.trim() || props.mediaAssetId ? null : widget.type;
+    const imageProps = props as ImageWidgetProps;
+    return imageProps.src.trim() || imageProps.mediaAssetId ? null : widget.type;
   }
 
   if (widget.type === "cta") {
@@ -800,14 +845,59 @@ export function GridVisualSectionEditor({
                           can resize the widget taller if needed. */}
                       <div className="h-full overflow-hidden">
                         {widget.type === "componentInstance" ? (
-                          <EditorComponentInstanceFrame
-                            widget={widget}
-                            mediaAssets={mergeEditorMediaAssets(
-                              mediaAssets,
-                              widget,
-                            )}
-                            reusableComponents={reusableComponents}
-                          />
+                          <EditorWidgetStyleFrame widget={widget}>
+                            <EditorComponentInstanceFrame
+                              widget={widget}
+                              mediaAssets={mergeEditorMediaAssets(
+                                mediaAssets,
+                                widget,
+                              )}
+                              reusableComponents={reusableComponents}
+                            />
+                          </EditorWidgetStyleFrame>
+                        ) : widget.type === "spacer" ? (
+                          <EditorWidgetStyleFrame widget={widget}>
+                            <EditorSpacerPlaceholder />
+                          </EditorWidgetStyleFrame>
+                        ) : widget.type === "tabs" ? (
+                          <EditorWidgetStyleFrame widget={widget}>
+                            <EditorTabsPreview
+                              props={widget.props as TabsWidgetProps}
+                              mediaAssets={mergeEditorMediaAssets(
+                                mediaAssets,
+                                widget,
+                              )}
+                            />
+                          </EditorWidgetStyleFrame>
+                        ) : widget.type === "accordion" ? (
+                          <EditorWidgetStyleFrame widget={widget}>
+                            <EditorAccordionPreview
+                              props={widget.props as AccordionWidgetProps}
+                              mediaAssets={mergeEditorMediaAssets(
+                                mediaAssets,
+                                widget,
+                              )}
+                            />
+                          </EditorWidgetStyleFrame>
+                        ) : widget.type === "cardsGrid" ? (
+                          <EditorWidgetStyleFrame widget={widget}>
+                            <EditorCardsGridPreview
+                              props={widget.props as CardsGridWidgetProps}
+                              mediaAssets={mergeEditorMediaAssets(
+                                mediaAssets,
+                                widget,
+                              )}
+                              reusableComponents={reusableComponents}
+                            />
+                          </EditorWidgetStyleFrame>
+                        ) : widget.type === "video" ? (
+                          <EditorWidgetStyleFrame widget={widget}>
+                            <EditorVideoPreview props={widget.props as VideoWidgetProps} />
+                          </EditorWidgetStyleFrame>
+                        ) : widget.type === "embed" ? (
+                          <EditorWidgetStyleFrame widget={widget}>
+                            <EditorEmbedPreview props={widget.props as EmbedWidgetProps} />
+                          </EditorWidgetStyleFrame>
                         ) : editorPlaceholderType ? (
                           <div className="flex h-full min-h-16 items-center justify-center rounded bg-zinc-50 px-3 text-center text-xs font-medium text-zinc-400">
                             {widgetLabels[editorPlaceholderType]}
@@ -883,6 +973,260 @@ export function GridVisualSectionEditor({
   );
 }
 
+/**
+ * X7K-Fix: editor-only spacer placeholder. It fills the widget frame (so the
+ * empty spacer stays visible and selectable) and shows ONLY a neutral "Spacer"
+ * label — no size token and no pixel value, because the height is now whatever
+ * the author makes the frame by resizing it in the grid.
+ */
+function EditorSpacerPlaceholder() {
+  const spacerT = he.admin.pages.detail.structuredEditor.widgetEditor.spacer;
+
+  return (
+    <div className="flex h-full min-h-8 items-center justify-center bg-[repeating-linear-gradient(135deg,#f8fafc_0,#f8fafc_8px,#eef2ff_8px,#eef2ff_16px)] px-3">
+      <span className="rounded border border-indigo-100 bg-white/90 px-2 py-1 text-[11px] font-semibold text-indigo-600 shadow-sm">
+        {spacerT.editorPlaceholder}
+      </span>
+    </div>
+  );
+}
+
+function EditorWidgetStyleFrame({
+  widget,
+  children,
+}: {
+  widget: WidgetInstance;
+  children: ReactNode;
+}) {
+  const styleClass = getWidgetStyleClassName(widget.style);
+  const colorInline = getWidgetInlineStyle(widget.style);
+  const spacingInline = getWidgetSpacingStyle(widget.style);
+  const inlineStyle: CSSProperties | undefined =
+    colorInline || spacingInline
+      ? { ...colorInline, ...spacingInline }
+      : undefined;
+
+  if (!styleClass && !inlineStyle) return <>{children}</>;
+
+  return (
+    <div className={styleClass || undefined} style={inlineStyle}>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * X7L-B: read-only host preview of a Tabs container widget. Shows the tab strip
+ * and a static (pointer-events-none) preview of the active panel content via the
+ * public SectionRenderer (CSS Grid, RGL-free). Inner widgets are NOT editable
+ * here — authors use the focused nested editor ("Edit content"). The preview
+ * never captures pointer events, so the outer widget stays selectable/draggable.
+ */
+function EditorTabsPreview({
+  props,
+  mediaAssets,
+}: {
+  props: TabsWidgetProps;
+  mediaAssets?: MediaAssetMap;
+}) {
+  const tabsT = he.admin.pages.detail.structuredEditor.widgetEditor.tabs;
+  const normalized = normalizeTabsProps(props);
+  const active =
+    normalized.panels.find((p) => p.id === normalized.activePanelId) ??
+    normalized.panels[0];
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden bg-white">
+      <div className="flex flex-wrap gap-1 border-b border-zinc-200 px-2 pt-2">
+        {normalized.panels.map((panel) => (
+          <span
+            key={panel.id}
+            className={`rounded-t px-3 py-1 text-xs font-medium ${
+              panel.id === active?.id
+                ? "border border-b-0 border-zinc-200 bg-white text-indigo-600"
+                : "text-zinc-500"
+            }`}
+          >
+            {panel.title}
+          </span>
+        ))}
+      </div>
+      <div className="pointer-events-none min-h-0 flex-1 overflow-hidden p-2 opacity-95">
+        {active?.sections.map((section) => (
+          <SectionRenderer
+            key={section.id}
+            section={section}
+            mediaAssets={mediaAssets}
+            reusableComponents={{}}
+          />
+        ))}
+      </div>
+      <p className="px-2 pb-1 text-[10px] text-zinc-400">{tabsT.outerPreviewHint}</p>
+    </div>
+  );
+}
+
+/**
+ * X7L-C: read-only host preview of an Accordion container widget. Shows each
+ * panel header (summary-style) with the open panel's content expanded, via the
+ * public SectionRenderer (CSS Grid, RGL-free), inside a pointer-events-none
+ * wrapper so the outer widget stays selectable/draggable. Inner widgets are
+ * edited through the focused nested editor ("Edit content").
+ */
+function EditorAccordionPreview({
+  props,
+  mediaAssets,
+}: {
+  props: AccordionWidgetProps;
+  mediaAssets?: MediaAssetMap;
+}) {
+  const accordionT = he.admin.pages.detail.structuredEditor.widgetEditor.accordion;
+  const normalized = normalizeAccordionProps(props);
+  const anyOpen = normalized.panels.some((p) => p.initiallyOpen);
+
+  return (
+    <div className="flex h-full flex-col gap-1.5 overflow-hidden bg-white p-2">
+      {normalized.panels.map((panel, index) => {
+        const open = panel.initiallyOpen ?? (!anyOpen && index === 0);
+        return (
+          <div
+            key={panel.id}
+            className="rounded-md border border-zinc-200"
+          >
+            <div className="flex items-center justify-between px-3 py-2 text-xs font-medium text-zinc-700">
+              <span>{panel.title}</span>
+              <span className="text-zinc-400">{open ? "▾" : "▸"}</span>
+            </div>
+            {open ? (
+              <div className="pointer-events-none border-t border-zinc-100 px-1 py-1 opacity-95">
+                {panel.sections.map((section) => (
+                  <SectionRenderer
+                    key={section.id}
+                    section={section}
+                    mediaAssets={mediaAssets}
+                    reusableComponents={{}}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+      <p className="px-1 text-[10px] text-zinc-400">{accordionT.outerPreviewHint}</p>
+    </div>
+  );
+}
+
+/**
+ * X7N-G: read-only host preview of a CardsGrid that renders through the SAME
+ * public `CardsGridWidget` component as the live site, so the editor and public
+ * layouts match exactly (columns, gap, equal-height, card shell) and linked Card
+ * sources resolve into the preview from the shared `reusableComponents` map.
+ *
+ * Previously the editor used a bespoke simplified grid that (a) received no
+ * `reusableComponents` and had no `linkedCard` branch — so linked Cards rendered
+ * blank in the editor while rendering correctly in public — and (b) used
+ * different column/gap/card classes, so the editor layout misrepresented the
+ * public output. Both are fixed by reusing the real renderer.
+ *
+ * The whole preview is wrapped `pointer-events-none` so linked Card / local card
+ * internals are never selectable through the host CardsGrid; the outer widget
+ * frame stays selectable/draggable. No RGL is mounted (the public renderer is
+ * CSS-Grid based), and depth starts at 0 exactly as on the public page.
+ */
+function EditorCardsGridPreview({
+  props,
+  mediaAssets,
+  reusableComponents,
+}: {
+  props: CardsGridWidgetProps;
+  mediaAssets?: MediaAssetMap;
+  reusableComponents?: ReusableComponentMap;
+}) {
+  const cardsGridT =
+    he.admin.pages.detail.structuredEditor.widgetEditor.cardsGrid;
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden bg-white p-2">
+      <div className="pointer-events-none min-h-0 flex-1 overflow-hidden">
+        <CardsGridWidget
+          props={props}
+          mediaAssets={mediaAssets}
+          reusableComponents={reusableComponents}
+          depth={0}
+        />
+      </div>
+      <p className="px-1 pt-1 text-[10px] text-zinc-400">
+        {cardsGridT.outerPreviewHint}
+      </p>
+    </div>
+  );
+}
+
+function EditorVideoPreview({ props }: { props: VideoWidgetProps }) {
+  const videoT = he.admin.pages.detail.structuredEditor.widgetEditor.video;
+  const normalized = normalizeVideoProps(props);
+  const ratioClass = getMediaAspectRatioClass(normalized.aspectRatio);
+  const hasSource = Boolean(normalized.mediaAssetId || normalized.src);
+  const sourceLabel =
+    normalized.title?.trim() ||
+    normalized.mediaAssetId ||
+    normalized.src ||
+    videoT.editorPlaceholder;
+
+  return (
+    <div className="flex h-full min-h-16 flex-col overflow-hidden bg-zinc-950 text-white">
+      <div
+        className={`pointer-events-none flex min-h-0 flex-1 items-center justify-center bg-zinc-900 ${ratioClass}`}
+      >
+        <div className="flex flex-col items-center gap-2 px-3 text-center">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-sm">
+            &gt;
+          </span>
+          <span className="line-clamp-2 text-xs font-semibold">
+            {sourceLabel}
+          </span>
+          <span className="text-[10px] text-zinc-300">
+            {hasSource ? videoT.editorSourceReady : videoT.editorMissingSource}
+          </span>
+        </div>
+      </div>
+      <p className="bg-black/70 px-2 py-1 text-[10px] text-zinc-300">
+        {videoT.editorPreviewHint}
+      </p>
+    </div>
+  );
+}
+
+function EditorEmbedPreview({ props }: { props: EmbedWidgetProps }) {
+  const embedT = he.admin.pages.detail.structuredEditor.widgetEditor.embed;
+  const normalized = normalizeEmbedProps(props);
+  const src = buildEmbedSrc(normalized);
+  const providerLabel =
+    normalized.provider === "youtube"
+      ? embedT.providerLabels.youtube
+      : normalized.provider === "vimeo"
+        ? embedT.providerLabels.vimeo
+        : embedT.providerLabels.unknown;
+
+  return (
+    <div className="flex h-full min-h-16 flex-col justify-center gap-2 bg-zinc-50 px-3 text-center">
+      <div className="mx-auto rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-zinc-600">
+        {providerLabel}
+      </div>
+      <p className="line-clamp-2 text-xs font-semibold text-zinc-800">
+        {normalized.title?.trim() || embedT.editorPreviewTitle}
+      </p>
+      <p dir="ltr" className="font-mono text-[10px] text-zinc-500">
+        {normalized.videoId || embedT.editorMissingId}
+      </p>
+      <p className={`text-[10px] ${src ? "text-emerald-600" : "text-amber-600"}`}>
+        {src ? embedT.editorParsed : embedT.invalidUrl}
+      </p>
+    </div>
+  );
+}
+
 function EditorComponentInstanceFrame({
   widget,
   mediaAssets,
@@ -898,6 +1242,7 @@ function EditorComponentInstanceFrame({
   const frameT = he.admin.pages.detail.fullScreenEditor.componentInstanceFrame;
   const displayName =
     component?.name ?? props.label ?? componentId ?? frameT.missingComponent;
+  const innerWidget: WidgetInstance = { ...widget, style: undefined };
 
   return (
     <div
@@ -937,7 +1282,7 @@ function EditorComponentInstanceFrame({
       <div className="pointer-events-none min-h-0 flex-1 overflow-hidden bg-white">
         {component ? (
           <WidgetRenderer
-            widget={widget}
+            widget={innerWidget}
             mediaAssets={mediaAssets}
             reusableComponents={reusableComponents}
           />

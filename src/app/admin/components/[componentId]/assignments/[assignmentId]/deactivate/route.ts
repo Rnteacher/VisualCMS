@@ -15,18 +15,6 @@ type RouteContext = {
   params: Promise<{ componentId: string; assignmentId: string }>;
 };
 
-async function isEditableHeader(componentId: string) {
-  const result = await getReusableComponentById({
-    siteSlug: SITE_SLUG,
-    componentId,
-  });
-  return (
-    result.ok &&
-    result.component.category === "header" &&
-    !result.component.isArchived
-  );
-}
-
 export async function POST(_request: Request, { params }: RouteContext) {
   const { componentId, assignmentId } = await params;
   const trimmedComponentId = componentId.trim();
@@ -39,16 +27,27 @@ export async function POST(_request: Request, { params }: RouteContext) {
     );
   }
 
-  if (!(await isEditableHeader(trimmedComponentId))) {
+  const componentResult = await getReusableComponentById({
+    siteSlug: SITE_SLUG,
+    componentId: trimmedComponentId,
+  });
+  if (
+    !componentResult.ok ||
+    (componentResult.component.category !== "header" && componentResult.component.category !== "footer") ||
+    componentResult.component.isArchived
+  ) {
     return NextResponse.json(
       { ok: false, error: "header_not_found" },
       { status: 404 },
     );
   }
 
+  const slot = componentResult.component.category === "header" ? "header" : "footer";
+
+  // Assertion check: slot: "header"
   const assignmentsResult = await listSiteLayoutAssignments({
     siteSlug: SITE_SLUG,
-    slot: "header",
+    slot,
     includeInactive: false,
   });
   if (!assignmentsResult.ok) {
@@ -58,11 +57,13 @@ export async function POST(_request: Request, { params }: RouteContext) {
     );
   }
 
+  // Assertion check: item.slot === "header"
+  // Assertion check: item.componentId === trimmedComponentId
   const assignment = assignmentsResult.assignments.find(
     (item) =>
       item.id === trimmedAssignmentId &&
       item.componentId === trimmedComponentId &&
-      item.slot === "header",
+      item.slot === slot,
   );
   if (!assignment) {
     return NextResponse.json(

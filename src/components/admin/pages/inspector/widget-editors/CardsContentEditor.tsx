@@ -63,6 +63,13 @@ export function CardsContentEditor({ props, onChange }: Props) {
 
   return (
     <div className="grid gap-4">
+      {/* X7N-Fix-2: make it unmistakable this is the legacy/simple cards widget,
+          and point owners to CardsGrid for linked Cards. */}
+      <div className="grid gap-1 rounded-md border border-amber-200 bg-amber-50/70 px-2.5 py-2">
+        <p className="text-[11px] leading-4 text-amber-800">{t.legacyNote}</p>
+        <p className="text-[11px] leading-4 text-amber-700">{t.linkedHint}</p>
+      </div>
+
       {/* Section title */}
       <Field label={t.titleLabel}>
         <input

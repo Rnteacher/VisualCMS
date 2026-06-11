@@ -24,12 +24,12 @@ const navStyle = {
 };
 
 const titleStyle = {
-  color: "var(--cms-color-primary, #2563eb)",
+  color: "var(--cms-widget-text-color, var(--cms-color-primary, #2563eb))",
   fontFamily: "var(--cms-font-heading, 'Heebo', sans-serif)",
 };
 
 const linkStyle = {
-  color: "var(--cms-color-text, #0f172a)",
+  color: "var(--cms-widget-text-color, var(--cms-color-text, #0f172a))",
   fontFamily: "var(--cms-font-body, 'Heebo', sans-serif)",
 };
 

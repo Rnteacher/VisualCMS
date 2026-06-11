@@ -14,7 +14,14 @@
 
 import type { GridPageLayout, WidgetType } from "@/lib/grid-cms/schema";
 
-export type DesignUnitEditorKind = "page" | "component" | "header";
+export type DesignUnitEditorKind =
+  | "page"
+  | "component"
+  | "header"
+  | "footer"
+  | "hero"
+  | "cta"
+  | "card";
 
 /**
  * Capability flags that decide which controls the ONE editor

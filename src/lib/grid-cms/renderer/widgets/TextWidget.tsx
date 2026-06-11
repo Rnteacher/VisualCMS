@@ -1,7 +1,7 @@
 import type { TextWidgetProps } from "@/lib/grid-cms/schema";
 
 const textStyle = {
-  color: "var(--cms-color-text, #0f172a)",
+  color: "var(--cms-widget-text-color, var(--cms-color-text, #0f172a))",
   fontFamily: "var(--cms-font-body, 'Assistant', sans-serif)",
 };
 

@@ -5,6 +5,10 @@ import {
 import {
   createDefaultGridSection,
   createDefaultHeaderSections,
+  createDefaultFooterSections,
+  createDefaultHeroSections,
+  createDefaultCtaSections,
+  createDefaultCardSections,
 } from "@/lib/grid-cms/defaults";
 import { he } from "@/lib/i18n/he";
 
@@ -16,7 +20,11 @@ type CreateComponentBody = {
  * Creates a new draft reusable component with a safe, complete default layout,
  * then returns its id so the client can open it in the unified editor. With
  * `kind=header`, this same route creates a reusable-component-backed Header
- * unit (`category: "header"`). Writes only to `reusable_components`.
+ * unit (`category: "header"`). With `kind=footer`, it creates a Footer unit
+ * (`category: "footer"`). With `kind=hero`, it creates a Hero unit
+ * (`category: "hero"`). With `kind=cta`, it creates a CTA unit
+ * (`category: "cta"`). With `kind=card`, it creates a Card source unit
+ * (`category: "card"`). Writes only to `reusable_components`.
  */
 export async function POST(request: Request) {
   const siteSlug = "local-site";
@@ -31,14 +39,45 @@ export async function POST(request: Request) {
     }
   }
 
-  const isHeader = (body.kind ?? url.searchParams.get("kind")) === "header";
+  const kind = body.kind ?? url.searchParams.get("kind");
+  const isHeader = kind === "header";
+  const isFooter = kind === "footer";
+  const isHero = kind === "hero";
+  const isCta = kind === "cta";
+  const isCard = kind === "card";
   const baseName = isHeader
     ? he.admin.designUnits.defaultHeaderName
-    : he.admin.designUnits.defaultComponentName;
-  const category = isHeader ? "header" : "general";
+    : isFooter
+      ? he.admin.designUnits.defaultFooterName
+      : isHero
+        ? he.admin.designUnits.defaultHeroName
+        : isCta
+          ? he.admin.designUnits.defaultCtaName
+          : isCard
+            ? he.admin.designUnits.defaultCardName
+            : he.admin.designUnits.defaultComponentName;
+  const category = isHeader
+    ? "header"
+    : isFooter
+      ? "footer"
+      : isHero
+        ? "hero"
+        : isCta
+          ? "cta"
+          : isCard
+            ? "card"
+            : "general";
   const layout = isHeader
     ? createDefaultHeaderSections()
-    : [createDefaultGridSection()];
+    : isFooter
+      ? createDefaultFooterSections()
+      : isHero
+        ? createDefaultHeroSections()
+        : isCta
+          ? createDefaultCtaSections()
+          : isCard
+            ? createDefaultCardSections()
+            : [createDefaultGridSection()];
 
   // Numbered fallback so repeated "create" actions don't all share one name.
   let name: string = baseName;

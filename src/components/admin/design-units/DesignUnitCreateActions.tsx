@@ -14,7 +14,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { he } from "@/lib/i18n/he";
 
-type Creating = "page" | "component" | "header" | null;
+type Creating =
+  | "page"
+  | "component"
+  | "header"
+  | "footer"
+  | "hero"
+  | "cta"
+  | "card"
+  | null;
 
 const t = he.admin.designUnits;
 
@@ -24,7 +32,6 @@ const FUTURE_TILES: {
   hint: string;
   glyph: "layout" | "form" | "template" | "project";
 }[] = [
-  { key: "footer", label: t.futureFooter, hint: t.futureCanvasHints.footer, glyph: "layout" },
   { key: "form", label: t.futureForm, hint: t.futureCanvasHints.form, glyph: "form" },
   { key: "template", label: t.futureTemplate, hint: t.futureCanvasHints.template, glyph: "template" },
   { key: "project", label: t.futureProject, hint: t.futureCanvasHints.project, glyph: "project" },
@@ -102,12 +109,104 @@ export function DesignUnitCreateActions() {
     }
   }
 
+  async function createFooter() {
+    setCreating("footer");
+    setErrored(false);
+    try {
+      const response = await fetch("/admin/components/create?kind=footer", {
+        method: "POST",
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        componentId?: string;
+      };
+      if (!response.ok || !result.ok || !result.componentId) {
+        setCreating(null);
+        setErrored(true);
+        return;
+      }
+      router.push(`/admin/components/${result.componentId}`);
+    } catch {
+      setCreating(null);
+      setErrored(true);
+    }
+  }
+
+  async function createHero() {
+    setCreating("hero");
+    setErrored(false);
+    try {
+      const response = await fetch("/admin/components/create?kind=hero", {
+        method: "POST",
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        componentId?: string;
+      };
+      if (!response.ok || !result.ok || !result.componentId) {
+        setCreating(null);
+        setErrored(true);
+        return;
+      }
+      router.push(`/admin/components/${result.componentId}`);
+    } catch {
+      setCreating(null);
+      setErrored(true);
+    }
+  }
+
+  async function createCta() {
+    setCreating("cta");
+    setErrored(false);
+    try {
+      const response = await fetch("/admin/components/create?kind=cta", {
+        method: "POST",
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        componentId?: string;
+      };
+      if (!response.ok || !result.ok || !result.componentId) {
+        setCreating(null);
+        setErrored(true);
+        return;
+      }
+      router.push(`/admin/components/${result.componentId}`);
+    } catch {
+      setCreating(null);
+      setErrored(true);
+    }
+  }
+
+  async function createCard() {
+    setCreating("card");
+    setErrored(false);
+    try {
+      const response = await fetch("/admin/components/create?kind=card", {
+        method: "POST",
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        componentId?: string;
+      };
+      if (!response.ok || !result.ok || !result.componentId) {
+        setCreating(null);
+        setErrored(true);
+        return;
+      }
+      router.push(`/admin/components/${result.componentId}`);
+    } catch {
+      setCreating(null);
+      setErrored(true);
+    }
+  }
+
   return (
     <section className="space-y-3">
       <h2 className="text-base font-bold text-zinc-900">{t.creationTitle}</h2>
 
       {/* Active create cards */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
         <CreateCard
           kind="page"
           title={t.createPage}
@@ -138,6 +237,50 @@ export function DesignUnitCreateActions() {
           busyLabel={t.creating}
           disabled={creating !== null}
           onClick={createHeader}
+        />
+        <CreateCard
+          kind="footer"
+          title={t.createFooter}
+          description={t.createFooterDescription}
+          helper={t.createFooterHelper}
+          action={t.createAction}
+          busy={creating === "footer"}
+          busyLabel={t.creating}
+          disabled={creating !== null}
+          onClick={createFooter}
+        />
+        <CreateCard
+          kind="hero"
+          title={t.createHero}
+          description={t.createHeroDescription}
+          helper={t.createHeroHelper}
+          action={t.createAction}
+          busy={creating === "hero"}
+          busyLabel={t.creating}
+          disabled={creating !== null}
+          onClick={createHero}
+        />
+        <CreateCard
+          kind="cta"
+          title={t.createCta}
+          description={t.createCtaDescription}
+          helper={t.createCtaHelper}
+          action={t.createAction}
+          busy={creating === "cta"}
+          busyLabel={t.creating}
+          disabled={creating !== null}
+          onClick={createCta}
+        />
+        <CreateCard
+          kind="card"
+          title={t.createCard}
+          description={t.createCardDescription}
+          helper={t.createCardHelper}
+          action={t.createAction}
+          busy={creating === "card"}
+          busyLabel={t.creating}
+          disabled={creating !== null}
+          onClick={createCard}
         />
       </div>
 
@@ -192,7 +335,7 @@ function CreateCard({
   disabled,
   onClick,
 }: {
-  kind: "page" | "component" | "header";
+  kind: "page" | "component" | "header" | "footer" | "hero" | "cta" | "card";
   title: string;
   description: string;
   helper?: string;
@@ -207,18 +350,42 @@ function CreateCard({
       ? "hover:border-indigo-300 hover:bg-indigo-50/40"
       : kind === "header"
         ? "hover:border-emerald-300 hover:bg-emerald-50/40"
+      : kind === "footer"
+        ? "hover:border-teal-300 hover:bg-teal-50/40"
+      : kind === "hero"
+        ? "hover:border-violet-300 hover:bg-violet-50/40"
+      : kind === "cta"
+        ? "hover:border-rose-300 hover:bg-rose-50/40"
+      : kind === "card"
+        ? "hover:border-amber-300 hover:bg-amber-50/40"
       : "hover:border-cyan-300 hover:bg-cyan-50/40";
   const iconWrap =
     kind === "page"
       ? "border-indigo-200 bg-indigo-50 text-indigo-600"
       : kind === "header"
         ? "border-emerald-200 bg-emerald-50 text-emerald-600"
+      : kind === "footer"
+        ? "border-teal-200 bg-teal-50 text-teal-600"
+      : kind === "hero"
+        ? "border-violet-200 bg-violet-50 text-violet-600"
+      : kind === "cta"
+        ? "border-rose-200 bg-rose-50 text-rose-600"
+      : kind === "card"
+        ? "border-amber-200 bg-amber-50 text-amber-600"
       : "border-cyan-200 bg-cyan-50 text-cyan-600";
   const actionColor =
     kind === "page"
       ? "text-indigo-700"
       : kind === "header"
         ? "text-emerald-700"
+      : kind === "footer"
+        ? "text-teal-700"
+      : kind === "hero"
+        ? "text-violet-700"
+      : kind === "cta"
+        ? "text-rose-700"
+      : kind === "card"
+        ? "text-amber-700"
         : "text-cyan-700";
 
   return (
@@ -235,6 +402,14 @@ function CreateCard({
           <PageGlyph />
         ) : kind === "header" ? (
           <HeaderGlyph />
+        ) : kind === "footer" ? (
+          <FooterGlyph />
+        ) : kind === "hero" ? (
+          <HeroGlyph />
+        ) : kind === "cta" ? (
+          <CtaGlyph />
+        ) : kind === "card" ? (
+          <CardGlyph />
         ) : (
           <ComponentGlyph />
         )}
@@ -360,6 +535,85 @@ function FutureGlyph({ kind }: { kind: "layout" | "form" | "template" | "project
   return (
     <svg {...common}>
       <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </svg>
+  );
+}
+
+function FooterGlyph() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M6 5h12M6 9h8" />
+      <rect x="3" y="15" width="18" height="5" rx="1.5" />
+    </svg>
+  );
+}
+
+function HeroGlyph() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M6 8h7M6 11h5" />
+      <rect x="6" y="13" width="6" height="2" rx="1" />
+      <path d="M8 21h8M12 17v4" />
+    </svg>
+  );
+}
+
+function CtaGlyph() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M3 11l19-9-9 19-2-8-8-2z" />
+      <path d="M11 13l4 4" />
+    </svg>
+  );
+}
+
+function CardGlyph() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M8 8h3M8 12h8M8 16h6" />
+      <path d="M8 19h4" />
     </svg>
   );
 }

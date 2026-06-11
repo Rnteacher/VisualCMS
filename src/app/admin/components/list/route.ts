@@ -21,6 +21,7 @@
 import { NextResponse } from "next/server";
 import { listReusableComponents } from "@/lib/cms/reusable-components";
 import { projectReusableComponentListItem } from "@/lib/content-engine/reusable-component-list-item";
+import { isPageLinkedComponentCategory } from "@/lib/grid-cms/linked-component-insertion-policy";
 
 const SITE_SLUG = "local-site";
 
@@ -35,7 +36,11 @@ export async function GET() {
   }
 
   // Project to safe metadata only; never expose layout_json to the client here.
-  const components = result.components.map(projectReusableComponentListItem);
+  // X7N-D: Card is source-only, not page-insertable. Header/Footer are assigned
+  // site-layout slots. Only page-linked categories are returned.
+  const components = result.components
+    .filter((component) => isPageLinkedComponentCategory(component.category))
+    .map(projectReusableComponentListItem);
 
   return NextResponse.json({ ok: true, components });
 }

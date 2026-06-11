@@ -34,6 +34,13 @@ import {
   normalizeReusableComponentCategory,
   validateReusableComponentLayoutJson,
 } from "@/lib/content-engine/reusable-component-helpers";
+import {
+  buildComponentReferenceGraph,
+  findDisallowedCardSourceEdges,
+  validateComponentGraphForInsertion,
+} from "@/lib/grid-cms/containment-policy";
+import { getReusableComponentListMetadata } from "@/lib/content-engine/reusable-component-list-item";
+import { validateCardsGridReferences } from "@/lib/cms/cardsgrid-linked-card-validation";
 
 // Re-export for callers that need both helpers and the map type from one place.
 export type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
@@ -372,6 +379,30 @@ export async function publishReusableComponent(
 
   const supabase = createServerClient();
 
+  // X7N-E: publishing a Card source makes it insertable into CardsGrid, so close
+  // the publish-time gap — a Card source must not contain componentInstance or
+  // cardsGrid. Save-route validation already blocks this, but publish is a
+  // separate boundary that could expose a layout persisted before the rule.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: pre, error: preError } = await (supabase as any)
+    .from("reusable_components")
+    .select("category, layout_json")
+    .eq("site_id", site.id)
+    .eq("id", trimmedId)
+    .maybeSingle();
+  if (preError) {
+    console.error("[publishReusableComponent/read]", preError.message);
+    return { ok: false, error: "database_error" };
+  }
+  if (!pre) return { ok: false, error: "component_not_found" };
+  if (
+    typeof pre.category === "string" &&
+    pre.category.trim().toLowerCase() === "card" &&
+    findDisallowedCardSourceEdges(pre.layout_json).length > 0
+  ) {
+    return { ok: false, error: "invalid_layout" };
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("reusable_components")
@@ -461,7 +492,7 @@ export async function updateReusableComponentLayout(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: existing, error: existingError } = await (supabase as any)
     .from("reusable_components")
-    .select("version")
+    .select("version, category")
     .eq("site_id", site.id)
     .eq("id", trimmedId)
     .maybeSingle();
@@ -471,6 +502,20 @@ export async function updateReusableComponentLayout(
     return { ok: false, error: "database_error" };
   }
   if (!existing) return { ok: false, error: "component_not_found" };
+
+  // X7N-E: graph-aware save boundary. A Card source must not contain
+  // componentInstance / cardsGrid; any CardsGrid linked refs must be legal.
+  const refCheck = await validateCardsGridReferences({
+    siteSlug: input.siteSlug,
+    layout: input.layoutJson,
+    hostKind: "component",
+    hostComponentId: trimmedId,
+    hostCategory:
+      typeof existing.category === "string" ? existing.category : undefined,
+  });
+  if (!refCheck.ok) {
+    return { ok: false, error: "invalid_layout", details: [refCheck.error] };
+  }
 
   const nextVersion =
     typeof existing.version === "number" && Number.isFinite(existing.version)
@@ -499,6 +544,99 @@ export async function updateReusableComponentLayout(
     ok: true,
     component: mapReusableComponentRow(data as ReusableComponentRow),
   };
+}
+
+// ---------------------------------------------------------------------------
+// getInsertableCardSources — safe metadata for CardsGrid linked-Card picker
+// ---------------------------------------------------------------------------
+
+/**
+ * Safe, layout-free metadata for a Card source that may be linked into a
+ * CardsGrid slot. Never includes `layout_json` or widget props.
+ */
+export type InsertableCardSource = {
+  id: string;
+  name: string;
+  status: ReusableComponentStatus;
+  category: string;
+  version: number;
+  updatedAt: string;
+  sectionCount: number;
+  widgetCount: number;
+};
+
+export type GetInsertableCardSourcesInput = {
+  siteSlug: string;
+  /**
+   * The host reusable component currently being edited, if any. Excluded from
+   * the result (a Card cannot link itself) and used as the cycle-check root.
+   */
+  hostComponentId?: string;
+};
+
+export type GetInsertableCardSourcesResult =
+  | { ok: true; cards: InsertableCardSource[] }
+  | { ok: false; error: ReusableComponentError };
+
+/**
+ * Returns the published, non-archived `category: "card"` sources that may be
+ * safely linked into a CardsGrid:
+ *   - excludes the host component itself,
+ *   - excludes any candidate that would create a direct/indirect reference
+ *     cycle or exceed the linked-depth cap (graph built from ALL non-archived
+ *     components so indirect cycles are caught),
+ *   - returns safe metadata only (no layout_json, no widget props).
+ */
+export async function getInsertableCardSources(
+  input: GetInsertableCardSourcesInput,
+): Promise<GetInsertableCardSourcesResult> {
+  const all = await listReusableComponents({
+    siteSlug: input.siteSlug,
+    includeArchived: false,
+  });
+  if (!all.ok) return { ok: false, error: all.error };
+
+  // Reference graph over every non-archived component (so candidate → … → host
+  // cycles through intermediate components are detected).
+  const graph = buildComponentReferenceGraph(
+    all.components.map((component) => ({
+      id: component.id,
+      layout: component.layoutJson,
+    })),
+  );
+
+  const host = input.hostComponentId?.trim();
+  const cards = all.components
+    .filter(
+      (component) =>
+        component.status === "published" &&
+        !component.isArchived &&
+        component.category.trim().toLowerCase() === "card" &&
+        component.id !== host,
+    )
+    .filter((candidate) => {
+      const decision = validateComponentGraphForInsertion({
+        hostComponentId: host,
+        candidateComponentId: candidate.id,
+        graph,
+      });
+      return decision.allowed;
+    })
+    .map((component) => {
+      const meta = getReusableComponentListMetadata(component.layoutJson);
+      return {
+        id: component.id,
+        name: component.name,
+        status: component.status,
+        category: component.category,
+        version: component.version,
+        updatedAt: component.updatedAt,
+        sectionCount: meta.sectionCount,
+        widgetCount: meta.widgetCount,
+      } satisfies InsertableCardSource;
+    });
+
+  return { ok: true, cards };
 }
 
 export async function resolveReusableComponents(

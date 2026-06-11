@@ -10,7 +10,7 @@ type Props = {
 };
 
 function getShortId(id: string) {
-  return id.slice(-6);
+  return id.substring(Math.max(0, id.length - 6));
 }
 
 export function EditorNavigatorPanel({

@@ -4,6 +4,9 @@ import { getActiveSiteBySlug } from "@/lib/cms/site";
 import { createDefaultGridPageLayout } from "@/lib/grid-cms/defaults";
 import { normalizeGridPageLayout } from "@/lib/grid-cms/validate";
 import { createServerClient } from "@/lib/supabase/server";
+import { validateCardsGridReferences } from "@/lib/cms/cardsgrid-linked-card-validation";
+
+const SITE_SLUG = "local-site";
 
 type UpdatePageLayoutDraftInput = {
   pageId: string;
@@ -99,6 +102,18 @@ export async function updatePageLayoutDraft({
   }
 
   const normalizedLayout = normalizeGridPageLayout(layout);
+
+  // X7N-E: graph-aware save boundary for CardsGrid linked Card references.
+  // Layouts without linked refs / structural violations pass straight through.
+  const refCheck = await validateCardsGridReferences({
+    siteSlug: SITE_SLUG,
+    layout: normalizedLayout,
+    hostKind: "page",
+  });
+  if (!refCheck.ok) {
+    return { ok: false, error: refCheck.error };
+  }
+
   const supabase = createServerClient();
 
   const { data, error } = await supabase

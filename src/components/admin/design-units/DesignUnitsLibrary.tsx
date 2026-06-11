@@ -20,7 +20,15 @@ import type {
 
 const t = he.admin.designUnits;
 
-type FilterKey = "all" | "page" | "component" | "header";
+type FilterKey =
+  | "all"
+  | "page"
+  | "component"
+  | "header"
+  | "footer"
+  | "hero"
+  | "cta"
+  | "card";
 
 const STATUS_CHIP: Record<string, string> = {
   published: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -45,6 +53,10 @@ export function DesignUnitsLibrary({ items }: { items: DesignUnitListItem[] }) {
       page: items.filter((i) => i.kind === "page").length,
       component: items.filter((i) => i.kind === "component").length,
       header: items.filter((i) => i.kind === "header").length,
+      footer: items.filter((i) => i.kind === "footer").length,
+      hero: items.filter((i) => i.kind === "hero").length,
+      cta: items.filter((i) => i.kind === "cta").length,
+      card: items.filter((i) => i.kind === "card").length,
     }),
     [items],
   );
@@ -59,6 +71,10 @@ export function DesignUnitsLibrary({ items }: { items: DesignUnitListItem[] }) {
     { key: "page", label: t.filterPages, count: counts.page },
     { key: "component", label: t.filterComponents, count: counts.component },
     { key: "header", label: t.filterHeaders, count: counts.header },
+    { key: "footer", label: t.filterFooters, count: counts.footer },
+    { key: "hero", label: t.filterHeroes, count: counts.hero },
+    { key: "cta", label: t.filterCtas, count: counts.cta },
+    { key: "card", label: t.filterCards, count: counts.card },
   ];
 
   return (
@@ -136,11 +152,35 @@ const KIND_STYLES: Record<
     badge: "border-emerald-200 bg-emerald-50 text-emerald-700",
     label: t.typeHeader,
   },
+  footer: {
+    band: "from-teal-500 to-teal-400",
+    badge: "border-teal-200 bg-teal-50 text-teal-700",
+    label: t.typeFooter,
+  },
+  hero: {
+    band: "from-violet-500 to-violet-400",
+    badge: "border-violet-200 bg-violet-50 text-violet-700",
+    label: t.typeHero,
+  },
+  cta: {
+    band: "from-rose-500 to-rose-400",
+    badge: "border-rose-200 bg-rose-50 text-rose-700",
+    label: t.typeCta,
+  },
+  card: {
+    band: "from-amber-500 to-lime-400",
+    badge: "border-amber-200 bg-amber-50 text-amber-700",
+    label: t.typeCard,
+  },
 };
 
 function DesignUnitCard({ item }: { item: DesignUnitListItem }) {
   const isPage = item.kind === "page";
   const isHeader = item.kind === "header";
+  const isFooter = item.kind === "footer";
+  const isHero = item.kind === "hero";
+  const isCta = item.kind === "cta";
+  const isCard = item.kind === "card";
   const k = KIND_STYLES[item.kind];
   const status = statusLabel(item.status);
 
@@ -157,6 +197,14 @@ function DesignUnitCard({ item }: { item: DesignUnitListItem }) {
             <PageBandGlyph />
           ) : isHeader ? (
             <HeaderBandGlyph />
+          ) : isFooter ? (
+            <FooterBandGlyph />
+          ) : isHero ? (
+            <HeroBandGlyph />
+          ) : isCta ? (
+            <CtaBandGlyph />
+          ) : isCard ? (
+            <CardBandGlyph />
           ) : (
             <ComponentBandGlyph />
           )}
@@ -292,6 +340,89 @@ function HeaderBandGlyph() {
     >
       <rect x="3" y="4" width="18" height="5" rx="1.5" />
       <path d="M5 14h14M5 18h10" />
+    </svg>
+  );
+}
+
+function FooterBandGlyph() {
+  return (
+    <svg
+      width="30"
+      height="30"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M5 6h14M5 10h10" />
+      <rect x="3" y="15" width="18" height="5" rx="1.5" />
+    </svg>
+  );
+}
+
+/** Hero: large banner with heading lines and a CTA pill. */
+function HeroBandGlyph() {
+  return (
+    <svg
+      width="30"
+      height="30"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M6 8h7M6 11h5" />
+      <rect x="6" y="13.5" width="6" height="2" rx="1" />
+      <path d="M8 21h8M12 17v4" />
+    </svg>
+  );
+}
+
+/** CTA: compact arrow / action band. */
+function CtaBandGlyph() {
+  return (
+    <svg
+      width="30"
+      height="30"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M3 11l19-9-9 19-2-8-8-2z" />
+      <path d="M6 18h7" />
+      <path d="M11 13l4 4" />
+    </svg>
+  );
+}
+
+/** Card: compact tile with icon, text, and action row. */
+function CardBandGlyph() {
+  return (
+    <svg
+      width="30"
+      height="30"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M8 8h2M8 12h8M8 15h6" />
+      <path d="M8 18h5" />
     </svg>
   );
 }

@@ -17,8 +17,8 @@ import type {
   ReusableComponentMap,
 } from "@/lib/content-engine/reusable-component-db-types";
 import { he } from "@/lib/i18n/he";
-import { GridPageRenderer } from "@/lib/grid-cms/renderer/GridPageRenderer";
 import { GridVisualSectionEditor } from "./GridVisualSectionEditor";
+import { LockedSlotPreview } from "./LockedSlotPreview";
 
 /** Canvas max-width presets per breakpoint (null = unrestricted). */
 const BREAKPOINT_MAX_WIDTH_PX: Record<BreakpointName, number | null> = {
@@ -107,6 +107,13 @@ export function GridVisualEditor({
   // full page). Falls back to page-full when no profile is provided.
   const canvasFrame = resolveEditorCanvasFrame(canvasProfile, activeBreakpoint);
   const maxWidthPx = canvasFrame.maxWidthPx;
+  // Locked Header/Footer slot card width mirrors the body section card width:
+  // the frame cap plus the same device-frame breathing room, so locked slots
+  // align with the page body on tablet/mobile (null = unconstrained on desktop).
+  const slotCardMaxWidthPx =
+    canvasFrame.maxWidthPx !== null
+      ? canvasFrame.maxWidthPx + DEVICE_FRAME_CARD_BREATHING_PX[activeBreakpoint]
+      : null;
   const canvasLabelMap = he.admin.designUnits.canvasLabels as Record<
     string,
     string
@@ -296,6 +303,9 @@ export function GridVisualEditor({
                   slot="header"
                   component={siteLayoutSlots.header}
                   mediaAssets={mediaAssets}
+                  activeBreakpoint={activeBreakpoint}
+                  contentMaxWidthPx={canvasFrame.maxWidthPx}
+                  cardMaxWidthPx={slotCardMaxWidthPx}
                   label={slotT.headerLabel}
                   lockedLabel={slotT.lockedLabel}
                   editLabel={slotT.editComponent}
@@ -364,6 +374,9 @@ export function GridVisualEditor({
                   slot="footer"
                   component={siteLayoutSlots.footer}
                   mediaAssets={mediaAssets}
+                  activeBreakpoint={activeBreakpoint}
+                  contentMaxWidthPx={canvasFrame.maxWidthPx}
+                  cardMaxWidthPx={slotCardMaxWidthPx}
                   label={slotT.footerLabel}
                   lockedLabel={slotT.lockedLabel}
                   editLabel={slotT.editComponent}
@@ -383,6 +396,9 @@ function SiteLayoutSlotPreview({
   slot,
   component,
   mediaAssets,
+  activeBreakpoint,
+  contentMaxWidthPx,
+  cardMaxWidthPx,
   label,
   lockedLabel,
   editLabel,
@@ -390,6 +406,12 @@ function SiteLayoutSlotPreview({
   slot: "header" | "footer";
   component: ReusableComponent;
   mediaAssets?: MediaAssetMap;
+  /** Editor breakpoint the locked slot must render at (matches the page body). */
+  activeBreakpoint: BreakpointName;
+  /** Inner content cap (px) — matches the body editable surface; null = none. */
+  contentMaxWidthPx: number | null;
+  /** Outer card cap (px) — matches the body section card; null = none. */
+  cardMaxWidthPx: number | null;
   label: string;
   lockedLabel: string;
   editLabel: string;
@@ -398,6 +420,7 @@ function SiteLayoutSlotPreview({
     <div
       data-editor-site-layout-slot={slot}
       className="mx-auto w-full overflow-hidden rounded-md border border-dashed border-slate-300 bg-slate-50 shadow-sm"
+      style={cardMaxWidthPx !== null ? { maxWidth: cardMaxWidthPx } : undefined}
       onClick={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
     >
@@ -422,11 +445,23 @@ function SiteLayoutSlotPreview({
         </div>
       </div>
       <div className="pointer-events-none bg-white opacity-90">
-        <GridPageRenderer
-          layout={{ version: 1, sections: component.layoutJson }}
-          mediaAssets={mediaAssets}
-          reusableComponents={{}}
-        />
+        <div
+          className="mx-auto w-full"
+          style={
+            contentMaxWidthPx !== null
+              ? { maxWidth: contentMaxWidthPx }
+              : undefined
+          }
+        >
+          {/* Editor-only, read-only, single-breakpoint render so the locked slot
+              reflows with the editor breakpoint (X7G-Editor-Slot-Responsive-Fix).
+              Not the public GridPageRenderer (which is viewport-driven). */}
+          <LockedSlotPreview
+            sections={component.layoutJson}
+            activeBreakpoint={activeBreakpoint}
+            mediaAssets={mediaAssets}
+          />
+        </div>
       </div>
     </div>
   );

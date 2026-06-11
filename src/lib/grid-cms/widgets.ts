@@ -10,8 +10,22 @@ import type {
   WidgetType,
   WidgetPropsByType,
   WidgetPlacement,
+  ContainerPanel,
+  AccordionPanel,
+  CardsGridCard,
+  SocialLinkItem,
+  StatItem,
+  LogoStripItem,
+  FeatureListItem,
+  FaqItem,
+  TimelineItem,
+  TableCell,
+  TableRow,
+  ListItem,
+  AnchorMenuItem,
 } from "./schema";
 import { he } from "@/lib/i18n/he";
+import type { IconName } from "./foundation-widgets";
 
 // ---------------------------------------------------------------------------
 // Constraint and capability descriptors
@@ -155,6 +169,84 @@ export const widgetRegistry = {
     },
   },
 
+  video: {
+    type: "video",
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 6 },
+    defaultProps: {
+      mediaAssetId: null,
+      src: "",
+      posterMediaAssetId: null,
+      posterUrl: "",
+      title: "",
+      controls: true,
+      autoplay: false,
+      muted: false,
+      loop: false,
+      playsInline: true,
+      aspectRatio: "16:9",
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 20,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  embed: {
+    type: "embed",
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 6 },
+    defaultProps: {
+      provider: undefined,
+      url: "",
+      videoId: "",
+      title: "",
+      aspectRatio: "16:9",
+      privacyEnhanced: true,
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 20,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  gallery: {
+    type: "gallery",
+    // Full-width by default; tall enough to hold a multi-row image grid.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 6 },
+    defaultProps: {
+      items: [],
+      layout: "grid",
+      columns: 3,
+      gap: "md",
+      aspectRatio: "4:3",
+      showCaptions: false,
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 20,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
   cta: {
     type: "cta",
     defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 3 },
@@ -235,6 +327,73 @@ export const widgetRegistry = {
       canHaveBackground: false,
       canAnimate: true,
       canLink: true,
+    },
+  },
+
+  divider: {
+    type: "divider",
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 1 },
+    defaultProps: {
+      orientation: "horizontal",
+      thickness: "thin",
+      style: "solid",
+      tone: "muted",
+      label: "",
+      decorative: true,
+    },
+    constraints: {
+      minColSpan: 1,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 6,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  spacer: {
+    type: "spacer",
+    // X7K-Fix: Spacer is frame-size-driven. A 2-row default gives visible,
+    // selectable vertical space that the author resizes directly in the editor.
+    // There is no `size` prop; height follows the grid frame (rowSpan).
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 2 },
+    defaultProps: {},
+    constraints: {
+      minColSpan: 1,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 12,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  icon: {
+    type: "icon",
+    defaultPlacement: { col: 1, row: 1, colSpan: 2, rowSpan: 2 },
+    defaultProps: {
+      icon: "star" satisfies IconName,
+      size: "md",
+      tone: "primary",
+      decorative: true,
+      label: "",
+    },
+    constraints: {
+      minColSpan: 1,
+      maxColSpan: 4,
+      minRowSpan: 1,
+      maxRowSpan: 4,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: true,
+      canLink: false,
     },
   },
 
@@ -320,6 +479,24 @@ export const widgetRegistry = {
     },
   },
 
+  cardsGrid: {
+    type: "cardsGrid",
+    // Full-width, tall enough for three editable card previews.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 8 },
+    defaultProps: { cards: [] as CardsGridCard[], columns: 3, gap: "md", cardAspect: "auto" },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 4,
+      maxRowSpan: 30,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
   componentInstance: {
     type: "componentInstance",
     // Full-width by default; 4 rows gives enough height to show inner content.
@@ -332,6 +509,355 @@ export const widgetRegistry = {
       maxColSpan: 12,
       minRowSpan: 2,
       maxRowSpan: 20,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Container Widget (X7L-B). The registry default props are an EMPTY
+  // placeholder; real default panels (with fresh unique ids) are built by
+  // `createDefaultWidget("tabs")` so two tabs widgets never share panel/widget
+  // ids. `widgets.ts` intentionally does not import `container-widgets` (that
+  // module imports this registry — importing back would be a cycle).
+  tabs: {
+    type: "tabs",
+    // Full-width, tall enough to show the tab strip + a panel preview.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 8 },
+    defaultProps: { panels: [] as ContainerPanel[] },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 4,
+      maxRowSpan: 30,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Container Widget (X7L-C). Like `tabs`, the registry default props are an
+  // empty placeholder; real default panels are built by
+  // `createDefaultWidget("accordion")`.
+  accordion: {
+    type: "accordion",
+    // Full-width, tall enough to show multiple panel headers + one open panel.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 8 },
+    defaultProps: { behavior: "multiple", panels: [] as AccordionPanel[] },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 30,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf marketing widget (X7O-A). Curated social/contact links. Registry holds
+  // an EMPTY placeholder; `createDefaultWidget("socialLinks")` seeds starter
+  // links with fresh unique ids (so two instances never share link ids).
+  socialLinks: {
+    type: "socialLinks",
+    // Medium width, short height.
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 2 },
+    defaultProps: {
+      links: [] as SocialLinkItem[],
+      layout: "row",
+      size: "md",
+      showLabels: false,
+      align: "start",
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 6,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf marketing widget (X7O-A). Static stats/counters rendered as text (zero
+  // client JS). Registry holds an EMPTY placeholder; `createDefaultWidget`
+  // seeds starter stats with fresh unique ids.
+  stats: {
+    type: "stats",
+    // Full / near-full width, medium height.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 4 },
+    defaultProps: {
+      items: [] as StatItem[],
+      columns: 3,
+      align: "center",
+      style: "plain",
+      animate: false,
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 12,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf marketing widget (X7O-B). Strip/grid of partner/supporter logos.
+  // Registry holds an EMPTY-ish placeholder; `createDefaultWidget("logoStrip")`
+  // seeds starter items with fresh unique ids.
+  logoStrip: {
+    type: "logoStrip",
+    // Full / near-full width, short-medium height.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 3 },
+    defaultProps: {
+      items: [] as LogoStripItem[],
+      layout: "row",
+      columns: 4,
+      logoSize: "md",
+      grayscale: false,
+      showNames: false,
+      align: "center",
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 12,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf marketing widget (X7O-B). A single static quote block (no carousel).
+  testimonial: {
+    type: "testimonial",
+    // Medium / full width, medium height.
+    defaultPlacement: { col: 1, row: 1, colSpan: 8, rowSpan: 4 },
+    defaultProps: {
+      quote: "",
+      variant: "card",
+      align: "center",
+      showQuoteMark: true,
+    },
+    constraints: {
+      minColSpan: 3,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 16,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf structured widget (X7O-C). Title/text/icon feature list or grid.
+  // Registry holds an EMPTY-ish placeholder; `createDefaultWidget("featureList")`
+  // seeds starter items with fresh unique ids.
+  featureList: {
+    type: "featureList",
+    // Full / near-full width, medium height.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 4 },
+    defaultProps: {
+      items: [] as FeatureListItem[],
+      layout: "grid",
+      columns: 3,
+      iconStyle: "check",
+      align: "start",
+    },
+    constraints: {
+      minColSpan: 3,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 20,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf structured widget (X7O-C). Native <details>/<summary> Q&A. NOT the
+  // Accordion Container Widget — Q/A stored directly in props, no nested layouts.
+  faq: {
+    type: "faq",
+    // Full / near-full width, medium height.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 5 },
+    defaultProps: {
+      items: [] as FaqItem[],
+      behavior: "multiple",
+      style: "cards",
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 30,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf structured widget (X7O-D). Ordered steps/milestones. Registry holds an
+  // EMPTY-ish placeholder; `createDefaultWidget("timeline")` seeds starter items
+  // with fresh unique ids.
+  timeline: {
+    type: "timeline",
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 5 },
+    defaultProps: {
+      items: [] as TimelineItem[],
+      layout: "vertical",
+      markerStyle: "number",
+      align: "start",
+    },
+    constraints: {
+      minColSpan: 3,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 30,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (X7O-D). Allowlist-only embedded map iframe. No scripts/SDK.
+  map: {
+    type: "map",
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 5 },
+    defaultProps: {
+      provider: "googleMaps",
+      embedUrl: "",
+      title: "",
+      aspectRatio: "16:9",
+    },
+    constraints: {
+      minColSpan: 3,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 20,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf structured widget (X7O-E). Static semantic text table. Registry holds
+  // an EMPTY-ish placeholder; `createDefaultWidget("table")` seeds starter
+  // headers/rows/cells with fresh unique ids.
+  table: {
+    type: "table",
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 5 },
+    defaultProps: {
+      caption: "",
+      headers: [] as TableCell[],
+      rows: [] as TableRow[],
+      style: "plain",
+      density: "normal",
+      align: "start",
+      firstColumnHeader: false,
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 30,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (X7O-E). Token-styled plain text label/pill.
+  badge: {
+    type: "badge",
+    defaultPlacement: { col: 1, row: 1, colSpan: 3, rowSpan: 1 },
+    defaultProps: {
+      text: widgetDefaults.badgeText,
+      variant: "soft",
+      tone: "default",
+      size: "md",
+    },
+    constraints: {
+      minColSpan: 1,
+      maxColSpan: 6,
+      minRowSpan: 1,
+      maxRowSpan: 3,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf structured widget (X7O-F). Semantic plain-text list. Registry holds
+  // an EMPTY-ish placeholder; `createDefaultWidget("list")` seeds starter
+  // items with fresh unique ids.
+  list: {
+    type: "list",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 3 },
+    defaultProps: {
+      items: [] as ListItem[],
+      kind: "unordered",
+      density: "normal",
+      markerTone: "default",
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 20,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf structured widget (X7O-F). Manual internal-anchor navigation only.
+  anchorMenu: {
+    type: "anchorMenu",
+    defaultPlacement: { col: 1, row: 1, colSpan: 8, rowSpan: 2 },
+    defaultProps: {
+      title: "",
+      items: [] as AnchorMenuItem[],
+      layout: "vertical",
+      style: "plain",
+    },
+    constraints: {
+      minColSpan: 3,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 8,
     },
     capabilities: {
       canHaveBackground: false,

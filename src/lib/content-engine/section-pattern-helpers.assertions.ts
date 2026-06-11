@@ -15,7 +15,17 @@ import {
   isValidPatternCategory,
   cloneSectionsForPatternInsert,
 } from "./section-pattern-helpers";
-import type { GridSection } from "@/lib/grid-cms/schema";
+import {
+  collectNestedWidgetIds,
+  createDefaultAccordionProps,
+  createDefaultTabsProps,
+} from "@/lib/grid-cms/container-widgets";
+import type {
+  AccordionWidgetProps,
+  GridSection,
+  TabsWidgetProps,
+  WidgetPlacement,
+} from "@/lib/grid-cms/schema";
 
 // ---------------------------------------------------------------------------
 // Minimal assert helpers
@@ -261,6 +271,164 @@ assert("tablet absent when not in source (s1)", cloned[1].layouts.tablet === und
   (cloned2[0].widgets[0].props as { text: string }).text = "MUTATED";
   const origText = (sourceSections[0].widgets[0].props as { text: string }).text;
   assert("mutating cloned prop does not affect source", origText === "Hello");
+}
+
+// ---------------------------------------------------------------------------
+// cloneSectionsForPatternInsert — Container Widget safety (X7L-D)
+// ---------------------------------------------------------------------------
+
+console.log("\ncloneSectionsForPatternInsert — container widgets");
+
+// A pattern section holding a Tabs widget AND an Accordion widget, each with
+// nested panels/sections/widgets (real defaults). The clone MUST regenerate
+// every nested id so two inserts of the same pattern never collide.
+function makeContainerPattern(): GridSection[] {
+  const tabsProps = createDefaultTabsProps();
+  const accordionProps = createDefaultAccordionProps();
+  return [
+    {
+      id: "pat-sec",
+      type: "gridSection",
+      settings: { maxWidth: "wide", background: "default", paddingY: "md" },
+      layouts: {
+        desktop: [
+          { widgetId: "pat-tabs", col: 1, row: 1, colSpan: 12, rowSpan: 8 },
+          { widgetId: "pat-acc", col: 1, row: 9, colSpan: 12, rowSpan: 8 },
+        ],
+      },
+      widgets: [
+        { id: "pat-tabs", type: "tabs", props: tabsProps },
+        { id: "pat-acc", type: "accordion", props: accordionProps },
+      ],
+    },
+  ];
+}
+
+function nestedIdsOfSections(sections: GridSection[]): string[] {
+  const ids: string[] = [];
+  for (const section of sections) {
+    for (const widget of section.widgets) {
+      if (widget.type === "tabs" || widget.type === "accordion") {
+        const panels = (widget.props as TabsWidgetProps | AccordionWidgetProps)
+          .panels;
+        for (const panel of panels) {
+          ids.push(panel.id);
+          for (const s of panel.sections) {
+            ids.push(s.id);
+            for (const w of s.widgets) ids.push(w.id);
+          }
+        }
+      }
+    }
+  }
+  return ids;
+}
+
+{
+  const source = makeContainerPattern();
+  const sourceNestedIds = new Set(nestedIdsOfSections(source));
+
+  const insertA = cloneSectionsForPatternInsert(source);
+  const insertB = cloneSectionsForPatternInsert(source);
+
+  const aIds = nestedIdsOfSections(insertA);
+  const bIds = nestedIdsOfSections(insertB);
+
+  assert("container pattern insert produces nested ids", aIds.length > 0);
+  assert(
+    "insert A nested ids differ from the source pattern",
+    aIds.every((id) => !sourceNestedIds.has(id)),
+  );
+  assert(
+    "insert B nested ids differ from the source pattern",
+    bIds.every((id) => !sourceNestedIds.has(id)),
+  );
+  // The crux: two inserts of the SAME pattern share NO nested ids.
+  const aSet = new Set(aIds);
+  assert(
+    "two inserts of the same pattern share no nested ids",
+    bIds.every((id) => !aSet.has(id)),
+  );
+  // Nested ids are internally unique within a single insert.
+  assert(
+    "insert A nested ids are internally unique",
+    new Set(aIds).size === aIds.length,
+  );
+  // Source pattern is not mutated by insertion.
+  assert(
+    "source container pattern not mutated by insert",
+    new Set(nestedIdsOfSections(source)).size === sourceNestedIds.size &&
+      [...sourceNestedIds].every((id) =>
+        nestedIdsOfSections(source).includes(id),
+      ),
+  );
+}
+
+// A hand-crafted/old pattern that smuggles disallowed nested widgets and raw
+// RGL keys inside a Tabs panel must be sanitized on insert.
+{
+  const dirty: GridSection[] = [
+    {
+      id: "dirty-sec",
+      type: "gridSection",
+      settings: { maxWidth: "wide", background: "default", paddingY: "md" },
+      layouts: { desktop: [{ widgetId: "dt", col: 1, row: 1, colSpan: 12, rowSpan: 8 }] },
+      widgets: [
+        {
+          id: "dt",
+          type: "tabs",
+          props: {
+            panels: [
+              {
+                id: "dp",
+                title: "P",
+                sections: [
+                  {
+                    id: "ds",
+                    type: "gridSection",
+                    settings: { maxWidth: "normal", background: "default", paddingY: "md" },
+                    widgets: [
+                      { id: "ok", type: "heading", props: { text: "Hi", level: "h2" } },
+                      { id: "bad1", type: "accordion", props: { panels: [] } },
+                      { id: "bad2", type: "componentInstance", props: {} },
+                      { id: "bad3", type: "dynamicField", props: {} },
+                    ],
+                    layouts: {
+                      desktop: [
+                        // raw RGL keys present alongside canonical fields
+                        { widgetId: "ok", col: 1, row: 1, colSpan: 8, rowSpan: 2, x: 0, y: 0, w: 8, h: 2 } as WidgetPlacement,
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          } as TabsWidgetProps,
+        },
+      ],
+    },
+  ];
+
+  const cleaned = cloneSectionsForPatternInsert(dirty);
+  const tabsWidget = cleaned[0].widgets[0];
+  const panel = (tabsWidget.props as TabsWidgetProps).panels[0];
+  const nestedWidgets = panel.sections[0].widgets;
+  assert(
+    "insert drops disallowed nested types from a container pattern",
+    nestedWidgets.every((w) => w.type === "heading"),
+  );
+  const nestedPlacements: WidgetPlacement[] = panel.sections[0].layouts.desktop ?? [];
+  assert(
+    "insert strips raw RGL keys from nested container placements",
+    nestedPlacements.every(
+      (p) => !["x", "y", "w", "h"].some((k) => k in (p as Record<string, unknown>)),
+    ),
+  );
+  // The host pattern still produced a valid container with regenerated ids.
+  assert(
+    "sanitized container pattern still has nested widget ids",
+    collectNestedWidgetIds((tabsWidget.props as TabsWidgetProps).panels).length > 0,
+  );
 }
 
 // ---------------------------------------------------------------------------

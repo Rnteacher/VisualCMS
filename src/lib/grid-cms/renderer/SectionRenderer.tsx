@@ -18,12 +18,23 @@ import {
 import { getPlacementForWidget } from "./responsive-placement";
 import { WidgetRenderer } from "./WidgetRenderer";
 import { getPublicBreakpointClass } from "@/lib/grid-cms/widget-advanced";
+import { getSpacerMinHeightPx } from "@/lib/grid-cms/foundation-widgets";
 
-function getPlacementStyle(placement: WidgetPlacement): CSSProperties {
-  return {
+function getPlacementStyle(
+  placement: WidgetPlacement,
+  widget: WidgetInstance,
+): CSSProperties {
+  const base: CSSProperties = {
     gridColumn: `${placement.col} / span ${placement.colSpan}`,
     gridRow: `${placement.row} / span ${placement.rowSpan}`,
   };
+  // X7K-Fix: a Spacer's vertical space is its grid frame (rowSpan). Auto grid
+  // rows would collapse an empty spacer to zero height, so the cell receives a
+  // rowSpan-derived minHeight. No pixels are stored in props and no RGL is used.
+  if (widget.type === "spacer") {
+    base.minHeight = getSpacerMinHeightPx(placement.rowSpan);
+  }
+  return base;
 }
 
 function ResponsiveWidgetPlacement({
@@ -33,6 +44,7 @@ function ResponsiveWidgetPlacement({
   widget,
   mediaAssets,
   reusableComponents,
+  depth,
 }: {
   breakpoint: BreakpointName;
   className: string;
@@ -40,6 +52,7 @@ function ResponsiveWidgetPlacement({
   widget: WidgetInstance;
   mediaAssets?: MediaAssetMap;
   reusableComponents?: ReusableComponentMap;
+  depth: number;
 }) {
   const placement = getPlacementForWidget(section, widget.id, breakpoint);
 
@@ -47,13 +60,13 @@ function ResponsiveWidgetPlacement({
     <div
       dir="rtl"
       className={className}
-      style={placement ? getPlacementStyle(placement) : undefined}
+      style={placement ? getPlacementStyle(placement, widget) : undefined}
     >
       <WidgetRenderer
         widget={widget}
         mediaAssets={mediaAssets}
         reusableComponents={reusableComponents}
-        depth={0}
+        depth={depth}
       />
     </div>
   );
@@ -63,10 +76,12 @@ export function SectionRenderer({
   section,
   mediaAssets,
   reusableComponents,
+  depth = 0,
 }: {
   section: GridSection;
   mediaAssets?: MediaAssetMap;
   reusableComponents?: ReusableComponentMap;
+  depth?: number;
 }) {
   // Normalize defensively — the stored value is already normalized by the
   // inspector, but we guard here in case of direct DB edits or old layouts.
@@ -100,6 +115,7 @@ export function SectionRenderer({
                   widget={widget}
                   mediaAssets={mediaAssets}
                   reusableComponents={reusableComponents}
+                  depth={depth}
                 />
                 <ResponsiveWidgetPlacement
                   breakpoint="tablet"
@@ -108,6 +124,7 @@ export function SectionRenderer({
                   widget={widget}
                   mediaAssets={mediaAssets}
                   reusableComponents={reusableComponents}
+                  depth={depth}
                 />
                 <ResponsiveWidgetPlacement
                   breakpoint="desktop"
@@ -116,6 +133,7 @@ export function SectionRenderer({
                   widget={widget}
                   mediaAssets={mediaAssets}
                   reusableComponents={reusableComponents}
+                  depth={depth}
                 />
               </div>
             );

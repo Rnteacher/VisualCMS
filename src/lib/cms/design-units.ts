@@ -13,7 +13,14 @@ import { getAdminPagesForSite } from "@/lib/cms/admin-pages";
 import { listReusableComponents } from "@/lib/cms/reusable-components";
 import { getReusableComponentDesignUnitKind } from "@/lib/grid-cms/design-unit-profiles";
 
-export type DesignUnitKind = "page" | "component" | "header";
+export type DesignUnitKind =
+  | "page"
+  | "component"
+  | "header"
+  | "footer"
+  | "hero"
+  | "cta"
+  | "card";
 
 /** UI-only list item — not a DB model. */
 export type DesignUnitListItem = {
@@ -68,7 +75,9 @@ export async function getDesignUnitsForSite(
           // The component route IS the unified editor (component/header context).
           href: `/admin/components/${component.id}`,
           assignmentHref:
-            kind === "header" ? `/admin/components/${component.id}` : undefined,
+            kind === "header" || kind === "footer"
+              ? `/admin/components/${component.id}`
+              : undefined,
           createdAt: component.createdAt,
           updatedAt: component.updatedAt,
         };

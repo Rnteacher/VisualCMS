@@ -13,6 +13,20 @@
  */
 
 import type { GridSection, WidgetPlacement } from "@/lib/grid-cms/schema";
+import {
+  deepCloneContainerWidgetProps,
+  isContainerWidgetType,
+} from "@/lib/grid-cms/container-widgets";
+import { deepCloneGalleryProps } from "@/lib/grid-cms/gallery-utils";
+import { deepCloneSocialLinksProps } from "@/lib/grid-cms/social-links-utils";
+import { deepCloneStatsProps } from "@/lib/grid-cms/stats-utils";
+import { deepCloneLogoStripProps } from "@/lib/grid-cms/logo-strip-utils";
+import { deepCloneFeatureListProps } from "@/lib/grid-cms/feature-list-utils";
+import { deepCloneFaqProps } from "@/lib/grid-cms/faq-utils";
+import { deepCloneTimelineProps } from "@/lib/grid-cms/timeline-utils";
+import { deepCloneTableProps } from "@/lib/grid-cms/table-utils";
+import { deepCloneListProps } from "@/lib/grid-cms/list-utils";
+import { deepCloneAnchorMenuProps } from "@/lib/grid-cms/anchor-menu-utils";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -98,6 +112,13 @@ function defaultIdFactory(): string {
  *   - Remaps all placement `widgetId` references to point at the new widget IDs.
  *   - Deep-clones widget `props` so the caller cannot accidentally share object
  *     references with the original pattern data.
+ *   - For Container Widgets (`tabs`/`accordion`): regenerates EVERY nested id
+ *     (panel ids, nested section ids, nested widget ids, and nested placement
+ *     widgetIds) via `deepCloneContainerWidgetProps`, so inserting the same
+ *     pattern twice can never produce duplicate nested ids. That same call also
+ *     normalizes the nested model — dropping any disallowed nested widget types
+ *     and stripping raw RGL keys — so an old/hand-crafted pattern cannot smuggle
+ *     a nested container, componentInstance, or raw `x/y/w/h` into a page.
  *   - Copies `settings` as a shallow clone (all setting values are primitives).
  *
  * What this does NOT do:
@@ -128,8 +149,37 @@ export function cloneSectionsForPatternInsert(
     const newWidgets = section.widgets.map((widget) => ({
       ...widget,
       id: widgetIdMap.get(widget.id)!,
-      // JSON round-trip deep-clones props (all prop values are JSON-serialisable).
-      props: JSON.parse(JSON.stringify(widget.props)) as typeof widget.props,
+      // Container Widgets must regenerate all NESTED ids (panels/sections/widgets/
+      // placements) so a pattern inserted twice never yields duplicate nested ids;
+      // this also normalizes the nested model (drops disallowed types, strips raw
+      // RGL keys). Gallery widgets regenerate their item ids (same media assets).
+      // Other leaf widgets keep a plain JSON deep-clone of their props.
+      props: isContainerWidgetType(widget.type)
+        ? (deepCloneContainerWidgetProps(
+            widget.type,
+            widget.props,
+          ) as typeof widget.props)
+        : widget.type === "gallery"
+          ? (deepCloneGalleryProps(widget.props) as typeof widget.props)
+          : widget.type === "socialLinks"
+            ? (deepCloneSocialLinksProps(widget.props) as typeof widget.props)
+            : widget.type === "stats"
+              ? (deepCloneStatsProps(widget.props) as typeof widget.props)
+              : widget.type === "logoStrip"
+                ? (deepCloneLogoStripProps(widget.props) as typeof widget.props)
+                : widget.type === "featureList"
+                  ? (deepCloneFeatureListProps(widget.props) as typeof widget.props)
+                  : widget.type === "faq"
+                    ? (deepCloneFaqProps(widget.props) as typeof widget.props)
+                    : widget.type === "timeline"
+                      ? (deepCloneTimelineProps(widget.props) as typeof widget.props)
+                      : widget.type === "table"
+                        ? (deepCloneTableProps(widget.props) as typeof widget.props)
+                        : widget.type === "list"
+                          ? (deepCloneListProps(widget.props) as typeof widget.props)
+                          : widget.type === "anchorMenu"
+                            ? (deepCloneAnchorMenuProps(widget.props) as typeof widget.props)
+                            : (JSON.parse(JSON.stringify(widget.props)) as typeof widget.props),
     }));
 
     // Remap placement widgetId references within each breakpoint.

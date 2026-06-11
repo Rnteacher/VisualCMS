@@ -39,6 +39,10 @@ const widgetLabels = he.admin.pages.detail.structuredEditor.widgetLabels;
 const visualEditorT = he.admin.pages.detail.visualEditor;
 const tabsT = t.inspectorTabs;
 
+function getShortId(id: string, length = 8): string {
+  return id.substring(Math.max(0, id.length - length));
+}
+
 const MAX_WIDTH_OPTIONS: GridSectionSettings["maxWidth"][] = [
   "narrow",
   "normal",
@@ -99,6 +103,18 @@ type Props = {
   reusableComponents?: ReusableComponentMap;
   /** Optional unit-level settings shown only by adapters that provide it. */
   unitSettingsPanel?: ReactNode;
+  /** Enters the focused nested-panel editor for a container widget (X7L-B). */
+  onEnterNestedPanelEdit?: (containerWidgetId: string, panelId: string) => void;
+  /** Live-resolves a picked CardsGrid linked Card source into preview (X7N-F). */
+  onResolveLinkedCardSource?: (componentId: string) => void;
+  /**
+   * Creates (or converts a local card into) a Card source for a CardsGrid slot,
+   * publishes it, resolves it into preview, and returns its id (X7N-H).
+   */
+  onCreateCardSource?: (input?: {
+    layout?: GridSection[];
+    name?: string;
+  }) => Promise<{ ok: true; componentId: string } | { ok: false }>;
 };
 
 // ---------------------------------------------------------------------------
@@ -126,6 +142,9 @@ export function EditorRightInspector({
   activeEntryContext,
   reusableComponents,
   unitSettingsPanel,
+  onEnterNestedPanelEdit,
+  onResolveLinkedCardSource,
+  onCreateCardSource,
 }: Props) {
   const [activeTab, setActiveTab] = useState(0);
 
@@ -215,7 +234,7 @@ export function EditorRightInspector({
                 dir="ltr"
                 className="font-mono text-[10.5px] text-slate-400"
               >
-                #{selectedWidgetMatch.widget.id.slice(-8)}
+                #{getShortId(selectedWidgetMatch.widget.id)}
               </p>
             </div>
           </div>
@@ -291,6 +310,9 @@ export function EditorRightInspector({
             tabsT={tabsT}
             activeEntryContext={activeEntryContext}
             reusableComponents={reusableComponents}
+            onEnterNestedPanelEdit={onEnterNestedPanelEdit}
+            onResolveLinkedCardSource={onResolveLinkedCardSource}
+            onCreateCardSource={onCreateCardSource}
           />
         ) : selectedSection ? (
           <SectionInspector
@@ -325,6 +347,9 @@ function WidgetInspector({
   tabsT,
   activeEntryContext,
   reusableComponents,
+  onEnterNestedPanelEdit,
+  onResolveLinkedCardSource,
+  onCreateCardSource,
 }: {
   pageId: string;
   pageSlug: string;
@@ -336,9 +361,20 @@ function WidgetInspector({
   tabsT: typeof he.admin.pages.detail.fullScreenEditor.inspectorTabs;
   activeEntryContext?: ActiveEntryContext;
   reusableComponents?: ReusableComponentMap;
+  onEnterNestedPanelEdit?: (containerWidgetId: string, panelId: string) => void;
+  onResolveLinkedCardSource?: (componentId: string) => void;
+  onCreateCardSource?: (input?: {
+    layout?: GridSection[];
+    name?: string;
+  }) => Promise<{ ok: true; componentId: string } | { ok: false }>;
 }) {
   if (activeTab === 1) {
-    return <WidgetDesignControls />;
+    return (
+      <WidgetDesignControls
+        widget={match.widget}
+        onStyleChange={onStyleChange}
+      />
+    );
   }
   if (activeTab === 2) {
     return (
@@ -358,6 +394,9 @@ function WidgetInspector({
       pageSlug={pageSlug}
       activeEntryContext={activeEntryContext}
       reusableComponents={reusableComponents}
+      onEnterNestedPanelEdit={onEnterNestedPanelEdit}
+      onResolveLinkedCardSource={onResolveLinkedCardSource}
+      onCreateCardSource={onCreateCardSource}
     />
   );
 }
@@ -414,7 +453,7 @@ function SectionInspector({
               {visualEditorT.sectionLabel} {sectionIndex + 1}
             </p>
             <p dir="ltr" className="font-mono text-[10.5px] text-slate-400">
-              #{section.id.slice(-8)}
+              #{getShortId(section.id)}
             </p>
             <p className="text-slate-400 mt-1">
               {sectionSettingsT.widgetsInSection}: {section.widgets.length}
