@@ -19,7 +19,7 @@ import {
   normalizeSocialLinksProps,
   resolveSocialLinks,
 } from "@/lib/grid-cms/social-links-utils";
-import { getSocialPlatformIcon } from "@/lib/grid-cms/icon-registry";
+import { IconSvg, getSocialIconSvgChildren } from "../icon-svg";
 import { he } from "@/lib/i18n/he";
 
 const socialT = he.admin.pages.detail.structuredEditor.widgetEditor.socialLinks;
@@ -48,13 +48,12 @@ export function SocialLinksWidget({ props }: { props: SocialLinksWidgetProps }) 
   return (
     <div data-widget="socialLinks" data-widget-type="socialLinks" className={containerClass}>
       {resolved.map((link) => {
-        const Icon = getSocialPlatformIcon(link.platform);
         const name = link.label || socialT.platformNames[link.platform];
         const isExternal = link.safeHref?.startsWith("http");
 
         const content = (
           <>
-            <Icon width={iconSize} height={iconSize} aria-hidden />
+            <IconSvg markup={getSocialIconSvgChildren(link.platform)} size={iconSize} />
             {normalized.showLabels ? (
               <span>{name}</span>
             ) : (

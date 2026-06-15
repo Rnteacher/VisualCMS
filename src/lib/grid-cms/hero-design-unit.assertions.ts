@@ -13,6 +13,7 @@
 
 import { readFileSync } from "fs";
 import { resolve } from "path";
+import { mapComponentToDesignUnit } from "@/lib/cms/design-unit-mappers";
 
 let failures = 0;
 function check(label: string, condition: boolean) {
@@ -87,10 +88,16 @@ check(
 );
 
 // --- library projection: hero is NOT given an assignment action -------------
-const designUnitsSrc = read("src/lib/cms/design-units.ts");
 check(
   "library assignmentHref is restricted to header/footer (hero excluded)",
-  /kind === "header" \|\| kind === "footer"/.test(designUnitsSrc),
+  mapComponentToDesignUnit({
+    id: "h",
+    name: "n",
+    category: "hero",
+    status: "published",
+    createdAt: "t",
+    updatedAt: "t",
+  }).assignmentHref === undefined,
 );
 
 if (failures > 0) {

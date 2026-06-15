@@ -1,25 +1,32 @@
 "use client";
 
 /**
- * InsertLinkedComponentPanel - Phase X8H.1-Fix-2
+ * InsertLinkedComponentPanel — "My Elements" unified insert (Phase L1)
  *
  * Fetches PUBLISHED reusable components via GET /admin/components/list and
- * renders a 2-column grid of draggable tiles matching the widget palette.
+ * renders a 2-column grid of tiles. Each tile offers a capability-gated choice
+ * (the L1 unified insert flow), both routed through the pure `resolveUnitDrop`:
  *
- * Insertion:
- *   Each component is a draggable tile. Dragging it onto a section in the canvas
- *   creates a `componentInstance` widget referencing the component (handled by
- *   GridVisualSectionEditor's drop handler). Clicking the tile acts as a
- *   secondary insert fallback for keyboard accessibility.
+ *   - 🔗 **link** (global): insert a sealed `componentInstance` referencing the
+ *     source. Only shown for page-linkable categories; edits live at the source
+ *     and propagate to every instance. (Existing `onInsertComponent` path.)
+ *   - 📄 **copy** (local): fetch the component's resolved sections, clone them
+ *     with fresh ids, and insert as editable content decoupled from the source.
+ *     (Existing `onInsertSections` path.)
  *
- * Visually:
- *   - No quick-add button or visible footer action remains.
- *   - No numeric section/widget counters are rendered.
- *   - Every tile renders a visible CSS-only schematic miniature.
+ * Dragging a tile carries the link payload (the existing canvas drop behaviour);
+ * the copy action is click-only because it must resolve the source document.
+ *
+ * All display strings come from he.ts — no Hebrew is hard-coded here.
  */
 
 import { useEffect, useState } from "react";
 import { he } from "@/lib/i18n/he";
+import type { GridSection } from "@/lib/grid-cms/schema";
+import {
+  getUnitDropCapabilities,
+  resolveUnitDrop,
+} from "@/lib/grid-cms/editor-unit-drop";
 import { getLinkedComponentPreviewVariant } from "./linked-component-preview";
 
 type LinkedComponentSummary = {
@@ -41,19 +48,23 @@ type LoadStatus = "loading" | "ready" | "error";
 const DND_LINKED_COMPONENT_KEY = "application/x-linked-component";
 
 export type InsertLinkedComponentPanelProps = {
-  /** Called with the chosen component's id + name so the caller can add a
-   * componentInstance widget referencing it. */
+  /** Called with the chosen component's id + name to insert a sealed
+   * componentInstance (global "link"). */
   onInsertComponent: (componentId: string, name: string) => void | Promise<void>;
+  /** Called with freshly-cloned sections to insert an editable "copy" (local). */
+  onInsertSections?: (sections: GridSection[]) => void;
 };
 
 const t = he.admin.pages.detail.fullScreenEditor.linkedComponent;
 
 export function InsertLinkedComponentPanel({
   onInsertComponent,
+  onInsertSections,
 }: InsertLinkedComponentPanelProps) {
   const [loadStatus, setLoadStatus] = useState<LoadStatus>("loading");
   const [components, setComponents] = useState<LinkedComponentSummary[]>([]);
-  const [insertingId, setInsertingId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errorId, setErrorId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -87,13 +98,53 @@ export function InsertLinkedComponentPanel({
     };
   }, [refreshKey]);
 
-  async function handleInsert(component: LinkedComponentSummary) {
-    if (insertingId !== null) return;
-    setInsertingId(component.id);
+  async function handleLink(component: LinkedComponentSummary) {
+    if (busyId !== null) return;
+    setBusyId(component.id);
+    setErrorId(null);
     try {
       await onInsertComponent(component.id, component.name);
     } finally {
-      setInsertingId(null);
+      setBusyId(null);
+    }
+  }
+
+  async function handleCopy(component: LinkedComponentSummary) {
+    if (busyId !== null || !onInsertSections) return;
+    setBusyId(component.id);
+    setErrorId(null);
+    try {
+      // Resolve the source document, then clone it locally with fresh ids.
+      const response = await fetch(`/admin/components/${component.id}/resolved`);
+      const result = (await response.json()) as {
+        ok?: boolean;
+        component?: { layoutJson?: GridSection[] };
+      };
+      const sections = result?.component?.layoutJson;
+      if (!response.ok || !result.ok || !Array.isArray(sections)) {
+        setErrorId(component.id);
+        return;
+      }
+
+      const dropped = resolveUnitDrop(
+        {
+          mode: "local",
+          source: "component",
+          category: component.category,
+          documentSections: sections,
+        },
+        // Local clone needs no recursion graph — it is a copy, not a link.
+        { hostKind: "page", scope: "top-level", graph: {} },
+      );
+      if (!dropped.ok || dropped.mode !== "local") {
+        setErrorId(component.id);
+        return;
+      }
+      onInsertSections(dropped.sections);
+    } catch {
+      setErrorId(component.id);
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -179,52 +230,90 @@ export function InsertLinkedComponentPanel({
       <p className="text-[10.5px] leading-4 text-slate-400">{t.dragHint}</p>
 
       <div className="mt-1 grid grid-cols-2 gap-2">
-        {components.map((component) => (
-          <div
-            key={component.id}
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.setData(
-                DND_LINKED_COMPONENT_KEY,
-                JSON.stringify({ id: component.id, name: component.name }),
-              );
-              e.dataTransfer.effectAllowed = "copy";
-            }}
-            onClick={() => void handleInsert(component)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                void handleInsert(component);
-              }
-            }}
-            tabIndex={0}
-            role="button"
-            aria-disabled={insertingId !== null}
-            aria-label={`${t.dragToInsertAria}: ${component.name}`}
-            className="group relative flex cursor-grab select-none flex-col items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3.5 text-center transition-all active:cursor-grabbing hover:border-indigo-300 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-          >
+        {components.map((component) => {
+          const caps = getUnitDropCapabilities({
+            source: "component",
+            category: component.category,
+          });
+          const canCopy = caps.local && !!onInsertSections;
+          const isBusy = busyId === component.id;
+          const hasError = errorId === component.id;
+
+          return (
             <div
-              className="relative flex h-16 w-full flex-col justify-center overflow-hidden rounded border border-slate-300 bg-slate-100 p-1.5 transition-colors"
-              aria-hidden="true"
+              key={component.id}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData(
+                  DND_LINKED_COMPONENT_KEY,
+                  JSON.stringify({ id: component.id, name: component.name }),
+                );
+                e.dataTransfer.effectAllowed = "copy";
+              }}
+              aria-label={`${t.dragToInsertAria}: ${component.name}`}
+              className="group relative flex select-none flex-col items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-center transition-all hover:border-indigo-300 hover:bg-indigo-50"
             >
-              {renderSchematicPreview(component.firstWidgetTypes)}
-            </div>
+              <div
+                className="relative flex h-14 w-full flex-col justify-center overflow-hidden rounded border border-slate-300 bg-slate-100 p-1.5"
+                aria-hidden="true"
+              >
+                {renderSchematicPreview(component.firstWidgetTypes)}
+              </div>
 
-            <div className="w-full text-center">
-              <p className="truncate text-[11.5px] font-medium leading-tight text-slate-700 group-hover:text-indigo-700">
-                {insertingId === component.id ? t.inserting : component.name}
-              </p>
-              <p className="mt-0.5 truncate text-[9.5px] leading-normal text-slate-400 group-hover:text-indigo-500/60">
-                {component.category} | {t.versionLabel} {component.version}
-              </p>
+              <div className="w-full text-center">
+                <p className="truncate text-[11.5px] font-medium leading-tight text-slate-700 group-hover:text-indigo-700">
+                  {isBusy ? t.copying : component.name}
+                </p>
+                <p className="mt-0.5 truncate text-[9.5px] leading-normal text-slate-400">
+                  {component.category} | {t.versionLabel} {component.version}
+                </p>
+              </div>
+
+              {/* L1 mode choice — capability-gated */}
+              <div className="mt-0.5 grid w-full grid-cols-2 gap-1">
+                {caps.global ? (
+                  <button
+                    type="button"
+                    title={t.linkTooltip}
+                    disabled={busyId !== null}
+                    onClick={() => void handleLink(component)}
+                    className="flex items-center justify-center gap-1 rounded-md border border-indigo-200 bg-white px-1.5 py-1 text-[10.5px] font-medium text-indigo-700 transition-colors hover:border-indigo-400 hover:bg-indigo-50 disabled:opacity-50"
+                  >
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
+                      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.5-1.5" />
+                    </svg>
+                    {t.actionLink}
+                  </button>
+                ) : null}
+                {canCopy ? (
+                  <button
+                    type="button"
+                    title={t.copyTooltip}
+                    disabled={busyId !== null}
+                    onClick={() => void handleCopy(component)}
+                    className={`flex items-center justify-center gap-1 rounded-md border border-gray-200 bg-white px-1.5 py-1 text-[10.5px] font-medium text-slate-600 transition-colors hover:border-indigo-400 hover:bg-indigo-50 disabled:opacity-50 ${caps.global ? "" : "col-span-2"}`}
+                  >
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <rect x="9" y="9" width="13" height="13" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                    {t.actionCopy}
+                  </button>
+                ) : null}
+              </div>
+
+              {hasError ? (
+                <p className="text-[9.5px] leading-tight text-red-500">
+                  {t.copyFailed}
+                </p>
+              ) : null}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      <div className="pt-2 text-right">
-        {refreshButton}
-      </div>
+      <div className="pt-2 text-right">{refreshButton}</div>
     </div>
   );
 }

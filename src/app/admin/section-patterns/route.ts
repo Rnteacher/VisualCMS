@@ -20,8 +20,9 @@ import {
   listSectionPatterns,
 } from "@/lib/cms/section-patterns";
 import type { GridSection } from "@/lib/grid-cms/schema";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 // ---------------------------------------------------------------------------
 // POST /admin/section-patterns

@@ -4,6 +4,7 @@ import { CreatePageForm } from "@/components/admin/pages/CreatePageForm";
 import { getAdminPagesForSite } from "@/lib/cms/admin-pages";
 import { formatHebrewDateTime } from "@/lib/format/date";
 import { he } from "@/lib/i18n/he";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 const statusClasses = {
   published: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -13,7 +14,7 @@ const statusClasses = {
 
 export default async function AdminPagesPage() {
   await connection();
-  const pages = await getAdminPagesForSite("local-site");
+  const pages = await getAdminPagesForSite(getActiveProjectSlug());
 
   return (
     <div dir="rtl" className="space-y-6">

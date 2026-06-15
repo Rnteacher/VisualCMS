@@ -16,8 +16,9 @@ import {
 import { getReusableComponentById } from "@/lib/cms/reusable-components";
 import { buildHeaderAssignmentInput } from "@/lib/grid-cms/header-assignment-rules";
 import { buildFooterAssignmentInput } from "@/lib/grid-cms/footer-assignment-rules";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 type RouteContext = {
   params: Promise<{ componentId: string }>;

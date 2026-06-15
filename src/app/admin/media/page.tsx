@@ -21,6 +21,7 @@ import { DeleteMediaAssetButton } from "@/components/admin/media/DeleteMediaAsse
 import { DriveSyncButton } from "@/components/admin/media/DriveSyncButton";
 import { DriveUploadForm } from "@/components/admin/media/DriveUploadForm";
 import { he } from "@/lib/i18n/he";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 const t = he.admin.media;
 
@@ -49,7 +50,7 @@ export default async function AdminMediaPage(props: PageProps<"/admin/media">) {
     typeof searchParams?.q === "string" ? searchParams.q.trim() : "";
   const search = rawSearch.length > 0 ? rawSearch : undefined;
 
-  const result = await listMediaAssets("local-site", { kind, search });
+  const result = await listMediaAssets(getActiveProjectSlug(), { kind, search });
   const assets = result.ok ? result.assets : [];
 
   // Build the clear-filters URL (strips kind and q params).

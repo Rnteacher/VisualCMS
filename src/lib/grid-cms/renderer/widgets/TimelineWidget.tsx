@@ -12,7 +12,7 @@ import type {
   TimelineLayout,
   TimelineMarkerStyle,
 } from "@/lib/grid-cms/schema";
-import { getIconEntry } from "@/lib/grid-cms/icon-registry";
+import { IconSvg, getIconSvgChildren } from "../icon-svg";
 
 type Props = {
   props: {
@@ -59,10 +59,9 @@ export function TimelineWidget({ props }: Props) {
             </span>
           );
         } else if (markerStyle === "icon" && item.icon) {
-          const Icon = getIconEntry(item.icon).Icon;
           marker = (
             <span className={markerWrapClass}>
-              <Icon width={18} height={18} aria-hidden />
+              <IconSvg markup={getIconSvgChildren(item.icon)} size={18} />
             </span>
           );
         } else {

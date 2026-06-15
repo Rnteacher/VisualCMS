@@ -96,6 +96,8 @@ export const CONTAINER_WIDGET_TYPES_POLICY: readonly WidgetType[] = [
   "tabs",
   "accordion",
   "cardsGrid",
+  "carousel",
+  "frame",
 ] as const;
 
 /** Widgets that link to another layout/source by reference. */
@@ -111,6 +113,8 @@ export const RECURSIVE_WIDGET_TYPES: readonly WidgetType[] = [
   "tabs",
   "accordion",
   "cardsGrid",
+  "carousel",
+  "frame",
   "componentInstance",
 ] as const;
 
@@ -483,7 +487,10 @@ function collectFromSection(
     // Descend into tabs/accordion container panels (one structural level per
     // call), capped.
     if (
-      (wtype === "tabs" || wtype === "accordion") &&
+      (wtype === "tabs" ||
+        wtype === "accordion" ||
+        wtype === "carousel" ||
+        wtype === "frame") &&
       depth < MAX_EXTRACTION_DEPTH
     ) {
       const panels = (widget.props as { panels?: unknown } | undefined)?.panels;
@@ -627,7 +634,13 @@ function collectReferenceIdsFromSection(
       continue;
     }
 
-    if ((wtype === "tabs" || wtype === "accordion") && depth < MAX_EXTRACTION_DEPTH) {
+    if (
+      (wtype === "tabs" ||
+        wtype === "accordion" ||
+        wtype === "carousel" ||
+        wtype === "frame") &&
+      depth < MAX_EXTRACTION_DEPTH
+    ) {
       const panels = Array.isArray(props?.panels) ? (props!.panels as unknown[]) : [];
       for (const panel of panels) {
         const psections = (panel as { sections?: unknown })?.sections;

@@ -7,8 +7,9 @@
 
 import { NextResponse } from "next/server";
 import { deactivateSiteLayoutAssignment } from "@/lib/cms/site-layout-assignments";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 export async function POST(
   _request: Request,

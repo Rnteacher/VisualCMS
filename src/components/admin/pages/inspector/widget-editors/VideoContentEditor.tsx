@@ -51,6 +51,7 @@ export function VideoContentEditor({ props, onChange }: Props) {
           placeholder="https://..."
         />
       </Field>
+      <p className="text-[11px] leading-4 text-indigo-600">{videoT.providerHint}</p>
       {hasInvalidSrc ? (
         <p className="text-xs text-red-500">{videoT.invalidUrl}</p>
       ) : (

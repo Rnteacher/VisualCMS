@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import { MediaAssetPickerModal } from "@/components/admin/media/MediaAssetPickerModal";
 import type { ImageWidgetProps } from "@/lib/grid-cms/schema";
+import {
+  IMAGE_RADIUS_TOKENS,
+  normalizeImageRadius,
+  setImageDisplay,
+} from "@/lib/grid-cms/image-utils";
 import { he } from "@/lib/i18n/he";
 import { DriveDetectedHint } from "../DriveDetectedHint";
 import { Field } from "../Field";
@@ -172,6 +177,56 @@ export function ImageContentEditor({ props, onChange }: Props) {
           <option value="contain">{ofOptions.contain}</option>
         </select>
       </Field>
+
+      <Field label={imgT.rounded}>
+        <select
+          value={normalizeImageRadius(props.rounded)}
+          onChange={(e) =>
+            onChange(setImageDisplay(props, { rounded: e.target.value as ImageWidgetProps["rounded"] }))
+          }
+          className={inputClass}
+        >
+          {IMAGE_RADIUS_TOKENS.map((r) => (
+            <option key={r} value={r}>
+              {imgT.roundedOptions[r]}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      {props.objectFit === "cover" ? (
+        <div className="md:col-span-2 grid grid-cols-2 gap-2 rounded-md border border-gray-200 bg-gray-50 p-2">
+          <Field label={imgT.focalX}>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={props.focalX ?? 50}
+              onChange={(e) =>
+                onChange(setImageDisplay(props, { focalX: Number.parseInt(e.target.value, 10) }))
+              }
+              className="w-full"
+            />
+          </Field>
+          <Field label={imgT.focalY}>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={props.focalY ?? 50}
+              onChange={(e) =>
+                onChange(setImageDisplay(props, { focalY: Number.parseInt(e.target.value, 10) }))
+              }
+              className="w-full"
+            />
+          </Field>
+          <p className="col-span-2 text-[10.5px] leading-4 text-slate-400">
+            {imgT.focalHint}
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

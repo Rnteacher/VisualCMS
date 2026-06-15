@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getBreakpointColumnCount } from "@/lib/grid-cms/editor-utils";
+import {
+  getBreakpointColumnCount,
+  type WidgetDropCell,
+} from "@/lib/grid-cms/editor-utils";
 import { resolveEditableSurfaceMaxWidthPx } from "@/lib/grid-cms/section-style";
 import type { DesignUnitCanvasProfile } from "@/lib/grid-cms/design-unit-profiles";
 import { resolveEditorCanvasFrame } from "@/lib/grid-cms/editor-canvas-frame";
@@ -63,9 +66,15 @@ type Props = {
   /** Design-unit canvas profile (X7C) — drives editor frame sizing + label. */
   canvasProfile?: DesignUnitCanvasProfile;
   /** Called when a widget is dropped onto a section from the palette. */
-  onAddWidget?: (widgetType: WidgetType, sectionId: string) => void;
+  onAddWidget?: (
+    widgetType: WidgetType,
+    sectionId: string,
+    dropCell?: WidgetDropCell,
+  ) => void;
   /** Called when a reusable component tile is dropped onto a section (X8H). */
   onDropComponent?: (componentId: string, name: string, sectionId: string) => void;
+  /** Alt-drop variant (Phase L1): insert an editable local copy. */
+  onDropComponentCopy?: (componentId: string, name: string, sectionId: string) => void;
   mediaAssets?: MediaAssetMap;
   reusableComponents?: ReusableComponentMap;
   siteLayoutSlots?: {
@@ -88,6 +97,7 @@ export function GridVisualEditor({
   canvasProfile,
   onAddWidget,
   onDropComponent,
+  onDropComponentCopy,
   mediaAssets,
   reusableComponents,
   siteLayoutSlots,
@@ -179,13 +189,20 @@ export function GridVisualEditor({
           }
           onAddWidget={
             onAddWidget
-              ? (widgetType) => onAddWidget(widgetType, section.id)
+              ? (widgetType, dropCell) =>
+                  onAddWidget(widgetType, section.id, dropCell)
               : undefined
           }
           onDropComponent={
             onDropComponent
               ? (componentId, name) =>
                   onDropComponent(componentId, name, section.id)
+              : undefined
+          }
+          onDropComponentCopy={
+            onDropComponentCopy
+              ? (componentId, name) =>
+                  onDropComponentCopy(componentId, name, section.id)
               : undefined
           }
           mediaAssets={mediaAssets}
@@ -354,13 +371,20 @@ export function GridVisualEditor({
                       }
                       onAddWidget={
                         onAddWidget
-                          ? (widgetType) => onAddWidget(widgetType, section.id)
+                          ? (widgetType, dropCell) =>
+                              onAddWidget(widgetType, section.id, dropCell)
                           : undefined
                       }
                       onDropComponent={
                         onDropComponent
                           ? (componentId, name) =>
                               onDropComponent(componentId, name, section.id)
+                          : undefined
+                      }
+                      onDropComponentCopy={
+                        onDropComponentCopy
+                          ? (componentId, name) =>
+                              onDropComponentCopy(componentId, name, section.id)
                           : undefined
                       }
                       mediaAssets={mediaAssets}

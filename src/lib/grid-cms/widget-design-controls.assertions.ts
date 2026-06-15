@@ -275,6 +275,12 @@ for (const required of [
   "textShadow",
   "borderColor",
   "customBoxShadow",
+  // B1 — radial/linear gradient geometry exposed in the widget editor.
+  "handleGradientType",
+  "DESIGN_GRADIENT_TYPES",
+  // B1 — per-stop position controls.
+  "handleGradientStopPosition",
+  "StopPositionInput",
 ]) {
   check(`control present: ${required}`, designSrc.includes(required));
 }
@@ -421,7 +427,10 @@ check("special editor previews use style parity frame", editorSrc.includes("Edit
 check("editor style frame uses same class helper", editorSrc.includes("getWidgetStyleClassName(widget.style)"));
 check("editor style frame uses same inline helper", editorSrc.includes("getWidgetInlineStyle(widget.style)"));
 check("componentInstance host style stays outer-only", editorSrc.includes("const innerWidget: WidgetInstance = { ...widget, style: undefined }"));
-check("public renderer still uses style helper wrapper", widgetRendererSrc.includes("getWidgetStyleClassName(widget.style)"));
+// W3: the public renderer now applies the style helper to `effectiveStyle`
+// (widget.style overlaid on the resolved preset), still via the same helper.
+check("public renderer still uses style class helper", widgetRendererSrc.includes("getWidgetStyleClassName(effectiveStyle)"));
+check("public renderer overlays the preset under widget style", widgetRendererSrc.includes("mergePresetStyle(preset?.style, widget.style)"));
 check("themed button reads widget background variable", globalCss.includes("--cms-widget-background-color"));
 check("themed button reads widget text variable", globalCss.includes("--cms-widget-text-color"));
 check("cta inner text uses widget text variable", ctaWidgetSrc.includes("--cms-widget-text-color"));

@@ -5,8 +5,9 @@ import {
   listContentFields,
   listContentTypes,
 } from "@/lib/cms/content-engine";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 const SMOKE_CONTENT_TYPE_KEY = "smoke_test";
 
 type SmokeStep =

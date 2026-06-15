@@ -1,12 +1,13 @@
 import { getActiveSiteBySlug } from "@/lib/cms/site";
 import { getPublishedPageBySlug } from "@/lib/cms/pages";
 import { he } from "@/lib/i18n/he";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 export const dynamic = "force-dynamic";
 
 export default async function DebugCmsPage() {
-  const site = await getActiveSiteBySlug("local-site");
-  const page = await getPublishedPageBySlug("local-site", "home");
+  const site = await getActiveSiteBySlug(getActiveProjectSlug());
+  const page = await getPublishedPageBySlug(getActiveProjectSlug(), "home");
 
   return (
     <html lang="he" dir="rtl">

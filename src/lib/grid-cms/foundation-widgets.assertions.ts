@@ -305,7 +305,7 @@ check(
   // Single icon library boundary: only icon-registry imports it.
   check("icon registry imports the single approved library", iconRegistry.includes('from "lucide-react"'));
   check("icon-registry does not import a second icon library", !iconRegistry.includes("iconify") && !iconRegistry.includes("@heroicons") && !iconRegistry.includes("react-icons"));
-  check("IconWidget resolves icons via the registry", iconWidget.includes("getIconEntry"));
+  check("IconWidget resolves icons via the allowlisted resolver", iconWidget.includes("getIconSvgChildren"));
   check("IconWidget does not use dangerouslySetInnerHTML", !iconWidget.includes("dangerouslySetInnerHTML"));
   check("IconWidget does not hand-roll raw svg path data", !iconWidget.includes("<path"));
   check("foundation-widgets no longer ships a hand-made icon path allowlist", !foundation.includes("ICON_PATHS"));

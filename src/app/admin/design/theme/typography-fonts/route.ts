@@ -1,4 +1,5 @@
 import { updateSiteTypographyFonts } from "@/lib/cms/site-theme-actions";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 type TypographyFontsUpdateBody = {
   headingFontFamily?: unknown;
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateSiteTypographyFonts({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     headingFontFamily: body.headingFontFamily,
     bodyFontFamily: body.bodyFontFamily,
   });

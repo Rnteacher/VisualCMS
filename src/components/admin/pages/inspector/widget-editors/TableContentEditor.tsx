@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type {
   TableAlign,
   TableDensity,
@@ -22,6 +23,7 @@ import {
   updateTableBodyCell,
   updateTableHeaderCell,
 } from "@/lib/grid-cms/table-utils";
+import { csvToTableProps } from "@/lib/grid-cms/csv-utils";
 import { he } from "@/lib/i18n/he";
 import { Field } from "../Field";
 import { inputClass } from "../field-styles";
@@ -38,9 +40,59 @@ export function TableContentEditor({ props, onChange }: Props) {
   const atMaxRows = normalized.rows.length >= MAX_TABLE_ROWS;
   const atMaxColumns = normalized.headers.length >= MAX_TABLE_COLUMNS;
 
+  const [csvText, setCsvText] = useState("");
+  const [csvError, setCsvError] = useState(false);
+
+  function handleImportCsv() {
+    const imported = csvToTableProps(csvText);
+    if (!imported) {
+      setCsvError(true);
+      return;
+    }
+    setCsvError(false);
+    // Replace the table data, keeping formatting (caption/style/density/align).
+    const base = setTableOptions(normalized, {});
+    onChange({ ...base, headers: imported.headers, rows: imported.rows });
+    setCsvText("");
+  }
+
   return (
     <div className="grid gap-3">
       <p className="text-xs leading-5 text-zinc-500">{tableT.description}</p>
+
+      {/* CSV import (W2) */}
+      <div className="grid gap-2 rounded-md border border-gray-200 bg-gray-50 p-2.5">
+        <p className="text-[12px] font-semibold text-slate-700">
+          {tableT.csvImportTitle}
+        </p>
+        <textarea
+          rows={3}
+          dir="ltr"
+          value={csvText}
+          onChange={(e) => {
+            setCsvText(e.target.value);
+            if (csvError) setCsvError(false);
+          }}
+          placeholder={tableT.csvPlaceholder}
+          className={`${inputClass} font-mono text-[11.5px] leading-4`}
+        />
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleImportCsv}
+            disabled={csvText.trim() === ""}
+            className="rounded-md border border-indigo-300 bg-white px-2.5 py-1 text-[11.5px] font-medium text-indigo-700 transition-colors hover:border-indigo-400 hover:bg-indigo-50 disabled:opacity-50"
+          >
+            {tableT.csvImportButton}
+          </button>
+          {csvError ? (
+            <span className="text-[10.5px] text-red-500">
+              {tableT.csvEmptyError}
+            </span>
+          ) : null}
+        </div>
+        <p className="text-[10.5px] leading-4 text-slate-400">{tableT.csvHint}</p>
+      </div>
 
       <Field label={tableT.captionLabel}>
         <input
@@ -128,6 +180,28 @@ export function TableContentEditor({ props, onChange }: Props) {
           }
         />
         {tableT.firstColumnHeader}
+      </label>
+
+      <label className="inline-flex items-center gap-2 text-xs text-zinc-700">
+        <input
+          type="checkbox"
+          checked={normalized.sortable}
+          onChange={(e) =>
+            onChange(setTableOptions(normalized, { sortable: e.target.checked }))
+          }
+        />
+        {tableT.sortable}
+      </label>
+
+      <label className="inline-flex items-center gap-2 text-xs text-zinc-700">
+        <input
+          type="checkbox"
+          checked={normalized.searchable}
+          onChange={(e) =>
+            onChange(setTableOptions(normalized, { searchable: e.target.checked }))
+          }
+        />
+        {tableT.searchable}
       </label>
 
       <div className="grid gap-2">

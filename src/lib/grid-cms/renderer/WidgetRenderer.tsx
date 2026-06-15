@@ -5,11 +5,23 @@ import type {
   ButtonWidgetProps,
   CardsGridWidgetProps,
   CardsWidgetProps,
+  AlertWidgetProps,
+  PricingWidgetProps,
+  FormWidgetProps,
+  ListingWidgetProps,
+  ProgressWidgetProps,
+  RatingWidgetProps,
+  ImageCompareWidgetProps,
+  FlipCardWidgetProps,
+  CarouselWidgetProps,
+  ChartWidgetProps,
   ComponentInstanceWidgetProps,
+  CountdownWidgetProps,
   CtaWidgetProps,
   DividerWidgetProps,
   DynamicFieldWidgetProps,
   EmbedWidgetProps,
+  FrameWidgetProps,
   GalleryWidgetProps,
   HeadingWidgetProps,
   HeroWidgetProps,
@@ -21,6 +33,7 @@ import type {
   LogoStripWidgetProps,
   MapWidgetProps,
   RichTextWidgetProps,
+  ShapeWidgetProps,
   SocialLinksWidgetProps,
   StatsWidgetProps,
   TabsWidgetProps,
@@ -40,6 +53,18 @@ import type { MediaAsset, MediaAssetMap } from "@/lib/media/media-assets";
 import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import { CardsWidget } from "./widgets/CardsWidget";
 import { CardsGridWidget } from "./widgets/CardsGridWidget";
+import { CarouselWidget } from "./widgets/CarouselWidget";
+import { ChartWidget } from "./widgets/ChartWidget";
+import { FrameWidget } from "./widgets/FrameWidget";
+import { CountdownWidget } from "./widgets/CountdownWidget";
+import { AlertWidget } from "./widgets/AlertWidget";
+import { PricingWidget } from "./widgets/PricingWidget";
+import { FormWidget } from "./widgets/FormWidget";
+import { ListingWidget } from "./widgets/ListingWidget";
+import { ProgressWidget } from "./widgets/ProgressWidget";
+import { RatingWidget } from "./widgets/RatingWidget";
+import { ImageCompareWidget } from "./widgets/ImageCompareWidget";
+import { FlipCardWidget } from "./widgets/FlipCardWidget";
 import { ComponentInstanceWidget } from "./widgets/ComponentInstanceWidget";
 import { CtaWidget } from "./widgets/CtaWidget";
 import { DividerWidget } from "./widgets/DividerWidget";
@@ -62,6 +87,7 @@ import { MapWidget } from "./widgets/MapWidget";
 import { TimelineWidget } from "./widgets/TimelineWidget";
 import { normalizeFeatureListProps } from "../feature-list-utils";
 import { normalizeTimelineProps } from "../timeline-utils";
+import { ShapeWidget } from "./widgets/ShapeWidget";
 import { SocialLinksWidget } from "./widgets/SocialLinksWidget";
 import { SpacerWidget } from "./widgets/SpacerWidget";
 import { StatsWidget } from "./widgets/StatsWidget";
@@ -78,6 +104,25 @@ import {
   getWidgetInlineStyle,
   getWidgetSpacingStyle,
 } from "../widget-style";
+import {
+  getEntranceAnimationClassName,
+  getEntranceAnimationDataAttributes,
+  getExitAnimationDataAttributes,
+  getEntranceAnimationStyle,
+  getHoverEffectClassName,
+  getMouseParallaxClassName,
+  getMouseParallaxDataAttributes,
+} from "../animation";
+import type { WidgetAnimation, WidgetEntranceAnimation } from "../animation";
+import {
+  getPresetSkinClass,
+  mergePresetStyle,
+  resolveWidgetPreset,
+} from "../widget-presets";
+import {
+  getWrapperLinkAttributes,
+  isWrapperLinkEligible,
+} from "../wrapper-link";
 
 // ---------------------------------------------------------------------------
 // Media asset URL resolution helpers
@@ -313,6 +358,8 @@ export function WidgetRenderer({
   mediaAssets,
   reusableComponents,
   depth = 0,
+  pageId,
+  entranceOverride,
 }: {
   widget: WidgetInstance;
   mediaAssets?: MediaAssetMap;
@@ -324,6 +371,17 @@ export function WidgetRenderer({
    * - >= 1 = inside a component's inner layout (render nothing/placeholder).
    */
   depth?: number;
+  /**
+   * F4: id of the page this tree renders inside, threaded from the public page
+   * so a first-party `form` widget can stamp its (page_id, widget_id) for the
+   * submit endpoint. Absent in editor/preview ⇒ the form keeps its own action.
+   */
+  pageId?: string;
+  /**
+   * M3: a section "scene" entrance for this widget (staggered). Applied ONLY when
+   * the widget has no entrance animation of its own — never overrides it.
+   */
+  entranceOverride?: WidgetEntranceAnimation;
 }) {
   let element: React.ReactNode = null;
 
@@ -471,6 +529,45 @@ export function WidgetRenderer({
     case "badge":
       element = <BadgeWidget props={widget.props as BadgeWidgetProps} />;
       break;
+    case "shape":
+      element = <ShapeWidget props={widget.props as ShapeWidgetProps} />;
+      break;
+    case "chart":
+      element = <ChartWidget props={widget.props as ChartWidgetProps} />;
+      break;
+    case "countdown":
+      element = <CountdownWidget props={widget.props as CountdownWidgetProps} />;
+      break;
+    case "alert":
+      element = <AlertWidget props={widget.props as AlertWidgetProps} />;
+      break;
+    case "pricing":
+      element = <PricingWidget props={widget.props as PricingWidgetProps} />;
+      break;
+    case "form":
+      element = (
+        <FormWidget
+          props={widget.props as FormWidgetProps}
+          pageId={pageId}
+          widgetId={widget.id}
+        />
+      );
+      break;
+    case "listing":
+      element = <ListingWidget props={widget.props as ListingWidgetProps} />;
+      break;
+    case "progress":
+      element = <ProgressWidget props={widget.props as ProgressWidgetProps} />;
+      break;
+    case "rating":
+      element = <RatingWidget props={widget.props as RatingWidgetProps} />;
+      break;
+    case "imageCompare":
+      element = <ImageCompareWidget props={widget.props as ImageCompareWidgetProps} />;
+      break;
+    case "flipCard":
+      element = <FlipCardWidget props={widget.props as FlipCardWidgetProps} />;
+      break;
     case "cards": {
       const props = widget.props as CardsWidgetProps;
       element = <CardsWidget props={resolveCardsProps(props, mediaAssets)} />;
@@ -527,6 +624,36 @@ export function WidgetRenderer({
       );
       break;
     }
+    case "carousel": {
+      // Container Widget — slides render via SectionRenderer (RGL-free), enhanced
+      // by the vanilla runtime/carousel.js. Same depth guard as tabs/accordion.
+      if (depth >= 1) {
+        element = null;
+        break;
+      }
+      element = (
+        <CarouselWidget
+          props={widget.props as CarouselWidgetProps}
+          mediaAssets={mediaAssets}
+        />
+      );
+      break;
+    }
+    case "frame": {
+      // Container Widget — single skinned panel renders via SectionRenderer
+      // (RGL-free, zero JS). Same depth guard as the other containers.
+      if (depth >= 1) {
+        element = null;
+        break;
+      }
+      element = (
+        <FrameWidget
+          props={widget.props as FrameWidgetProps}
+          mediaAssets={mediaAssets}
+        />
+      );
+      break;
+    }
     case "componentInstance": {
       const props = widget.props as ComponentInstanceWidgetProps;
       element = (
@@ -547,21 +674,72 @@ export function WidgetRenderer({
 
   if (!element) return null;
 
-  const styleClass = getWidgetStyleClassName(widget.style);
-  const colorInline = getWidgetInlineStyle(widget.style);
-  const spacingInline = getWidgetSpacingStyle(widget.style);
+  // W3: a visual preset overlays its token style UNDER the widget's own style
+  // (user style wins) and appends a curated skin class. Renders through the same
+  // sanitized pipeline as hand-set styles — no arbitrary CSS.
+  const preset = resolveWidgetPreset(widget.type, widget.presetId);
+  const effectiveStyle = mergePresetStyle(preset?.style, widget.style);
+  const presetSkinClass = getPresetSkinClass(widget.type, widget.presetId);
+  const styleClass = getWidgetStyleClassName(effectiveStyle);
+  const colorInline = getWidgetInlineStyle(effectiveStyle);
+  const spacingInline = getWidgetSpacingStyle(effectiveStyle);
+  // B2a: load-triggered CSS entrance animation. Pure CSS — the resting state is
+  // the natural one, so content stays visible with JS off or reduced-motion.
+  // M3: a section scene supplies a staggered entrance ONLY when the widget has
+  // none of its own (an explicit per-widget animation always wins).
+  const effectiveAnimation: WidgetAnimation | undefined = widget.animation?.entrance
+    ? widget.animation
+    : entranceOverride
+      ? { ...widget.animation, entrance: entranceOverride }
+      : widget.animation;
+  const animClass = getEntranceAnimationClassName(effectiveAnimation);
+  const animStyle = getEntranceAnimationStyle(effectiveAnimation);
+  // B2b/B2c: a viewport/click/time entrance emits a data attribute (no keyframe
+  // class) so it renders visible at rest; runtime/animations.js plays it on the
+  // matching event.
+  // B2: an exit animation emits data-anim-exit; the runtime plays it (the
+  // keyframe in reverse) on viewport-leave and clears it on re-entry.
+  // M3: mouse-parallax — data-mousefx carries the bounded max travel; the runtime
+  // drives --mfx-x/--mfx-y, consumed by the vc-mousefx class's CSS `translate`.
+  const animData = {
+    ...getEntranceAnimationDataAttributes(effectiveAnimation),
+    ...getExitAnimationDataAttributes(effectiveAnimation),
+    ...getMouseParallaxDataAttributes(effectiveAnimation),
+  };
+  const hasAnimData = Object.keys(animData).length > 0;
+  // B2c: pure-CSS hover effect class (no JS, no keyframes).
+  const hoverClass = getHoverEffectClassName(effectiveAnimation);
+  const parallaxClass = getMouseParallaxClassName(effectiveAnimation);
   const inlineStyle =
-    colorInline || spacingInline
-      ? { ...colorInline, ...spacingInline }
+    colorInline || spacingInline || animStyle
+      ? { ...colorInline, ...spacingInline, ...animStyle }
       : undefined;
+  const className = [presetSkinClass, styleClass, animClass, hoverClass, parallaxClass]
+    .filter(Boolean)
+    .join(" ");
 
-  if (!styleClass && !inlineStyle) {
-    return <>{element}</>;
+  const content =
+    !className && !inlineStyle && !hasAnimData ? (
+      <>{element}</>
+    ) : (
+      <div className={className || undefined} style={inlineStyle} {...animData}>
+        {element}
+      </div>
+    );
+
+  // W1: wrapper link — make an eligible (non-interactive) content widget a
+  // sanitized clickable link. The href is allowlisted (no javascript:/data:),
+  // and only eligible types are wrapped so we never nest anchors/buttons.
+  if (isWrapperLinkEligible(widget.type)) {
+    const linkAttrs = getWrapperLinkAttributes(widget.advanced?.wrapperLink);
+    if (linkAttrs) {
+      return (
+        <a {...linkAttrs} className="cms-wrapper-link">
+          {content}
+        </a>
+      );
+    }
   }
 
-  return (
-    <div className={styleClass || undefined} style={inlineStyle}>
-      {element}
-    </div>
-  );
+  return content;
 }

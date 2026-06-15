@@ -10,6 +10,7 @@
 
 import { readFileSync } from "fs";
 import { resolve } from "path";
+import { mapComponentToDesignUnit } from "@/lib/cms/design-unit-mappers";
 import { createDefaultCardSections } from "./defaults";
 import { resolveEditorCanvasFrame } from "./editor-canvas-frame";
 import {
@@ -138,11 +139,18 @@ const createActionsSrc = read("src/components/admin/design-units/DesignUnitCreat
 check("design-units create surface calls kind=card", /\/admin\/components\/create\?kind=card/.test(createActionsSrc));
 const librarySrc = read("src/components/admin/design-units/DesignUnitsLibrary.tsx");
 check("library has a Card filter and label", /filterCards/.test(librarySrc) && /typeCard/.test(librarySrc));
-const designUnitsSrc = read("src/lib/cms/design-units.ts");
-check("library kind union includes Card", /\|\s*"card"/.test(designUnitsSrc));
+const cardUnit = mapComponentToDesignUnit({
+  id: "c",
+  name: "n",
+  category: "card",
+  status: "published",
+  createdAt: "t",
+  updatedAt: "t",
+});
+check("library kind union includes Card", cardUnit.kind === "card");
 check(
   "library assignmentHref is restricted to header/footer (Card excluded)",
-  /kind === "header" \|\| kind === "footer"/.test(designUnitsSrc),
+  cardUnit.assignmentHref === undefined,
 );
 
 // --- linked insertion policy ------------------------------------------------

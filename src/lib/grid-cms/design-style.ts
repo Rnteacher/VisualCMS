@@ -6,6 +6,16 @@
  */
 
 import { normalizeSectionAnchorId } from "./section-style";
+import {
+  normalizeVisibilityConditions,
+  validateVisibilityConditions,
+  type VisibilityCondition,
+} from "./conditions";
+import {
+  normalizeWrapperLink,
+  sanitizeHref,
+  type WrapperLink,
+} from "./wrapper-link";
 
 // ---------------------------------------------------------------------------
 // Token allowlists
@@ -256,6 +266,44 @@ export type DesignSpacingBox = {
 // Shared model
 // ---------------------------------------------------------------------------
 
+/**
+ * One color stop in a gradient background (Phase B1). Reuses the shared color
+ * value model (custom hex or theme token), so theme tokens resolve to CSS vars.
+ */
+export type DesignGradientStop = {
+  color: DesignColorValue;
+  /** Optional position percent (0–100). Absent ⇒ the browser distributes evenly. */
+  position?: number;
+};
+
+/** Gradient geometry: a `linear-gradient` (angle) or a centred `radial-gradient`. */
+export type DesignGradientType = "linear" | "radial";
+export const DESIGN_GRADIENT_TYPES: readonly DesignGradientType[] = ["linear", "radial"];
+
+/**
+ * A gradient background (Phase B1). A 2–3-stop `linear` (bounded angle) or
+ * centred `radial` gradient, emitted as `background-image: linear-gradient(...)` /
+ * `radial-gradient(...)` by the sanitized style pipeline — pure CSS, no client JS.
+ * (`angle` is ignored for `radial`.)
+ */
+export type DesignGradient = {
+  type: DesignGradientType;
+  /** Angle in degrees, 0–360 (linear only; ignored for radial). */
+  angle: number;
+  /** 2–3 color stops. */
+  stops: DesignGradientStop[];
+  /**
+   * B1 — animate the gradient (a slow CSS background-position pan, zero-JS).
+   * Reduced-motion disables it (see `.vc-gradient-animated` in globals.css).
+   */
+  animated?: boolean;
+};
+
+export const DESIGN_GRADIENT_MIN_STOPS = 2;
+export const DESIGN_GRADIENT_MAX_STOPS = 3;
+export const DESIGN_GRADIENT_ANGLE_MIN = 0;
+export const DESIGN_GRADIENT_ANGLE_MAX = 360;
+
 export type DesignStyle = {
   /**
    * Legacy token-based spacing (X8D). Retained for backward compatibility with
@@ -272,6 +320,9 @@ export type DesignStyle = {
     color?: DesignColorValue;
     /** Legacy X8I-A token field. Normalized/rendered alongside `color`. */
     colorToken?: DesignColorToken;
+    /** Gradient fill (Phase B1). When present, emitted as `background-image`
+     *  over the solid `color`/`colorToken`. */
+    gradient?: DesignGradient;
   };
   typography?: {
     fontFamily?: DesignFontFamilyValue;
@@ -306,6 +357,30 @@ export type DesignVisibility = {
   hideMobile?: boolean;
 };
 
+/**
+ * Sticky positioning mode (Phase C3).
+ *
+ * - `"section"`: `position: sticky` pinned to the top of the scroll viewport,
+ *   naturally bounded by the widget's section (its grid containing block) — pure
+ *   CSS, zero JS, degrades to plain flow with JS off.
+ *
+ * `"page"` (spans the whole page; needs the widget lifted out of its section's
+ * containing block) and `"until"` (release at a sentinel widget; needs a client
+ * IntersectionObserver) are deferred — see docs/sticky-behaviors-c3.md.
+ */
+export type DesignStickyMode = "section";
+
+/** Top offset token applied while a sticky widget is pinned (Phase C3). */
+export type DesignStickyOffset = "none" | "sm" | "md" | "lg";
+
+export const DESIGN_STICKY_MODES: readonly DesignStickyMode[] = ["section"];
+export const DESIGN_STICKY_OFFSETS: readonly DesignStickyOffset[] = [
+  "none",
+  "sm",
+  "md",
+  "lg",
+];
+
 export type DesignAdvanced = {
   /**
    * Safe HTML id/anchor value. Normalized with normalizeSectionAnchorId.
@@ -318,13 +393,37 @@ export type DesignAdvanced = {
   visibility?: DesignVisibility;
   stacking?: {
     /**
-     * Bounded integer placeholder for future layering controls.
+     * Bounded integer stacking order (-10..100). Applied by the public renderer
+     * (Phase C2) via `resolveWidgetZIndex`: overlay items default to
+     * `OVERLAY_BASE_Z_INDEX` and this overrides it; flow items emit a z-index
+     * only when this is set.
      */
     zIndex?: number;
   };
+  /**
+   * Sticky positioning (Phase C3). Applied by the public renderer via
+   * `resolveStickyStyle`. Absent ⇒ normal flow (legacy unchanged). `mode` is
+   * required when present.
+   */
+  sticky?: {
+    mode: DesignStickyMode;
+    offset?: DesignStickyOffset;
+  };
+  /**
+   * Visibility conditions (Phase B3) — an AND-list. Server-evaluable conditions
+   * (e.g. `dateRange`) are filtered by the public renderer, removing the widget
+   * from the HTML entirely. See `conditions.ts`.
+   */
+  conditions?: VisibilityCondition[];
   accessibility?: {
     ariaLabel?: string;
   };
+  /**
+   * Wrapper link (Phase W1) — makes the whole widget a sanitized clickable link.
+   * Applied by the public renderer as an `<a>` wrapper for eligible widget types.
+   * See `wrapper-link.ts`.
+   */
+  wrapperLink?: WrapperLink;
 };
 
 export type DesignValidationResult =
@@ -451,7 +550,39 @@ function normalizeBackground(value: unknown): DesignStyle["background"] | undefi
   if (!isRecord(value)) return undefined;
   const color = normalizeDesignColorValue(value.color);
   const colorToken = normalizeToken(value.colorToken, DESIGN_COLOR_TOKENS);
-  return emptyToUndefined({ color, colorToken });
+  const gradient = normalizeGradient(value.gradient);
+  return emptyToUndefined({ color, colorToken, gradient });
+}
+
+function normalizeGradient(value: unknown): DesignGradient | undefined {
+  if (!isRecord(value)) return undefined;
+  // linear | radial. An unknown type drops the whole gradient (fail-safe).
+  if (value.type !== "linear" && value.type !== "radial") return undefined;
+  const type: DesignGradientType = value.type;
+
+  const angle =
+    normalizeBoundedInteger(
+      value.angle,
+      DESIGN_GRADIENT_ANGLE_MIN,
+      DESIGN_GRADIENT_ANGLE_MAX,
+    ) ?? 180;
+
+  const rawStops = Array.isArray(value.stops) ? value.stops : [];
+  const stops: DesignGradientStop[] = [];
+  for (const raw of rawStops) {
+    if (!isRecord(raw)) continue;
+    const color = normalizeDesignColorValue(raw.color);
+    if (!color) continue; // a stop with no resolvable color is dropped
+    const position = normalizeBoundedInteger(raw.position, 0, 100);
+    stops.push(position === undefined ? { color } : { color, position });
+    if (stops.length >= DESIGN_GRADIENT_MAX_STOPS) break;
+  }
+
+  // A gradient needs at least two stops to render; otherwise drop it.
+  if (stops.length < DESIGN_GRADIENT_MIN_STOPS) return undefined;
+  const gradient: DesignGradient = { type, angle, stops };
+  if (value.animated === true) gradient.animated = true;
+  return gradient;
 }
 
 function normalizeColorGroup(value: unknown): DesignStyle["color"] | undefined {
@@ -666,14 +797,20 @@ export function normalizeDesignAdvanced(
       : undefined;
   const visibility = normalizeVisibility(value.visibility);
   const stacking = normalizeStacking(value.stacking);
+  const sticky = normalizeSticky(value.sticky);
+  const conditions = normalizeVisibilityConditions(value.conditions);
   const accessibility = normalizeAccessibility(value.accessibility);
+  const wrapperLink = normalizeWrapperLink(value.wrapperLink);
 
   return emptyToUndefined({
     htmlId,
     className,
     visibility,
     stacking,
+    sticky,
+    conditions,
     accessibility,
+    wrapperLink,
   });
 }
 
@@ -739,8 +876,31 @@ export function validateDesignAdvanced(value: unknown): DesignValidationResult {
     "className",
     "visibility",
     "stacking",
+    "sticky",
+    "conditions",
     "accessibility",
+    "wrapperLink",
   ], errors);
+
+  if (value.wrapperLink !== undefined) {
+    const wl = value.wrapperLink;
+    if (typeof wl !== "object" || wl === null) {
+      errors.push("advanced.wrapperLink must be an object");
+    } else {
+      const link = wl as { href?: unknown; newTab?: unknown };
+      for (const k of Object.keys(link)) {
+        if (k !== "href" && k !== "newTab") {
+          errors.push(`advanced.wrapperLink has unknown key "${k}"`);
+        }
+      }
+      if (sanitizeHref(link.href) === null) {
+        errors.push("advanced.wrapperLink.href must be a safe URL");
+      }
+      if (link.newTab !== undefined && typeof link.newTab !== "boolean") {
+        errors.push("advanced.wrapperLink.newTab must be a boolean");
+      }
+    }
+  }
 
   if (value.htmlId !== undefined) {
     if (
@@ -762,6 +922,9 @@ export function validateDesignAdvanced(value: unknown): DesignValidationResult {
 
   validateVisibility(value.visibility, errors);
   validateStacking(value.stacking, errors);
+  validateSticky(value.sticky, errors);
+  const conditionsResult = validateVisibilityConditions(value.conditions);
+  if (!conditionsResult.ok) errors.push(...conditionsResult.errors);
   validateAccessibility(value.accessibility, errors);
 
   return errors.length === 0 ? { ok: true } : { ok: false, errors };
@@ -863,6 +1026,20 @@ function normalizeStacking(
   }
 
   return { zIndex };
+}
+
+function normalizeSticky(
+  value: unknown,
+): DesignAdvanced["sticky"] | undefined {
+  if (!isRecord(value)) return undefined;
+
+  // `mode` is required for sticky to be active; without a valid mode there is
+  // nothing to apply, so drop the whole object (keeps `advanced` clean).
+  const mode = normalizeToken(value.mode, DESIGN_STICKY_MODES);
+  if (mode === undefined) return undefined;
+
+  const offset = normalizeToken(value.offset, DESIGN_STICKY_OFFSETS);
+  return emptyToUndefined({ mode, offset });
 }
 
 function normalizeAccessibility(
@@ -990,7 +1167,12 @@ function validateBackground(value: unknown, errors: string[]): void {
     errors.push("style.background must be an object");
     return;
   }
-  assertKnownKeys(value, "style.background", ["color", "colorToken"], errors);
+  assertKnownKeys(
+    value,
+    "style.background",
+    ["color", "colorToken", "gradient"],
+    errors,
+  );
   validateColorValue(value.color, "style.background.color", errors);
   validateOptionalToken(
     value.colorToken,
@@ -998,6 +1180,79 @@ function validateBackground(value: unknown, errors: string[]): void {
     DESIGN_COLOR_TOKENS,
     errors,
   );
+  validateGradient(value.gradient, errors);
+}
+
+function validateGradient(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    errors.push("style.background.gradient must be an object");
+    return;
+  }
+  assertKnownKeys(
+    value,
+    "style.background.gradient",
+    ["type", "angle", "stops"],
+    errors,
+  );
+  if (value.type !== "linear" && value.type !== "radial") {
+    errors.push('style.background.gradient.type must be "linear" or "radial"');
+  }
+  if (
+    value.angle !== undefined &&
+    (typeof value.angle !== "number" ||
+      !Number.isInteger(value.angle) ||
+      value.angle < DESIGN_GRADIENT_ANGLE_MIN ||
+      value.angle > DESIGN_GRADIENT_ANGLE_MAX)
+  ) {
+    errors.push(
+      `style.background.gradient.angle must be an integer ${DESIGN_GRADIENT_ANGLE_MIN}-${DESIGN_GRADIENT_ANGLE_MAX}`,
+    );
+  }
+  if (!Array.isArray(value.stops)) {
+    errors.push("style.background.gradient.stops must be an array");
+    return;
+  }
+  if (
+    value.stops.length < DESIGN_GRADIENT_MIN_STOPS ||
+    value.stops.length > DESIGN_GRADIENT_MAX_STOPS
+  ) {
+    errors.push(
+      `style.background.gradient.stops must have ${DESIGN_GRADIENT_MIN_STOPS}-${DESIGN_GRADIENT_MAX_STOPS} entries`,
+    );
+  }
+  value.stops.forEach((stop, i) => {
+    if (!isRecord(stop)) {
+      errors.push(`style.background.gradient.stops[${i}] must be an object`);
+      return;
+    }
+    assertKnownKeys(
+      stop,
+      `style.background.gradient.stops[${i}]`,
+      ["color", "position"],
+      errors,
+    );
+    if (stop.color === undefined) {
+      errors.push(`style.background.gradient.stops[${i}].color is required`);
+    } else {
+      validateColorValue(
+        stop.color,
+        `style.background.gradient.stops[${i}].color`,
+        errors,
+      );
+    }
+    if (
+      stop.position !== undefined &&
+      (typeof stop.position !== "number" ||
+        !Number.isInteger(stop.position) ||
+        stop.position < 0 ||
+        stop.position > 100)
+    ) {
+      errors.push(
+        `style.background.gradient.stops[${i}].position must be an integer 0-100`,
+      );
+    }
+  });
 }
 
 function validateColorGroup(value: unknown, errors: string[]): void {
@@ -1435,6 +1690,30 @@ function validateStacking(value: unknown, errors: string[]): void {
       value.zIndex > 100)
   ) {
     errors.push("advanced.stacking.zIndex must be an integer from -10 to 100");
+  }
+}
+
+function validateSticky(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    errors.push("advanced.sticky must be an object");
+    return;
+  }
+
+  assertKnownKeys(value, "advanced.sticky", ["mode", "offset"], errors);
+
+  if (!isToken(value.mode, DESIGN_STICKY_MODES)) {
+    errors.push(
+      `advanced.sticky.mode must be one of: ${DESIGN_STICKY_MODES.join(", ")}`,
+    );
+  }
+  if (
+    value.offset !== undefined &&
+    !isToken(value.offset, DESIGN_STICKY_OFFSETS)
+  ) {
+    errors.push(
+      `advanced.sticky.offset must be one of: ${DESIGN_STICKY_OFFSETS.join(", ")}`,
+    );
   }
 }
 

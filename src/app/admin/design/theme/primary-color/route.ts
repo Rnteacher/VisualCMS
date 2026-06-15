@@ -1,4 +1,5 @@
 import { updateSitePrimaryColor } from "@/lib/cms/site-theme-actions";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 type PrimaryColorUpdateBody = {
   primaryColor?: unknown;
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateSitePrimaryColor({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     primaryColor: body.primaryColor,
   });
 

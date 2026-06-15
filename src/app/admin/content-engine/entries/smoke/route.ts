@@ -34,8 +34,9 @@ import {
   createContentEntry,
   upsertContentFieldValue,
 } from "@/lib/cms/content-entries";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 type SmokeRequestBody = {
   contentTypeKey?: string;

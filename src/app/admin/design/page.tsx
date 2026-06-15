@@ -5,6 +5,7 @@ import { BackgroundColorEditor } from "@/components/admin/design/BackgroundColor
 import { BorderColorEditor } from "@/components/admin/design/BorderColorEditor";
 import { ButtonTokensEditor } from "@/components/admin/design/ButtonTokensEditor";
 import { GridGapEditor } from "@/components/admin/design/GridGapEditor";
+import { HeaderBehaviorEditor } from "@/components/admin/design/HeaderBehaviorEditor";
 import { LogoBrandingEditor } from "@/components/admin/design/LogoBrandingEditor";
 import { MutedTextColorEditor } from "@/components/admin/design/MutedTextColorEditor";
 import { PrimaryColorEditor } from "@/components/admin/design/PrimaryColorEditor";
@@ -17,6 +18,7 @@ import { getSiteBranding } from "@/lib/cms/site-branding";
 import { getSiteTheme } from "@/lib/cms/site-theme";
 import { he } from "@/lib/i18n/he";
 import type { ButtonStyle, SiteTheme } from "@/lib/theme";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 function Section({
   children,
@@ -118,8 +120,8 @@ export default async function AdminDesignPage() {
   await connection();
 
   const [theme, branding] = await Promise.all([
-    getSiteTheme("local-site"),
-    getSiteBranding("local-site"),
+    getSiteTheme(getActiveProjectSlug()),
+    getSiteBranding(getActiveProjectSlug()),
   ]);
 
   return (
@@ -183,6 +185,12 @@ export default async function AdminDesignPage() {
         <ButtonTokensEditor
           initialButtonStyle={theme.buttons.style}
           initialButtonRadius={theme.buttons.radius}
+        />
+      </Section>
+
+      <Section title={he.admin.design.chrome}>
+        <HeaderBehaviorEditor
+          initialHeaderBehavior={theme.chrome.headerBehavior}
         />
       </Section>
     </div>

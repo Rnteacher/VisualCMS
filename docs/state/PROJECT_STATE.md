@@ -18,6 +18,1418 @@ phase: **U1** (unified design-unit service layer). Owner decisions D1–D10 are
 listed in the plan (Part 3) with recommendations; recommendations apply unless
 overridden.
 
+**Phase U1 is COMPLETE (2026-06-12).** Unified design-unit service facade +
+single project source of truth, no DB consolidation, no migration, no package.
+New: `src/lib/cms/active-project.ts` (`getActiveProjectSlug()` /
+`DEFAULT_PROJECT_SLUG` — the only executable `"local-site"` literal now lives
+here, `server-only`); `src/lib/cms/design-unit-mappers.ts` (pure unified model
+`DesignUnitListItem` with `source` + `insertionMode`, + pure mappers). Rewrote
+`src/lib/cms/design-units.ts` into a thin facade `listDesignUnits({ projectSlug?,
+includePatterns? })` that delegates to pages/components/section-patterns helpers;
+section patterns join the listing as `insertionMode: "copy"` (opt-in). Added
+`listCreatableDesignUnitKinds()` to `design-unit-profiles.ts`. Swept 56 server
+entry-point files from the `"local-site"` literal to `getActiveProjectSlug()`.
+Deliberate kept-literal exceptions: the helper constant; `he.ts` display string;
+the pure, client-reachable `header-/footer-assignment-rules.ts` fallback default
+params. Deferred: new kinds `section`/`gallery`/`content-block`, write-facade,
+data-driving the throwaway create/library UI. Validation: typegen ✓, tsc ✓,
+build ✓, 63 assertion suites ✓ (new `design-unit-mappers.assertions.ts`; three
+design-unit source-text assertions migrated to behavior checks), Hebrew/RGL/
+package/migration scans clean. Details: `docs/unified-design-units-library.md` §9.
+
+**Phase E1 is COMPLETE (2026-06-12).** Creation Home + "Studio Soft" admin shell,
+no migration, no package. New shell `src/app/admin/layout.tsx` (`AdminTopBar` +
+`AdminSidebar` under `src/components/admin/home/`) wraps all admin routes (every
+existing tool route reachable via the sidebar management group). New
+`src/app/admin/page.tsx` Creation Home: `Greeting` + `CreateTiles` (profile
+`create.createUrl`-driven) + `DesignLibrary` (tabs recent/mine/shared/starred +
+kind chips + instant search; `tab`/`kind` URL-driven). Pure
+`src/lib/cms/design-unit-library-filter.ts` (+ assertions, 25 checks) owns the
+tab/kind/query policy; `trash` = existing `archived` status (no schema),
+`shared`/`starred` empty until Track S / E1.1. Facade gained `includeArchived?`.
+`--vc-*` Studio Soft tokens in `globals.css` (namespaced, no clash with public
+`--cms-*`). All strings under `he.admin.home`; icons are inline SVGs. Old
+`/admin/design-units` + `DesignUnitCreateActions` left intact (additive). Dead
+`AdminCard.tsx` + `he.admin.dashboard`/`status` keys left for separate cleanup.
+Validation: typegen ✓, tsc ✓, build ✓ (`/admin` now dynamic), 64 assertion suites
+✓, Hebrew/RGL/package/migration scans clean; prod server smoke `/admin` → 307 to
+login (no 500). Deferred: star persistence (E1.1), live thumbnails (E4),
+shared/teams/projects (Track S). Details: `docs/creation-home-e1.md`.
+
+**Phase E2 core is COMPLETE (2026-06-12)** — editor undo/redo history engine, no
+migration/package. New pure `src/lib/grid-cms/editor-history.ts` (snapshot
+undo/redo: bounded depth 100, coalescing 600ms) + `editor-history.assertions.ts`
+(30 checks). `usePageEditorState` rewritten onto a `useReducer` over
+`HistoryState<GridPageLayout>` (`present` = live layout); a single internal
+`commitLayout(updater, coalesceKey?)` is the only layout write path and threads
+all 13 mutations (inspector text/slider/section edits coalesce per target;
+canvas drag/resize coalesces under `canvas-layout`). Exposes
+`undo`/`redo`/`canUndo`/`canRedo`; global keyboard Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z,
+Ctrl+Y (defers to native editing in inputs/contenteditable); `[initialLayout]`
+effect now resets history (no undo across reload/publish). `EditorTopBar`
+undo/redo placeholders wired live (enabled by availability). Deferred: **E2.1**
+Studio Soft editor restyle, **E2.2** debounced autosave (per `AGENT_RULES` §11
+and race-safety). Validation: typegen ✓, tsc ✓, build ✓ (65 assertion suites),
+Hebrew/RGL/package/migration scans clean. Details: `docs/editor-undo-redo-e2.md`.
+
+**Phase C1 — C1a COMPLETE, C1b DEFERRED (2026-06-12).** C1 split by risk after
+investigating the real grid model (cols 12/8/4; public positions widgets via
+inline `gridColumn`/`gridRow`, only the container uses Tailwind `grid-cols-*`;
+editor lib is `react-grid-layout@2.2.3`, a modern ESM rewrite). **C1a (exact-drop
+placement) shipped:** new widgets dropped from the palette land at the cursor
+cell instead of appending. Pure `src/lib/grid-cms/editor-drop.ts` (`pointToGridCell`
+reproducing the grid lib's `calcGridColWidth`/`calcXY` so the cell is correct by
+construction; lib never imported → stays outside the editor boundary) +
+`editor-drop.assertions.ts` (14). `editor-utils.addWidgetToTargetSection` gained
+optional `dropCell?: WidgetDropCell` (dropped breakpoint lands at the cell clamped
+via existing `getBreakpointColumnCount`; others stack; absent ⇒ legacy append) +
+new assertions. Wired through `GridVisualSectionEditor.handleDrop` (reuses
+`rglInnerRef` rect + `getEditorGridMetrics`) → `GridVisualEditor` → hook
+`addWidget(type, sectionId, dropCell)`. No schema/migration/renderer/package
+change; failure mode mild (off-by-one on new drops only). **C1b (density doubling
+12→24) deferred** — rescales all stored layouts incl. bare-section-array
+components + nested panels + cards with a tricky idempotence marker; documented as
+a dedicated migration-class phase in `docs/grid-precision-c1.md` (recommend a
+one-time DB normalization script; benchmark need against Chamama P3 first).
+Validation: typegen ✓, tsc ✓, build ✓ (66 assertion suites), Hebrew/RGL/package/
+migration scans clean. **Next plan phase: C2** (overlay layer / attachments / z-index).
+
+**Browser QA (2026-06-12, authenticated session).** E1 and E2 verified live in
+Chrome against the running app:
+* **E1:** Creation Home renders with real data; create-tile → page editor
+  (profile-driven create) works; the new shell wraps existing tool routes
+  (`/admin/pages` rendered in-shell); URL-driven kind filter (`?kind=hero`);
+  card archive action (count 26→25, removed from recent); trash view
+  (`?tab=trash` shows only the archived unit); `beforeunload` dirty-guard fires.
+* **E2:** undo/redo buttons start disabled; after an inspector text edit, undo
+  enables and reverts the change in ONE click (typing coalesced to a single
+  step); redo re-applies; Ctrl+Z and Ctrl+Shift+Z work from the canvas.
+* **C1a:** not exercisable live — HTML5 drag-and-drop does not respond to
+  synthetic mouse drags (tooling limit); covered by correct-by-construction math
+  + 14 assertions. No code changes were needed from QA; no test data persisted
+  (the scratch page created during QA was archived).
+
+**Phase C2 — C2-foundation COMPLETE, C2-editor DEFERRED (2026-06-12).** Overlay
+layer + live stacking. **Model:** an overlay is a normal `WidgetPlacement` tagged
+`layer:"overlay"` whose `col`/`row` hold the *resolved* cell, plus editor-only
+`anchorWidgetId`/`offsetX`/`offsetY`. CSS-grid cell overlap does the stacking, so
+the public renderer needs only a `z-index` — **no absolute positioning, no anchor
+lookup, no JS**, and it's robust to anchor deletion (cell is self-contained).
+**Shipped:** additive schema fields (`WidgetLayer`); pure
+`src/lib/grid-cms/overlay-placement.ts` (`resolveWidgetZIndex` — overlays default to
+`OVERLAY_BASE_Z_INDEX=10`, flow emits a z-index only when authored; `resolveOverlayCell`
+clamped anchor→cell math) + `overlay-placement.assertions.ts` (18); public
+`SectionRenderer.getPlacementStyle` emits `zIndex`, making the dormant
+`advanced.stacking.zIndex` field live for the first time. **Output byte-identical**
+for all existing content (no layout carries `layer:"overlay"` or a stacking z-index).
+**C2-editor deferred:** the Ctrl-drag / context-menu authoring UI needs overlays
+excluded from the editor grid lib's compactor (large `GridVisualSectionEditor`/adapter
+change) and its core gesture isn't browser-verifiable (HTML5 DnD); the foundation is
+the contract it satisfies. No migration, no package. Validation: tsc ✓, build ✓ (all
+assertion suites incl. new `overlay-placement`), Hebrew/RGL/package/migration scans
+clean. Details: `docs/overlay-stacking-c2.md`. **Next plan phase: C3** (sticky
+behaviors).
+
+**Phase C3 — `section` mode COMPLETE, `page`/`until` DEFERRED (2026-06-12).** Sticky
+behaviors. `advanced.sticky.{mode:"section",offset:"none"|"sm"|"md"|"lg"}` (additive):
+`position: sticky; top:<offset>` on the widget's grid-cell wrapper — native CSS sticky
+on a grid item is **section-bounded, zero JS**, degrades to plain flow. **Shipped:**
+schema field + `DesignStickyMode/Offset` + `normalizeSticky`/`validateSticky` (mode
+required; unknown offset dropped); pure `src/lib/grid-cms/sticky-position.ts`
+(`resolveStickyStyle`, `STICKY_OFFSET_REM`, `STICKY_BASE_Z_INDEX=5` — above flow, below
+overlay's 10) + `sticky-position.assertions.ts` (17); public
+`SectionRenderer.getPlacementStyle` applies position/top and folds ONE z-index decision
+(authored stacking > sticky default > none, so flow output stays identical); inspector
+"Sticky" group in `WidgetAdvancedControls` (enable checkbox + 4-button offset, via the
+existing `onAdvancedChange`→`updateWidgetAdvanced` merge path; strings in `he.ts`).
+**Live QA (authenticated):** editor opens clean with the new group; on
+`/preview/x8d-widget-style-qa` the emitted CSS computes to `position:sticky; top:16px;
+z-index:10` with `overflowOffenders:[]` (no sticky-breaking ancestor) — mechanism
+confirmed in the real public DOM. **Deferred:** `page` mode (needs lifting the widget
+out of its section containing block), `until` mode (needs client IntersectionObserver —
+first public JS), editor-canvas simulation (RGL canvas is absolute-positioned). No
+migration/package. Validation: tsc ✓, build ✓ (all suites incl. new `sticky-position`),
+Hebrew/RGL/package/migration scans clean. Details: `docs/sticky-behaviors-c3.md`.
+**Track C done; next: Track L (L1 — unified insert flow).**
+
+**Phase L1 — Core + mode-choice UI COMPLETE; inline dialog + nested-instance policy
+DEFERRED (2026-06-12).** Unified insert: a published design unit can be placed as a
+**local copy** (editable clone) or **global link** (sealed `componentInstance`).
+**Key finding:** L1's safety core (recursion guard `canInsertComponentInstance` /
+`validateComponentGraphForInsertion`, cycle/self/depth, fail-closed — 69 assertions)
+and clone core (`cloneSectionsForPatternInsert`, full nested id remap) already existed
+(X7N-A/E); L1 added the unifying seam + UI. **Shipped:** pure
+`src/lib/grid-cms/editor-unit-drop.ts` — `resolveUnitDrop` (local→clone, global→graph-
+validate; fail-closed) + `getUnitDropCapabilities` (pattern=local; component=local +
+global iff page-linkable category; page=neither) + `editor-unit-drop.assertions.ts`
+(18); the linked-components panel reworked into **"My Elements" (`האלמנטים שלי`)** with
+capability-gated **🔗 link** (`onInsertComponent`) + **📄 copy** (fetch
+`/admin/components/{id}/resolved` → resolveUnitDrop local → `onInsertSections`) buttons;
+**Alt-drag = local copy** on the canvas (default drag = sealed link) threaded
+`GridVisualSectionEditor`→`GridVisualEditor`→`DesignUnitVisualEditor`
+(`handleDropComponentCopyIntoSection`). **Live QA (authenticated):** editor renders
+clean; My Elements fetches 3 real published components, each showing link+copy —
+unified mode choice verified live (interactive drag left for manual check; HTML5 drag
+not tooling-reproducible). **Deferred:** no-modifier canvas-drop inline dialog (needs
+shell state + async-on-drop), unified pattern/page list in the panel, nested
+`componentInstance` hosting (recursion-surface expansion — NOT flipped),
+double-click→source `returnTo`. No schema/migration/package. Validation: tsc ✓, build ✓
+(all suites incl. new `editor-unit-drop`), Hebrew/RGL/package/migration scans clean.
+Details: `docs/unified-insert-l1.md`. **Next: Track B (B1 — backgrounds).**
+
+**Phase B1 — B1a (gradient) COMPLETE; image/video/animated + section/canvas DEFERRED
+(2026-06-12).** Extends `DesignStyle.background` (solid color already existed) with the
+**gradient** type — pure CSS, SSR, zero JS. **Shipped:** additive
+`background.gradient` (`{type:"linear",angle:0–360,stops:DesignGradientStop[]}`; each
+stop a shared `DesignColorValue` hex-or-token + optional `position`; `DESIGN_GRADIENT_*`
+bounds) + `normalizeGradient` (linear-only, angle clamp, 2–3 valid stops else dropped,
+4th trimmed) + `validateGradient`; pure `buildGradientCss` in `widget-style.ts` (stops
+via `resolveDesignColor` → hex or `var(--cms-color-*)`, never raw input) folded into
+`getWidgetInlineStyle` as `backgroundImage` over the solid color; Design-tab gradient
+control in `WidgetDesignControls` (enable + start/end `ColorControl` + bounded angle;
+new `commitBackgroundPatch` merges within `background` so gradient + solid color coexist;
+strings in `he.ts`). **Parity is structural** — `getWidgetInlineStyle` is the SAME
+emitter in public `WidgetRenderer` + editor `GridVisualSectionEditor`. **Live QA
+(authenticated):** editor → select widget → Design tab → enable gradient applied
+`linear-gradient(135deg, rgb(99,102,241), rgb(168,85,247))` to the canvas widget — full
+pipeline (control→state→emitter→applied style) verified in the real DOM; reverted after.
+**Deferred:** section/canvas gradients (sections use token bg, not DesignStyle), image bg
+(media + overlay layer), video bg (DOM `<video>` layer), animated gradient (keyframes +
+reduced-motion → pairs with B2), 3-stop authoring UI (model supports 3). No
+migration/package. Validation: tsc ✓, build ✓ (all suites incl. new `gradient-style`
+17), Hebrew/RGL/package/migration scans clean. Details: `docs/backgrounds-b1.md`.
+**Next: B2 (animation system) or B1b (image/video/animated backgrounds).**
+
+**Phase B2 — B2a (load-trigger CSS entrance) COMPLETE; JS-runtime triggers/exit/hover/
+replay DEFERRED (2026-06-12).** Entrance animations — pure CSS, **zero client JS**, CLS-
+and a11y-safe. **Shipped:** pure `src/lib/grid-cms/animation.ts`
+(`WidgetAnimation.entrance.{presetId,duration,delay,easing}`; 7 presets fade/slide×4/zoom/
+blur; bounded duration 100–3000 / delay 0–3000; `normalizeWidgetAnimation` drops unknown
+presets fail-safe; `validateWidgetAnimation`; emitters `getEntranceAnimationClassName` →
+`vc-anim vc-anim-<id>` + `getEntranceAnimationStyle` → inline timing) +
+`animation.assertions.ts` (16); additive `WidgetInstance.animation` normalized in
+`validate.ts` alongside style/advanced; `globals.css` keyframes + `@media
+(prefers-reduced-motion)` guard; public `WidgetRenderer` merges the anim class+timing onto
+the widget wrapper; editor producer in the Advanced tab (`WidgetAdvancedControls`: preset
+select + duration/delay) wired via new `updateWidgetAnimation` (editor-utils) →
+`updateSelectedWidgetAnimation` (hook) → `onWidgetAnimationChange` (shell→inspector). **Safe
+by construction:** resting state is natural (opacity 1) so content always visible; only
+opacity/transform/filter animate (no CLS); reduced-motion disables. **Live QA
+(authenticated):** injected `vc-anim-slideUp` on a public preview computes
+`animation-name:vc-slideUp`, fill-mode both, inline timing honoured; editor Advanced tab
+renders the 8-option Animation group. Full pipeline confirmed by composition. **Deferred
+(B2b):** viewport/click/time triggers + `runtime/animations.js` (platform's FIRST public
+client JS — add `js-anim` to `<html>` before paint so hidden initial state is JS-gated),
+exit/hover, section-level animation, editor replay/hover-sim. No migration/package/JS.
+Validation: tsc ✓, build ✓ (all suites incl. new `animation` 16), Hebrew/RGL/package/
+migration scans clean. Details: `docs/animation-b2.md`. **Next: W1 (widget work) or B2b.**
+
+**Phase B2b — viewport trigger + JS runtime COMPLETE (2026-06-12).** The platform's **first
+public client JS**, added cleanly (no inline script, no CLS, no flash). `WidgetEntranceAnimation`
+gained `trigger?: "load"|"viewport"` (absent ⇒ load; normalize drops redundant load). **No-flash
+model:** a `viewport` entrance emits **only** `data-anim-viewport="<presetId>"` (+ harmless inline
+timing) and **NO** keyframe class → the element is fully visible at rest (no JS-gated hidden state
+to flash; visible with JS off). `getEntranceAnimationClassName` returns the class for load only;
+`getEntranceAnimationDataAttributes` returns the attr for viewport only (`WidgetRenderer` spreads
+it). **Runtime** `public/runtime/animations.js` (~1.8KB dependency-free IIFE): IntersectionObserver
+adds `vc-anim vc-anim-<id>` on intersection (reusing B2a keyframes + inline timing), then
+unobserves; no-IO ⇒ reveal all; reduced-motion still neutralises. **Conditional load:**
+`GridPageRenderer` injects `<script src="/runtime/animations.js" defer>` ONLY when the new pure
+`sectionsHaveViewportAnimation(sections)` (deep scan incl. tabs/accordion panels + cardsGrid cards)
+returns true → pages with no/load-only animations ship zero JS. Editor producer: a "when"
+(load/viewport) select in the Advanced-tab animation group. `animation.assertions.ts` extended
+16→29 (trigger normalize/validate, class-load-only, data-attr-viewport-only, deep-scan incl.
+nested). **Live QA:** runtime file serves correctly (1795B); renderer/data-attr/load-gate asserted;
+**IO playback NOT exercisable** in the automation tab — it is backgrounded (`visibilityState:
+"hidden"`, rAF/IO don't fire), confirmed via an inline reproduction → environment limit, not a code
+bug (standard IO pattern). Verify scroll-triggered playback in a foreground tab. No package/migration;
+runtime is plain JS (not React). Validation: tsc ✓, build ✓ (all suites incl. animation 29),
+Hebrew/RGL/package/migration scans clean. Details: `docs/animation-b2.md` (B2b section). **Next: W2,
+or B2c (click/time/exit/hover).**
+
+**Phase W2 — Table CSV import COMPLETE; rest of W2 NOT STARTED (2026-06-12).** W2 is a
+multi-widget phase; this pass shipped **CSV import** for the existing Table widget — an in-house
+RFC 4180-subset parser (no package) + an inspector control. **Shipped:** pure
+`src/lib/grid-cms/csv-utils.ts` — `parseCsv(text):string[][]` (comma delim; CRLF/LF/lone-CR;
+double-quote quoting; escaped `""`; quoted commas+newlines, embedded CRLF→LF; spaces preserved;
+no phantom trailing row) + `csvToTableProps(text)` (first record→headers, rest→body, clamp
+`MAX_TABLE_COLUMNS`=6 / `MAX_TABLE_ROWS`=20, pad/truncate to header width, gen ids via existing
+`genTable*Id`, null when empty) + `csv-utils.assertions.ts` (21 — all RFC4180 cases + mapper
+clamp/pad/truncate); "Import from CSV" panel in `TableContentEditor` (monospace textarea +
+"import & replace" button + empty-error; **replaces data, keeps formatting** caption/style/
+density/align via `setTableOptions` base spread); he.ts strings. **No schema change, no new
+widget, no package** (populates existing `TableWidgetProps.headers/rows`). **Browser QA:** parser
+(bug-prone core) exhaustively asserted; the controlled textarea→`csvToTableProps`→`onChange` wiring
+is build-verified; live paste→populate not re-driven (accessible scratch page has no Table widget
++ automation tab lost admin auth — straightforward to confirm manually in any Table's Content tab).
+Validation: tsc ✓, build ✓ (all suites incl. new `csv-utils` 21), Hebrew/RGL/package/migration
+scans clean. Details: `docs/table-csv-import-w2.md`. **Remaining W2:** Table public sort/search
+(`runtime/table.js`), responsive modes, on-canvas cell edit, Charts (pure data→SVG), Carousel,
+Countdown/Alert/Pricing. **Next: W2 Charts, or another track.**
+
+**Phase W2 — Chart widget COMPLETE — all 5 types bar/line/area/pie/donut (2026-06-12).** Initial
+pass shipped bar+line; a follow-up added **area** (Cartesian fill) + **pie/donut** (polar slice
+geometry: angle ∝ value/total, large-arc flag, donut annular two-arc path, `CHART_PALETTE` of
+theme CSS vars cycled per slice; `computeAreaPath`, `computePieGeometry`, `isPolarChart`). The
+renderer branches Cartesian (bar/line/area: rects/line+dots/translucent area fill + axis/labels)
+vs polar (pie/donut slice `<path>`s + `<title>`). Chart assertions 23→39 (area path, pie
+percents/large-arc/donut-two-arcs/zero handling/palette cycle). Live QA: pie 25/25/50% draws 3
+slices (50%=full-height semicircle, 88×176 bbox), token fills. Type-option he labels added.
+**Earlier (same phase):** New `chart` leaf data-viz
+widget — single-series drawn as **in-house SSR SVG** from a pure geometry function;
+**zero client JS, no chart library**, theme-token colors (per D3). **Shipped:** schema
+(`WidgetType+="chart"`; `ChartType` bar/line, `ChartTone` primary/accent/muted, `ChartPoint
+{label,value}`, `ChartWidgetProps`); pure `src/lib/grid-cms/chart-utils.ts`
+(`computeChartGeometry` data→bar-rects+line-path, heights ∝ value/max with **max floored at 1**
+so all-zero is flat not NaN; `normalizeChartProps` clamp ≤16 points / drop non-finite /
+negatives→0; `CHART_TONE_VAR` tone→`var(--cms-color-*)`; `rowsToChartPoints` + `chartPointsToText`
+reusing `parseCsv`) + `chart-utils.assertions.ts` (23: proportional heights, baseline, all-zero/
+empty, round-trip); `ChartWidget.tsx` SSR renderer (`<svg role=img>` summary; bars/line+dots;
+baseline+axis; optional value + x labels; empty placeholder); registry (6×4 default, sample data,
+`canHaveBackground:true`); palette tile in "structure" group; `ChartContentEditor` (type/tone
+selects + show-values + `label,value` textarea → parseCsv → rowsToChartPoints); profiles
+**auto-derived** (registry-computed `STANDARD_PALETTE_WIDGETS`); count guard 33→34; fixed
+exhaustive `WIDGET_LABELS`; he.ts (label/desc/keywords/editor). **Live QA:** default chart
+geometry draws proportional bars in the real DOM — heights `[80,140,60,110]` for `[8,14,6,11]`
+(max value = full 140px plot height), fill = primary token. **Oracle:** palette-discoverability
+(count 34) + design-unit-profiles suites pass → wiring complete. No migration/package/JS.
+Validation: tsc ✓, build ✓ (all suites incl. new `chart-utils` 23), Hebrew/RGL/package/migration
+scans clean. Details: `docs/chart-widget-w2.md`. **Deferred:** area/pie/donut, multi-series,
+table-ref/CSV-file data, CSS draw-in. **Remaining W2:** Carousel, Countdown/Alert/Pricing, Table
+sort/search runtime. **Next: W2 Carousel, or another track.**
+
+**M2/widget polish batch — 5 more completions (2026-06-13).** All migration-free, package-free, green:
+1. **Per-canvas background image (M2).** `CanvasSettings.backgroundImage` (`sanitizeCanvasImageUrl`
+   relative/http(s)); `resolveCanvasStyle` emits `background-image:url(...)` cover/center; strip popover
+   URL input.
+2. **Canvas page indicators / "side page numbers" (M2).** Multi-canvas segments get anchor `id`s; a
+   fixed `grid-cms-canvas-indicators` nav renders numbered dots linking `#canvas-<id>` (pure anchors,
+   zero JS, hidden on mobile). Single-canvas → none.
+3. **Image-compare vertical orientation.** `ImageCompareWidgetProps.orientation`; `data-compare-orientation`
+   + `.vc-compare-vertical` clip/handle CSS; `runtime/compare.js` reads clientY for vertical; editor select.
+4. **W3 presets expansion.** Added wrapper-box presets for `richText`/`icon`/`stats` (reuse existing
+   labelKeys — no new he.ts); `widget-presets.assertions.ts` extended.
+5. **Per-canvas entrance animation (M2).** `CanvasSettings.entrance` (fade/slideUp/slideDown/zoom);
+   `getCanvasEntranceClassName` → `vc-canvas-enter-*` CSS keyframes (reduced-motion-safe, **zero JS**;
+   viewport-triggered is the noted enhancement); strip popover select.
+   New `document-model.assertions.ts` + `document-render.assertions.ts` checks for all of the above.
+
+**Gap-closing batch — 5 completions (2026-06-13).** Five "needs-doing" slices, all migration-free,
+package-free, green (tsc/build/sweep/Hebrew/RGL):
+1. **Canvas-duplicate nested-id deep remap (M1 correctness).** Extracted the editor's per-type
+   deep-clone dispatcher into shared pure `grid-cms/widget-deep-clone.ts` (`deepCloneWidgetProps`);
+   `editor-utils` duplicate + `document-model.cloneSectionWithNewIds` both use it, so a duplicated
+   canvas shares NO id at any depth (container panels, item ids). `document-model.assertions.ts` +1
+   (internal-id regen). DRY'd the old 15-branch ternary in editor-utils.
+2. **splitParallel real 2-column layout (M2).** Was a no-op stub; `runtime/scroll-modes.js` now sets
+   `data-flow-active` on splitParallel docs + globals.css lays canvases in a 2-col grid (1-col on
+   mobile); JS-off → vertical stack. Parallax (independent scroll rates) still deferred.
+   `document-render.assertions.ts` extended.
+3. **Per-canvas background (M2 polish).** `CanvasSettings.background?` (hex, `sanitizeCanvasColor`);
+   new `resolveCanvasStyle(canvas, multi)` applies minHeight (multi) + bg; PagesStrip popover gains a
+   colour picker; single-canvas/no-bg renders unchanged. Assertions for normalize + render.
+4. **Listing search + pagination (H3).** `ListingWidgetProps.searchable?`/`pageSize?`; renderer adds a
+   SSR-hidden search box + pager + `data-listing-card`/`data-listing-title`; new gated
+   `public/runtime/listing.js` (client title-filter + paging; **JS-off shows all SSR'd cards**) wired
+   via `RuntimeScripts` (`sectionsNeedListingRuntime`). Editor controls + he.ts. `listing.assertions.ts`
+   extended (14).
+5. **Listing media-asset image resolution (H3).** `listing-data-resolver` now resolves a `media` field
+   ref (`{kind:"media",mediaAssetId}`) → display URL (thumbnail→download→preview) in one batched
+   `resolveMediaAssetsByIds`; raw-URL image fields still work. Server-only → build-verified.
+
+**Phase W2 — Flip card widget COMPLETE (2026-06-13).** New `flipCard` **leaf widget** — two-faced card
+flipping on hover/focus via **pure CSS 3D** (zero JS; `tabIndex=0`+`:focus-within` for keyboard/touch;
+reduced-motion=instant). Pure `flipcard-utils.ts` (clampHeight/normalize/setOption); full wiring
+(schema/registry/renderer/palette **interactive**/editor/he.ts; globals.css `.vc-flip*`);
+`flipcard.assertions.ts` (12). Widget count **44 → 45**. tsc/build/sweep/Hebrew/RGL/pkg/migration green.
+**No migration, no package.** Details: `docs/flip-card-widget-w2.md`.
+
+**Phase M1b — Per-canvas settings popover COMPLETE (2026-06-13).** The PagesStrip gained a per-active-
+canvas settings popover (native `<details>` gear): **rename** the canvas (`CanvasSettings.name`, shown
+in the chip) + **height mode** (auto / fixed + px). Hook `canvases` data now carries
+`name`/`heightMode`/`fixedPx`; `updateActiveCanvasSettings` wired through `DesignUnitVisualEditor` →
+`PagesStrip onSettings`; he.ts `pagesStrip` strings. Settings don't reset editor history (no canvas
+reload). The settings normalize/clamp is already covered by `document-model.assertions.ts`; UI is
+tsc/build-verified. tsc/build/sweep/Hebrew green. **No migration, no package.**
+
+**Phase W2 — Image comparison slider COMPLETE (2026-06-13).** New `imageCompare` **leaf widget** —
+before/after slider with draggable divider. SSR static split (clip-path keyed off `--vc-pos` CSS var);
+`public/runtime/compare.js` (dep-free pointer-events) drags it; **JS-off = static split**. Runtime
+**gated** via `RuntimeScripts.computeRuntimeNeeds` (added `compare` → `sectionsNeedCompareRuntime`).
+Pure `imagecompare-utils.ts` (safeImageUrl allowlist, clampPosition, normalize, setOption, ready, gate);
+full wiring (schema/registry/renderer/palette **media**/editor/he.ts; URL-only images, media picker
+deferred); globals.css `.vc-compare*`; `imagecompare.assertions.ts` (18). Widget count **43 → 44**.
+tsc/build/sweep/Hebrew/RGL/pkg/migration green. **No migration, no package.** Details:
+`docs/image-compare-widget-w2.md`.
+
+**Phase W2 — Star rating widget COMPLETE (2026-06-13).** New `rating` **leaf widget** — star rating
+with fractional fill (half-stars) via per-star clip overlay. **Pure SVG/CSS, zero JS**, accessible
+(`role=img`+aria-label). Pure `rating-utils.ts` (clampMax[1,10]/clampValue→0.5/normalize/setOption
+re-clamp/`starFillPercent`); full wiring (schema/registry/renderer/palette/editor/he.ts; no factory —
+scalar props); `rating.assertions.ts` (18). Widget count **42 → 43**. tsc/build/sweep/Hebrew/RGL/pkg/
+migration green. **No migration, no package.** Details: `docs/rating-widget-w2.md`.
+
+**Phase W2 — Progress bar widget COMPLETE (2026-06-13).** New `progress` **leaf widget** — a stack of
+labelled progress/skill bars (label + 0–100 value + tone). **Pure HTML+CSS, zero JS**, accessible
+(`role=progressbar`+`aria-valuenow`). Pure `progress-utils.ts` (tones, clamp, normalize, item ops,
+deep-clone, factory, `getProgressToneColor`); full wiring (schema/registry/renderer/defaults/deep-clone/
+palette/editor/he.ts); `progress.assertions.ts` (24). Widget count **41 → 42**. tsc/build/sweep/Hebrew/
+RGL/pkg/migration green. **No migration, no package.** Details: `docs/progress-bar-widget-w2.md`.
+
+**Phase M1b — Per-canvas resolver support COMPLETE (closes the v2 dynamic-content gap) (2026-06-13).**
+New pure `document-model.redistributeSectionsToDocument(doc, flatSections)`: since the page resolvers
+map sections 1:1, both public pages now run binding + listing resolution over the **flat** view
+(`documentToSections`) and **redistribute** the patched sections back into the document's canvases for
+render (defensive length check → returns original on mismatch). So **v2 multi-canvas pages fully
+resolve dynamic content** (bindings/listings/media/componentInstances) across every canvas — the
+earlier "v2 skips entry-context resolution" limitation is removed. v1 pages render the flat layout
+directly (unchanged behaviour; the refactor also unified the v1 path). `document-model.assertions.ts`
+→ 47 (+5 redistribute: shape/order/patch-carry/immutable/mismatch). tsc/build/full-sweep/Hebrew/RGL/
+package/migration green. **No migration, no package.** **Multi-canvas (M1/M1b/M2) is now functionally
+complete** end-to-end (model + render + flow + editor + dynamic-content resolution). **Next (non-P3):
+S1, H2 unit-panel mega, or per-canvas settings/E4 thumbnails polish.**
+
+**Phase M1b-editor — Multi-canvas editor INTEGRATION WIRED end-to-end (2026-06-13).** Pages are now
+editable as multi-canvas documents. **Load:** `/admin/pages/[pageId]/editor` does
+`normalizeGridDocument(page.layout)`, passes `initialLayout`=active(first) canvas + a new
+`initialDocument` prop through `VisualPageEditorShell`→`DesignUnitVisualEditor`→`usePageEditorState`;
+collectors run over the flat (all-canvas) view. **Edit:** `usePageEditorState` holds the
+`EditorDocumentEnvelope`; `history.present` stays the ACTIVE canvas (all existing editing machinery
+untouched); new canvas API (`canvases`/`activeCanvasIndex`/`flowMode`/`switchCanvas`/`addCanvas`/
+`duplicateActiveCanvas`/`removeCanvas`/`moveCanvas`/`setFlowMode`) — each op syncs current layout into
+the envelope then resets history to the new active canvas (undo is per-canvas). **UI:** new
+`shell/PagesStrip.tsx` (pages-only bottom strip: numbered chips select/move/remove + add + duplicate +
+flow-mode select) rendered in `DesignUnitVisualEditor` (canvas wrapped in a flex column, strip pinned
+bottom); he.ts `fullScreenEditor.pagesStrip`. **Save:** `saveDraft`→`serializeForSave(envelope,present)`
+(single-canvas+vertical → v1 byte-identical body / multi → v2 doc); `EditorUnitConfig.buildLayoutBody`
+now `GridPageLayout|GridDocument` (components narrow to `.sections`). **Persist:** `updatePageLayoutDraft`
+`normalizeGridDocument`-aware — stores v1 for single-canvas+vertical (identical to old normaliser), v2
+otherwise; CardsGrid refs validated over flattened sections; `publishPage`/duplicate already v2-safe.
+**Public render:** `SiteLayoutComposition` body→`GridDocumentRenderer`; preview/[routeBase] pages made
+v2-safe (flat view for binding/listing resolvers + media/component collectors; document for render; v2
+pages skip entry-context resolution — per-canvas deferred). **Single-canvas pages provably unchanged at
+every layer** (only the strip is added). tsc/build/full-sweep/Hebrew/RGL/package/migration green. **No
+migration, no package, no new widget.** Details: `docs/multi-canvas-editor-integration-m1b.md`.
+**⚠ Not assertion-coverable — hand-check recommended:** stateful round-trip (add/edit/switch/save/
+reload) + single-canvas save/render parity + PagesStrip visual layout (tsc/build/reasoning-verified
+only; the envelope logic + lossless serialize ARE unit-tested). **Deferred:** per-canvas binding/listing
+resolution; per-canvas settings popover + E4 thumbnails; splitParallel runtime; per-canvas transitions;
+nested-id deep remap on duplicate. **M1/M1b/M2 multi-canvas core is now complete.** **Next (non-P3):
+per-canvas resolvers, S1, or H2 unit-panel mega.**
+
+**Phase M1b-editor — Multi-canvas editor ENVELOPE (brain) COMPLETE + verified (2026-06-13).** The pure
+state model the editor integration will use — built so the existing single-`GridPageLayout`+history
+editor edits ONE active canvas while the others ride along. New pure `grid-cms/editor-document.ts`:
+`EditorDocumentEnvelope {document, activeIndex}`; `createEnvelope`, `activeLayout`/`activeCanvasId`,
+`syncActiveLayout` (write present back to active canvas), `setActiveCanvas` (switch, syncing first),
+envelope canvas ops (`envAddCanvas`/`envDuplicateActiveCanvas` fresh ids/`envRemoveCanvas` never<1/
+`envMoveCanvas` moved-active-stays-active/`envUpdateCanvasSettings`/`envSetFlowMode`), `envAllSections`
+(flatten for save-time validation), and the **key `serializeForSave`**: single-canvas+vertical →
+**v1 `{version:1,sections}` LOSSLESS** (existing pages never change shape), multi/non-vertical → v2
+`GridDocument`. New `editor-document.assertions.ts` (20, incl. the lossless property + active-index
+bookkeeping). tsc/build/full-sweep green. **No migration, no package, no new widget, NO change to the
+live editor.** Details: `docs/multi-canvas-editor-envelope-m1b.md`. **CRITICAL finding:**
+`updatePageLayoutDraft` calls `normalizeGridPageLayout` → forces stored layout to v1, so persisting v2
+needs that save action (+ publish + CardsGrid-ref validation) made `normalizeGridDocument`-aware. **The
+remaining M1b-editor integration is a deliberate separate step** (React state + DB persistence — only
+tsc/build/reasoning can verify it): (1) `usePageEditorState` holds the envelope, `present`=active
+layout, canvas-switch resets history, `saveDraft` sends `serializeForSave`; (2) save/publish actions
+v2-aware (single-canvas unchanged); (3) `GridVisualEditor` renders a `PagesStrip` (select/add/dup/remove/
+reorder/settings/flow) + he.ts strings; (4) per-canvas binding/listing resolution; (5) E4 strip
+thumbnails. **Next: that integration, or another non-P3 phase.**
+
+**Phases M1b + M2 — Multi-canvas render + page flow modes COMPLETE (render/flow core) (2026-06-13).**
+**M1b:** extracted the gated runtime-`<script>` block from `GridPageRenderer` into a shared
+`renderer/RuntimeScripts.tsx` (`computeRuntimeNeeds` + tags) and added `GridPageRenderer`'s
+`suppressRuntimeScripts?` prop (**default false ⇒ existing single-canvas render byte-identical**, proven
+by full sweep + build). New `renderer/GridDocumentRenderer.tsx` renders a v2 document: each canvas →
+`<section data-canvas data-canvas-index class="grid-cms-canvas">` via the existing `GridPageRenderer`
+(runtimes suppressed) + **ONE** document-level `RuntimeScripts` pass over all canvases' sections — so two
+countdowns/forms across separate canvases yield exactly **one** runtime script (asserted). Single-canvas
+= normal body (no full-height chrome, no `data-multi-canvas`); multi-canvas segments get
+`resolveCanvasSegmentStyle` min-height. **M2:** `GridDocument.flow?: {mode: vertical|horizontal|
+splitParallel}` (additive; absent⇒vertical, vertical normalized away). `normalizeFlowMode`,
+`getDocumentFlowMode`, `documentNeedsScrollModesRuntime` (non-vertical only), `setDocumentFlowMode`
+(revert-to-vertical drops flow; flow survives canvas ops). `GridDocumentRenderer` emits `data-flow-mode`
++ `grid-cms-flow-<mode>` and injects `public/runtime/scroll-modes.js` only for non-vertical. **SSR is
+always a vertical full-height stack ⇒ JS-off / `prefers-reduced-motion` = readable top-to-bottom
+document.** vertical = pure-CSS scroll-snap (zero JS); horizontal = runtime wheel→horizontal-scroll
+(engages by setting `data-flow-active`, CSS keys off it); **splitParallel deferred** (degrades to
+vertical). globals.css flow/canvas classes. `document-model.assertions.ts` now 42 (+10 flow);
+new `document-render.assertions.ts` (23). tsc/build/full-sweep/Hebrew/RGL/package/migration green. **No
+migration, no package, no new widget; existing renderer callers unchanged.** Details:
+`docs/multi-canvas-render-flow-m1b-m2.md`. **Deferred:** pages-strip editor UI + storage v2 save/load;
+splitParallel runtime; per-canvas transitions; nested-id deep remap on duplicate.
+
+**Phase M1b — Live page render wiring COMPLETE (2026-06-13).** `SiteLayoutComposition`'s **page body**
+now renders through `GridDocumentRenderer` (was `GridPageRenderer` directly). Both public pages
+(`/preview/[slug]`, `/[routeBase]/[entrySlug]`) feed the body through `SiteLayoutComposition`, so one
+change covers both. **v1 layout → single canvas:** no `data-multi-canvas`, no full-height chrome, inner
+`grid-cms-page` + content + runtime scripts unchanged (verified). **v2 document → full-height segments.**
+Header/footer slots still render via `GridPageRenderer` (single-canvas chrome). New
+`site-layout-document.assertions.ts` (8). tsc/build/full-sweep/Hebrew/RGL/package/migration green. **No
+migration, no package.** **Caveat noted:** binding + listing resolvers run on the v1 `{sections}` layout
+before composition; per-canvas resolution is needed once the editor persists v2. **Remaining M1b
+(deferred — the deep part): pages-strip editor UI + storage v2 save/load** (split/assemble seam in
+`usePageEditorState`, which is single-`GridPageLayout`+history-based). Until then the render path is live
+but no page persists v2, so all pages stay single-canvas. **Next (non-P3): the M1b editor strip, S1, or
+H2 unit-panel mega.**
+
+**Phase M1 — Document model v2 (multi-canvas) FOUNDATION COMPLETE (2026-06-13).** Shipped the literal
+first M1 deliverable — the **v1→v2 normalizer + canvas ops + assertions** — as a **pure additive**
+module that does NOT touch the live render/editor/storage, so single-canvas UX is byte-identical. A
+**document** = ordered **canvases**, each holding the existing `GridSection[]` + optional
+`CanvasSettings {name, heightMode:"auto"|"fixed", fixedPx}`. New `grid-cms/document-model.ts`:
+`GridDocument`(v2)/`GridCanvas`; `normalizeGridDocument` accepts v2 / v1 `{version:1,sections}` / bare
+`{sections}` / raw array / garbage → always ≥1 canvas, **lossless v1 wrap**, idempotent, dup-canvas-id
+repair, `MAX_CANVASES=24`; `documentToSections` (flatten round-trip), `isMultiCanvas`,
+`createDefaultCanvas`, canvas ops (`addCanvas`+cap / `duplicateCanvas` deep-clones sections with **fresh
+top-level section+widget ids**+placement remap / `removeCanvas` never <1 / `moveCanvas` /
+`updateCanvasSettings`), `resolveCanvasSegmentStyle` (auto→100vh, fixed→px). Reuses existing
+`normalizeGridPageLayout` per canvas for consistent widget normalization. New
+`document-model.assertions.ts` (32). tsc/build/full-sweep/Hebrew/RGL/package/migration green. **No
+migration, no package, no new widget, no change to existing render/editor.** Details:
+`docs/document-model-v2-m1.md`. **Deferred (M1b, pairs with M2):** pages-strip UI; v2 load/save wiring;
+`GridDocumentRenderer` (per-canvas full-height segments + ONE document-level runtime-injection pass to
+avoid double-injecting runtimes); nested-container id deep remap on duplicate. **Next in recommended
+order (non-P3): M2 (page modes & transitions) — needs the M1b render; or build M1b first; or H2
+unit-panel mega.**
+
+**Phase F1 follow-up — form field types date + radio (2026-06-14).** **No migration, no package.** Added
+`date` + `radio` to `FORM_FIELD_TYPES` (now 8) + a shared `fieldTypeHasOptions` helper (select+radio carry
+`options`, wired through normalize/updateFormField/addFormFieldOption). `FormWidget` renders a native
+`<input type="date">` and a `role="radiogroup"` of `<input type="radio">` per non-blank option (zero-JS,
+JS-off; the F2 conditional runtime already handles radios). `FormContentEditor` shows the options editor for
+radio too; `he.ts` `fieldTypeOptions.date`/`.radio`. `form.assertions.ts` extended (count→8, date/radio
+render, normalize keeps radio options). **112 assertion files green**, tsc/build clean, Hebrew/RGL/package
+clean. **Still deferred:** `file`→Drive upload field (needs storage/migration).
+
+**Phase H3 — listing server pagination (zero-JS, URL-driven) (2026-06-15).** **No migration, no package.**
+Resolved the deferred "`/api/listing` server pagination" the idiomatic App-Router way — a **URL query param +
+`searchParams`**, so **no public API route** was needed (and no JSON-vs-server-HTML card-template divergence;
+the same `ListingWidget` renders every page). Opt-in additive `serverPaginated` (normalised true only with
+`pageSize>0`; `setListingOption` re-checks so a page-size reset clears it). Each page **SSRs only that page's
+cards** with a **zero-JS `<a rel="prev|next">` pager** (crawlable, not capped by `limit`; disabled `<span>` at
+first/last). Pure helpers in `listing-utils.ts`: `listingPageParamName` (`lp_<token>`, per-widget),
+`parseListingPage`, `paginateListingEntries` (slice+clamp), `buildListingPageHref` (preserves other params,
+drops the param at page 1), `applyListingDataToLayout` (injects entries+pagination) + `MAX_LISTING_TOTAL=500`;
+`listingNeedsRuntime` now excludes a purely server-paginated (non-searchable) listing — **it's zero-JS**.
+`listing-data-resolver.ts` takes `{ searchParams }`, slices to the requested page, resolves field values/media
+**only for that page** (cheaper), and injects `pagination` with prev/next hrefs. `searchParams` threaded
+(all optional/backward-compatible) through `resolvePublicPageRender` → `PublicPageView` → home + `[slug]` +
+preview + `[slug]/[entrySlug]` pages; static export ⇒ page 1. `ListingContentEditor` server-pagination
+checkbox (shown when pageSize>0); `he.ts` `serverPaginated*` + `pagerLabel`. `listing.assertions.ts` +19
+(config gating, zero-JS gate, param/parse/slice/href helpers, data patcher, anchor-pager render). **112
+assertion files green**, tsc/build clean, Hebrew/RGL/package scans clean. Details:
+`docs/listing-server-pagination-h3.md`. **Deferred:** a JS "load-more" (append) enhancement on top.
+
+**Phase B1 follow-up — per-stop gradient positions (2026-06-15).** **No migration, no package.** The model/
+emitter/normalize/validate already supported an optional `stop.position` (0–100%, absent ⇒ even distribution),
+but no editor exposed it. `WidgetDesignControls` gains a **position (%) input per stop** (start/mid/end) via a
+new `StopPositionInput` component + `handleGradientStopPosition` (parse+clamp 0–100; empty clears the position
+back to auto). `he.ts` `gradientStopPosition`. `gradient-style.assertions.ts` extended (positions emit
+`<color> <pos>%`, normalize clamps to 100 + leaves absent positions auto, validator accepts positioned stops);
+`widget-design-controls.assertions.ts` control-present list (`handleGradientStopPosition`, `StopPositionInput`).
+Pure editor exposure of existing model capability. **112 assertion files green**, tsc/build clean,
+Hebrew/RGL/package scans clean. *(Section editor keeps its simpler color-only stop model; per-stop positions
+are the widget editor's "advanced" surface.)*
+
+**Phase B1 follow-up — widget gradient parity (radial in the widget editor) (2026-06-15).** **No migration, no
+package.** The widget gradient editor (`WidgetDesignControls`) already exposed 3-stop; this adds the **linear/
+radial type select** (parity with the section editor) — `handleGradientType` patches `gradient.type` via the
+existing `commitBackgroundPatch`, and the **angle field is hidden for radial**. Reuses the shared
+`widgetDesignSettings.gradientType`/`gradientTypes` he-strings (no new strings) and the already-tested model/
+emitter (radial `buildGradientCss` + `getWidgetInlineStyle` rendering are covered in `gradient-style.assertions.ts`).
+`widget-design-controls.assertions.ts` "control present" list extended (`handleGradientType`,
+`DESIGN_GRADIENT_TYPES`). Pure editor exposure of existing capability. **112 assertion files green**, tsc/build
+clean, Hebrew/RGL/package scans clean.
+
+**Phase B1 follow-up — radial gradients (2026-06-15).** **No migration, no package; additive + backward-compatible.**
+Activates the gradient slot the model explicitly reserved: `DesignGradient.type` is now `"linear" | "radial"`
+(`DesignGradientType` + `DESIGN_GRADIENT_TYPES`). `buildGradientCss` emits `radial-gradient(circle, <stops>)`
+for radial (angle ignored) — works for **both widgets and sections** (shared emitter/model). `normalizeGradient`
+accepts/keeps the type (unknown type still drops the gradient, fail-safe); `validateDesignStyle` allows
+linear|radial. `SectionEditorPanel` gains a type select (`makeSectionGradient` threads `type` through every
+handler; the angle field is hidden for radial); `he.ts` `gradientType` / `gradientTypes`. Existing linear
+gradients unchanged (type defaults to linear). `gradient-style.assertions.ts` (radial emit 2- & 3-stop,
+normalize keep, unknown-type drop, validate accept/reject) + `section-background-image.assertions.ts` (radial
+style + section render). **112 assertion files green**, tsc/build clean, Hebrew/RGL/package scans clean.
+
+**Phase B1 follow-up — 3-stop section gradient control (2026-06-15).** **No migration, no package.** Closes the
+noted B1 remainder: the gradient model/normalizer/validator/emitter already supported **2–3 stops**
+(`DESIGN_GRADIENT_MAX_STOPS = 3`), but `SectionEditorPanel` only exposed 2. Added a **middle-stop toggle + mid
+colour picker** — `makeSectionGradient` now builds 2 or 3 stops, with read helpers `gStart`/`gEnd` (end = LAST
+stop, 2- or 3-stop aware) / `gMid` / `gradientHasMid`; all the gradient handlers were reworked to preserve the
+mid stop across start/end/angle/animate edits. Reused existing `he.ts` `gradientMiddleColor`/`gradientMiddleStop`
+strings. `section-background-image.assertions.ts` extended (3-stop style includes all three colours; section
+renders the middle colour). Pure editor change exposing already-tested model capability. **112 assertion files
+green**, tsc/build clean, Hebrew/RGL/package scans clean.
+
+**Phase M3 — Ken Burns on section background images (2026-06-15).** **No migration, no package; zero-JS.** A
+section with a background image can opt into a slow **Ken Burns** drift (`GridSectionSettings.backgroundKenBurns?`).
+Pure CSS keyframe, reduced-motion-safe. `section-style.ts` `getSectionKenBurnsClassName` → `vc-section-kenburns`
+only when the flag is set AND a safe bg image is present; `SectionRenderer` adds it (and **never** when a video
+covers the image). **Safe by construction:** keeps the inline `background-size: cover` (always covers) and the
+keyframe animates **`background-position` only** (28%↔72%, ease-in-out alternate) — pans within the cover
+overflow, so it can never reveal a gap; travel is proportional to overflow (auto-subtle when aspects match).
+`prefers-reduced-motion` restores the static image. (True zoom would need a transform layer — deferred.)
+`SectionEditorPanel` checkbox (shown when a bg image is set); `he.ts` `bgKenBurnsLabel`.
+`section-background-image.assertions.ts` extended (gating, unsafe-url drop, render class+cover+zero-JS,
+video-suppression, position-only-keyframe + reduced-motion CSS contract). **112 assertion files green**,
+tsc/build clean, Hebrew/RGL/package scans clean. Details: `docs/section-background-image-b1.md`. **Deferred:**
+a true zoom (dedicated transform layer).
+
+**Phase M2 — authorable splitParallel ratio (2026-06-15).** **No migration, no package.** The discrete-ratio
+slice of the deferred "split-mode editor (side-by-side ratio divider)" — the draggable divider stays deferred.
+`document-model.ts`: `DocumentFlow.splitRatio?` (left-column %, clamped **30–70** via `normalizeSplitRatio`,
+default 50, persisted only when ≠ 50); helpers `getSplitRatio` / `getSplitColumnsValue` (e.g. `"60fr 40fr"`,
+undefined at the even default) / `setDocumentSplitRatio` (no-op unless mode is splitParallel; preserves a
+sibling `backgroundTransition`); `normalizeFlow` reads/clamps the ratio only for splitParallel + drops it on
+other modes; `SPLIT_RATIOS` = [30,40,50,60,70] for the editor. `GridDocumentRenderer` emits a
+`--cms-split-cols` CSS var when non-default; `globals.css` `grid-template-columns: var(--cms-split-cols, 1fr
+1fr)` (inert until the runtime activates the grid; even default falls back). `PagesStrip` ratio dropdown
+(splitParallel only) wired through `usePageEditorState` → `envSetSplitRatio` → `setDocumentSplitRatio`; `he.ts`
+`pagesStrip.splitRatio`. `document-model`/`document-render` assertions extended (clamp/persist/split-only/
+preserve-sibling; render var-emit + even-default-no-var + CSS uses the var). **112 assertion files green**,
+tsc/build clean, Hebrew/RGL/package scans clean. Details: `docs/multi-canvas-render-flow-m1b-m2.md`.
+**Deferred:** the draggable ratio divider (interactive).
+
+**Phase M2 — splitParallel independent scroll rates (2026-06-15).** **No migration, no package; no new runtime
+file** (extends `runtime/scroll-modes.js`, already loaded for splitParallel). The splitParallel **right column**
+(odd source-index canvases — the 2-col grid fills row-major) now gets a **bounded clamped upward parallax**
+(`SPLIT_MAX=40px`, `SPLIT_RATE=0.06`, rAF-throttled passive scroll, `translate3d`), so the two columns drift at
+slightly independent rates. **Safe by construction:** upward-only + clamped ⇒ no top gap and no unbounded drift
+(saturates after ~`MAX/RATE` px); mobile (≤640px single column) and reduced-motion/JS-off ⇒ synced scroll
+(the runtime's existing reduced-motion early-return covers it). `globals.css` splitParallel comment + a
+`will-change: transform` on active split canvases. `document-render.assertions.ts` runtime-contract checks
+(bounded clamp + rAF + transform + parity split). **112 assertion files green**, build clean,
+Hebrew/RGL/package scans unaffected (no TS/he changes). Details: `docs/multi-canvas-render-flow-m1b-m2.md`.
+**Visual smoothness = owner hand-check.** **Deferred:** split-mode editor (side-by-side ratio divider).
+
+**Phase M2 — canvas background crossfade (2026-06-15).** **No migration, no package.** A multi-canvas
+document can opt into a **background crossfade**: a fixed two-layer stage behind the content crossfades
+(colour/image) to the dominant canvas as you scroll. **Opt-in + degradation-safe** — per-canvas backgrounds
+are still SSR'd inline; the stage is rendered but **inert** until the new `runtime/bg-crossfade.js` sets
+`data-bg-crossfade-active` (CSS then transparents the per-canvas bgs + reveals the stage). JS-off /
+reduced-motion ⇒ per-canvas bgs show exactly as before, no layout shift. `document-model.ts`: additive
+`GridDocument.backgroundTransition?: "crossfade"` (`DOCUMENT_BACKGROUND_TRANSITIONS`); `normalizeGridDocument`
+preserves it; `setDocumentBackgroundTransition` + `setDocumentFlowMode` **each preserve the other** (flow ⇄
+transition coexist); queries `getDocumentBackgroundTransition` / `documentNeedsBgCrossfadeRuntime`
+(crossfade+multi) / `getCanvasBackgroundData` (`data-canvas-bg-color`/`-image`). `GridDocumentRenderer` renders
+the stage + per-canvas bg attrs + injects the runtime only when gated (zero overhead otherwise). Runtime: bails
+on reduced-motion, seeds canvas 0, IntersectionObserver tracks the dominant canvas and **alternates two layers'
+opacity** (robust crossfade for colour+image). `globals.css` `.grid-cms-bg-stage`/`.grid-cms-bg-layer` +
+activation rule (`!important` beats inline) + reduced-motion guard. `PagesStrip` document-level bg-transition
+select (multi-only) via `envSetBackgroundTransition`; `he.ts` `pagesStrip.bgTransition*`.
+`document-model`/`document-render` assertions extended (model coexistence, render emit/gate, runtime+CSS
+contracts). **112 assertion files green**, tsc/build clean, Hebrew/RGL/package scans clean. Details:
+`docs/canvas-bg-crossfade-m2.md`. **Deferred:** splitParallel independent scroll rates; split-mode editor.
+
+**Phase M2 — viewport-triggered canvas entrances (2026-06-15).** **No migration, no package; no new runtime
+file.** The canvas-level analog of the M2 section-scene viewport trigger. A multi-canvas document's per-canvas
+entrance (fade/slideUp/slideDown/zoom) can now play **on scroll into view** — the right behaviour for lower
+canvases in a tall vertical document. Additive `CanvasSettings.entranceTrigger?: "load"|"viewport"` (persisted
+only alongside an `entrance`; load = default). `document-model.ts`: a **viewport** entrance renders visible at
+rest (`getCanvasEntranceClassName` → undefined) and instead emits `data-canvas-anim="<entrance>"` via new
+`getCanvasEntranceDataAttributes`; gate helpers `canvasEntranceNeedsRuntime` / `documentHasViewportCanvasEntrance`.
+A new `initCanvas()` observer in the **existing `runtime/animations.js`** adds `vc-canvas-enter
+vc-canvas-enter-<entrance>` on intersection (once). Because the entrance is a document-level concern (canvas
+settings, not sections), `RuntimeScripts` gained an optional `extraAnimation?` prop and `GridDocumentRenderer`
+force-loads the runtime via `documentHasViewportCanvasEntrance(doc)` — **load-only documents stay zero-JS**.
+`PagesStrip` per-canvas trigger select (shown when an entrance is set) + `entranceTrigger` chip mapping in
+`usePageEditorState`; `he.ts` `pagesStrip.entranceTrigger*`. Asserts extended in `document-model.assertions.ts`
++ `document-render.assertions.ts` (no class at rest, `data-canvas-anim`, force-loads animations.js, runtime
+`initCanvas` contract). **112 assertion files green**, tsc/build clean, Hebrew/RGL/package scans clean.
+Details: `docs/viewport-canvas-entrance-m2.md`. **Deferred:** bg/image crossfade transitions; splitParallel
+scroll-rate parallax.
+
+**Phase M3 — mouse-parallax (`runtime/mousefx.js`) (2026-06-15).** **No migration, no package.** Per-widget
+pointer-follow effect (the "foreground follows the mouse" hero feel). Additive
+`WidgetAnimation.parallax?: { depth: "subtle"|"medium"|"strong" }` → `PARALLAX_DEPTH_PX` bounded travel
+(6/14/26px). `animation.ts`: normalize/validate extended; emitters `hasMouseParallax` /
+`getMouseParallaxClassName` (`vc-mousefx`) / `getMouseParallaxDataAttributes` (`data-mousefx="<px>"`) +
+deep-scan `sectionsNeedMousefxRuntime`. `WidgetRenderer` emits the class+attr (preserved through the scene
+`entranceOverride` merge); `RuntimeScripts.computeRuntimeNeeds.mousefx` injects the **new vanilla
+`runtime/mousefx.js`** ONLY when a parallax widget exists (zero mousefx JS otherwise). **Safe by
+construction:** uses the **independent CSS `translate` property** (composes with an entrance keyframe's
+`transform`, never fights it), renders at rest (JS-off / coarse-pointer / reduced-motion ⇒ no layout shift);
+the runtime bails on reduced-motion + non-`(pointer: fine)` and rAF-throttles a passive `mousemove`.
+`WidgetAdvancedControls` parallax-depth select; `he.ts` `animationParallax*`. `animation.assertions.ts`
+extended (+~20: model, emitters, top-level+nested runtime gate, runtime/CSS contracts). **112 assertion files
+green**, tsc/build clean, Hebrew/RGL/package scans clean. Details: `docs/mouse-parallax-m3.md`. **Deferred:**
+keyframe timeline; follow/avoid + scroll-driven (splitParallel) parallax.
+
+**Phase M2 — viewport-triggered section scenes (2026-06-15).** **No migration, no package; zero new runtime
+code.** A section "scene" (M3 staggered reveal) can now play **on scroll into view**, not just on load —
+**reusing the existing IntersectionObserver runtime** (`runtime/animations.js`). `SectionScene` gains
+`trigger?: "load" | "viewport"` (absent ⇒ load = zero-JS default; only viewport persisted; `SCENE_TRIGGERS`
+exported). `computeSceneEntrance` mirrors the trigger onto each widget's entrance, so a viewport scene emits
+`data-anim-viewport="<preset>"` (no keyframe class at rest → visible JS-off) with the **stagger preserved as
+inline `animation-delay`**; the observer adds the class on intersection. Runtime gate: new
+`sceneNeedsAnimationRuntime` + deep-scan `sectionsHaveViewportScene` (walks nested container panels/cards)
+ORed into `computeRuntimeNeeds().animation` — **load-only scenes stay zero-JS**. `SectionEditorPanel` gains a
+trigger select; `he.ts` `sceneTriggerLabel`/`sceneTriggerLoad`/`sceneTriggerViewport`. `scene.assertions.ts`
+→ **37** (trigger normalize, viewport entrance + stagger, gate helpers, viewport render). Also fixed one
+**pre-existing stale assertion** (`foundation-widgets.assertions.ts`: IconWidget resolves via
+`getIconSvgChildren`, the baked allowlisted resolver, not the old `getIconEntry`). **112 assertion files
+green**, tsc/build clean, Hebrew/RGL/package scans clean. Details: `docs/section-scene-m3.md`. **Deferred:**
+keyframe timeline; parallax/`runtime/mousefx.js`.
+
+**Phase W1 — Rich Text v2 IN-HOUSE (no package) (2026-06-14).** **No migration, no package.** v1 stored a
+raw `html` string rendered via `dangerouslySetInnerHTML` (trusted, unsanitised). v2 adds a **structured
+block model** `RichTextWidgetProps.blocks: RichTextBlock[]` (paragraph/h2/h3/quote with inline runs
+text+bold/italic/safe-href; ul/ol with items) emitted by a **pure `renderRichTextHtml`** to a fixed
+allowlist (`p/h2/h3/blockquote/ul/ol/li/strong/em/a`) with HTML-escaped text + href-allowlist links —
+**injection impossible by construction**, no sanitiser/parser dependency (matches the icons/gradients
+structured-emitter rule). Renderer prefers blocks, falls back to legacy `html` (unchanged). New structured
+**block editor** replaces the raw-HTML textarea (add/move/remove blocks, type select, text + bold/italic/
+link, list items); `deepCloneRichTextProps` wired into widget-deep-clone; `GridVisualSectionEditor`
+placeholder check updated for blocks-or-html; `he.ts` block strings. `rich-text.assertions.ts` (32 — emitter
+safety incl. script/img-onerror/javascript: neutralised + allowlist-only output, normalize, renderer
+v2-vs-legacy, editor-op immutability + deep-clone independence). **112 assertion files green**, tsc/build
+clean, Hebrew/RGL/package clean. Details: `docs/rich-text-v2-w1.md`. **Deferred:** multi-run inline editing
+(model supports it; editor authors single-run blocks); auto-migrating v1 html→blocks (needs an HTML parser
+— kept as legacy fallback).
+
+**Phase W1 — Legacy widget FREEZE (2026-06-14).** **No migration, no package, no data change.** `hero`/`cta`/
+`cards` removed from `WIDGET_PALETTE_GROUPS` (the `legacy` group is now just `embed`) → **no longer
+insertable**, but they remain in `widgetRegistry` + the renderers so existing saved layouts (e.g. the seed
+home `hero`) keep rendering + editing. New `FROZEN_WIDGET_TYPES = ["hero","cta","cards"]` exported from
+EditorLeftSidebar; `palette-discoverability.assertions.ts` updated (#4 now: frozen types must be registered
+AND absent from every group; non-frozen still require a group). Palette is fully group-driven (incl.
+search), so the freeze hides them everywhere. **111 assertion files green**, tsc/build clean,
+Hebrew/RGL/package clean. Details: W1 plan marker. **Deferred (owner-approved later):** the data migration
+(hero/cta → heading+text+button w/ layout surgery; cards → cardsGrid) + final registry/renderer removal;
+Rich Text v2 (D2 gate).
+
+**Phase B2 — Exit animations; B2 COMPLETE (2026-06-14).** **No migration, no package.** Additive
+`WidgetAnimation.exit?: { presetId }` (minimal — fixed timing so it can't clash with the entrance's inline
+duration). `getExitAnimationDataAttributes` emits `data-anim-exit`; `runtime/animations.js` `initExit`
+observes (threshold 0.4) and on viewport-LEAVE adds `vc-anim-out vc-anim-out-<preset>` (entrance keyframe
+played **reverse** + fill-forwards, held hidden), cleared on re-entry. globals.css `vc-anim-out` namespace
+(7 presets) + reduced-motion guard. `sectionsNeedAnimationRuntime` now true for exit too. WidgetRenderer
+merges entrance+exit data-attrs (`hasAnimData`). Advanced-tab exit preset select; `he.ts` `animationExit*`;
+`exit` threaded through every `emitAnimation` call. `animation.assertions.ts` extended (normalize/validate/
+data-attr/gating/runtime/CSS). **111 assertion files green**, tsc/build clean, Hebrew/RGL/package clean.
+Details: B2 plan marker. **B2 is now 100% COMPLETE** — entrance (load/viewport/click/time) + replay + exit +
+hover, all zero-React + reduced-motion-safe.
+
+**Phase B2 — Entrance animation REPLAY (2026-06-14).** **No migration, no package.** Additive
+`WidgetEntranceAnimation.replay?` (normalized only for the `viewport` trigger; validated boolean).
+`getEntranceAnimationDataAttributes` emits `data-anim-replay`; `runtime/animations.js` now keeps observing
+replay elements and re-plays the keyframe on each re-entry (`playViewport` reset+reflow) + resets on exit,
+instead of unobserving after first play. Advanced-tab "replay on re-entry" checkbox (viewport only);
+`he.ts` `animationReplay`. `animation.assertions.ts` extended (normalize keep/drop, validate accept/reject,
+data-attr emit, runtime source guard). **111 assertion files green**, tsc/build clean, Hebrew/RGL/package
+clean. Details: B2 plan marker. **Deferred:** separate EXIT animations (play on viewport-leave — needs an
+exit-animation config).
+
+**Phase B1 — 3-stop gradient UI; B1 100% COMPLETE (2026-06-14).** **No migration, no package.** The gradient
+model already allowed 3 stops (`DESIGN_GRADIENT_MAX_STOPS`); the widget Design-tab gradient control now
+exposes it — a "middle stop" toggle inserts/removes a 3rd stop between start and end (`handleToggleMiddleStop`),
+and the end ColorControl targets the LAST stop dynamically (`stops.length-1`). `he.ts` `gradientMiddleColor`/
+`gradientMiddleStop`; `gradient-style.assertions.ts` extended (3-stop emits all colors; normalize keeps 3,
+drops 4th). **111 assertion files green**, tsc/build clean, Hebrew/RGL/package clean. **Closes the last B1
+remainder — B1 backgrounds are 100% complete** (solid + 2/3-stop gradient + animated + section
+gradient/image/video).
+
+**Phase B1 — Section gradient background; B1 backgrounds COMPLETE (2026-06-14).** **No migration, no
+package.** Additive `GridSectionSettings.backgroundGradient` (`DesignGradient`, reusing `buildGradientCss`
++ `.vc-gradient-animated`). `SectionRenderer` applies `getSectionGradientStyle`/`getSectionGradientClassName`
+with **precedence video > image > gradient > token** (gradient only when no media above it).
+`SectionEditorPanel` enable + 2 colour pickers + angle + animate (reuses `widgetDesignSettings` gradient
+strings — fixed an initial wrong `widgetAdvancedSettings` path). `section-background-image.assertions.ts`
+extended (37 total) incl. precedence suppression (image/video win). **111 assertion files green**, tsc/build
+clean, Hebrew/RGL/package clean. Details: `docs/section-background-image-b1.md`. **B1 backgrounds now
+COMPLETE** across widgets + sections (solid, gradient, animated gradient, image, video). Minor remainder:
+3-stop authoring UI (model supports 3).
+
+**Phase B1 — Animated gradient (2026-06-14).** **No migration, no package.** Additive `DesignGradient.animated?`
+(normalized; kept only when `true`). `getWidgetStyleClassName` adds `.vc-gradient-animated` when set;
+globals.css pans the gradient via `background-size:200% 200%` + `@keyframes vc-gradient-pan` (gradient stays
+the inline `background-image`). **Zero-JS, reduced-motion-safe** (`prefers-reduced-motion` → `animation:none;
+background-size:auto`). Design-tab gradient control "animate" checkbox; `he.ts` `gradientAnimated`.
+`gradient-style.assertions.ts` extended (normalize keep/drop, className present/absent, gradient-still-emitted,
+keyframes + reduced-motion guards). **111 assertion files green**, tsc/build clean, Hebrew/RGL/package clean.
+Details: `docs/backgrounds-b1.md` / `section-background-image-b1.md`. **B1 media backgrounds now COMPLETE**
+(solid+gradient+animated+section image+section video). Minor remainder: per-section gradient bg, 3-stop UI.
+
+**Phase B1 — Section background VIDEO (full-bleed) (2026-06-14).** **No migration, no package.** Additive
+`GridSectionSettings.backgroundVideo` (sanitised URL, same allowlist as image). `SectionRenderer` renders a
+native `<video autoPlay muted loop playsInline>` cover layer (`.vc-section-video`) behind content (section
+`position:relative`, content raised via `.vc-section-content`); `backgroundImage` becomes the video
+**poster** (CSS image-bg skipped when video set); `backgroundOverlay` reused as overlay layer. **Zero-JS**
+(native autoplay) + **reduced-motion-safe** (CSS hides video → poster/section bg). `getSectionBackgroundVideoUrl`/
+`getSectionBackgroundImageUrl` in section-style; `SectionEditorPanel` video URL input; `he.ts` strings;
+globals.css `.vc-section-video`/`-overlay`/`-content` + reduced-motion hide. `section-background-image.assertions.ts`
+extended (28 total; video attrs checked case-insensitively — React 19 keeps autoPlay/playsInline camelCased).
+**111 assertion files green**, tsc/build clean, Hebrew/RGL/package clean. Details:
+`docs/section-background-image-b1.md`. B1 media backgrounds now complete (gradient+image+video); still
+deferred: animated gradient.
+
+**Phase B1 — Section background image (full-bleed) (2026-06-14).** **No migration, no package.** Closes the
+one code gap the P3 re-audit found. Additive `GridSectionSettings.backgroundImage` (sanitised relative/
+http(s) URL, reusing `sanitizeCanvasImageUrl`) + `backgroundOverlay` (dark legibility overlay, clamped
+0–0.85). Pure `getSectionBackgroundImageStyle`/`clampSectionOverlay` in `section-style.ts` (cover/center;
+overlay → layered `linear-gradient` over `url()`); merged into the `<section>` style in `SectionRenderer`
+(full-bleed, inner content keeps max-width). `SectionEditorPanel` URL input + overlay control; `he.ts`
+strings. `section-background-image.assertions.ts` (15, incl. unsafe/protocol-relative URL rejection + render
+checks). **111 assertion files green**, tsc/build clean, Hebrew/RGL/package clean. Details:
+`docs/section-background-image-b1.md`. Full-bleed image SECTIONS are now native (were: hero widget /
+per-canvas M2 / image widget). **P3 now has ZERO code gaps.** Still deferred from B1: video bg, animated
+gradient.
+
+**Phase P3 — Chamama benchmark RE-AUDIT: ENGINEERING-COMPLETE (2026-06-14).** Docs-only audit (no code).
+Re-mapped every benchmark element to the current platform and confirmed **zero blocking code gaps**. Since
+the kickoff gap report: **F4** closed the form's first-party submissions-store gap; **P2** made the deepest
+acceptance criterion — **"no React-dependent content" — PROVABLY true** (renderer tree scan-verified
+client-component-free + lucide-free; framework-free static export verified live via `/debug/export/<slug>`);
+**M3** makes the animated hero a section setting; **P1** gave a real root-served site (home at `/`).
+Verified this audit: project-detail route + binding ✅, listing card images ✅, hero/canvas bg images ✅;
+**one minor non-blocking gap** — native full-bleed **section** background-image (B1 deferral; workarounds
+exist). The gap report now carries an **actionable P3-G4 authoring recipe** (theme → header/footer units →
+home sections incl. scene hero + listing + form-with-store → projects content-type + single-template route
+→ anchors). **Remaining = OWNER work only:** P3-G4 author the page set + P3-G5 live visual-fidelity pass
+(needs a real browser vs. the JS-SPA benchmark; the JS-off half is already machine-checkable). Details:
+`docs/chamama-benchmark-gap-report-p3.md` (re-audit section). **Every track in the plan's recommended order
+now has its codeable core shipped & green; the plan is engineering-complete pending owner authoring +
+deployment infra.**
+
+**Phase M3 — Section sequenced-entrance "scene" (2026-06-14).** **No migration, no package.** A SECTION can
+opt into a **scene**: its widgets' entrance animations auto-**stagger** into a sequenced reveal (the chamama
+"animated hero" pattern). Pure `scene-utils.ts` (`SectionScene` {preset,stagger,baseDelay,duration?,easing?};
+`normalizeSectionScene` clamps/validates → undefined=off; `computeSceneEntrance(scene,i)` → `"load"` entrance
+with `delay = baseDelay + i*stagger`, clamped to B2 ceiling). Additive `GridSectionSettings.scene` (layout
+normalizer passes settings through; render re-normalizes defensively). `SectionRenderer`→`WidgetRenderer`
+threads an `entranceOverride` applied **only to widgets without their own entrance** (explicit per-widget
+animation always wins); reuses B2 CSS → **zero-JS + reduced-motion-safe**. `SectionEditorPanel` scene preset
+select + stagger input (reusing `widgetAdvancedSettings.animationPresets` labels); `he.ts` strings.
+`scene.assertions.ts` (22) incl. render checks (staggered 0/100/200ms delays; own-entrance 777ms wins;
+no-scene→no injection). **110 assertion files green**, tsc/build clean, Hebrew/RGL/package clean. Details:
+`docs/section-scene-m3.md`. **Deferred (full stretch):** canvases-as-scenes; keyframe timeline; parallax +
+`runtime/mousefx.js`.
+
+**Phase P2 — Server-safe Tabs: LAST client-component leak removed; D1 content guarantee COMPLETE
+(2026-06-14).** **No migration, no package.** The `tabs` widget's `'use client'` `TabsClient` island is
+replaced by a pure server-rendered `TabsWidget` + framework-free **`runtime/tabs.js`** (ARIA selection +
+RTL keyboard nav), gated via `computeRuntimeNeeds` (`edges.some(tabs)`); active-tab styling is CSS-driven
+(`[aria-selected="true"]` → `.vc-tab` in globals.css). **JS-off:** all panels render visible (stacked) →
+reachable; runtime hides inactive on load. `TabsClient.tsx` **deleted**; CarouselWidget comment + debug
+export note updated; `container-widgets.assertions.ts` updated (server-safe + runtime guards). **Verified:**
+renderer tree scan is **client-component-free AND lucide-free**; end-to-end render of a tabs page is
+framework-free (`__next_f`/`/_next/`/`lucide` absent) with the gated runtime injected. **109 assertion
+files green**, tsc/build clean, Hebrew/RGL/package clean. Details: `docs/server-safe-tabs-p2.md`.
+**SIGNIFICANCE: with icons (inline SVG) + tabs (runtime) both converted, EVERY public widget renderer is
+server-renderable — the P2 static export now produces framework-free HTML for ANY page (D1 satisfied for
+content).** **Remaining for full P2 = infra only:** publish-time export→storage (migration/bucket) +
+serving-mode swap + CSS bundling.
+
+**Phase P2 — Server-renderable icons: biggest D1 leak CLOSED (2026-06-14).** **No migration, no package.**
+The 6 public renderers that pulled `lucide-react` (`icon`/`button`/`featureList`/`timeline`/`nav`/
+`socialLinks`) now emit plain inline `<svg>` from a **baked SVG-node map** (`icon-svg-nodes.ts`, codegen
+`scripts/gen-icon-svg.ts` — lucide used ONLY at codegen, never runtime) via a server-safe `IconSvg`
+(`renderer/icon-svg.tsx`). `icon-registry` (lucide) now serves the **admin editor only**. **Public renderer
+tree verified lucide-free** (scan), and the **live static export of a real page (home, with a button) now
+returns 200 fully framework-free HTML** (`__next_f`/`/_next/`/`lucide` absent, inline `<svg>` present,
+strict CSP applied). `icon-svg.assertions.ts` (28, incl. per-renderer import guards; tightened to match
+import statements not doc-comment mentions). Also fixed IconWidget's now-stale docstring. **109 assertion
+files green**, tsc/build clean, Hebrew/RGL/package clean. Details: `docs/server-safe-icons-p2.md`.
+**Deferred:** **`TabsClient`** (`'use client'`) — the LAST public client-component leak (convert to
+zero-JS/runtime tabs → entire public tree server-renderable); publish-time export→storage + serving-mode
+swap + CSS bundling (infra). **Next recommended: convert TabsClient → fully unblocks framework-free export.**
+
+**Phase P2 — Static export infrastructure + framework-free guarantee + strict CSP (2026-06-14).** **No
+migration, no package.** D1 follow-through: render a published page to plain HTML+CSS+vanilla-runtime with
+**zero Next/React framework bytes**. Refactored `PublicPageView` → shared `resolvePublicPageRender`
+(`public-page-render.ts`) + sync `PublicPageComposition` so SSR + export render identically. Pure
+`static-export.ts`: `buildStaticHtmlDocument` (standalone `<!DOCTYPE html>`, no `_next`/`__next_f`/
+`data-reactroot`) + **`STATIC_PUBLIC_CSP`** (the strict CSP deferred from P1 — `script-src 'self'`, no
+inline scripts; inline styles allowed for theme vars). Server-only `render-static-page.ts` resolves +
+`renderToStaticMarkup`s (react-dom/server **dynamically imported** — Next 16 forbids static react-dom/server
+in the RSC graph). Verification route `/debug/export/[slug]` (noindex, strict CSP). `static-export.assertions.ts`
+(23) **proves framework-free output** on clean widgets (plain→no runtime; countdown→one gated vanilla
+runtime, still no framework bytes). **BLOCKER found (real D1 cleanup):** public tree still has **client
+components** — **icon-registry (`lucide-react`, used by BOTH `icon` AND `button` widgets)** + **`TabsClient`
+(`'use client'`)** — which `renderToStaticMarkup` can't render, so full-page export of any button/icon/tabs
+page throws; the debug route reports this as a **200 readiness diagnostic** (not a 500). **108 assertion
+files green**, tsc/build clean, Hebrew/RGL/package clean. Read bundled Next 16 docs (metadata/headers)
+before writing, per AGENTS.md. Details: `docs/static-export-p2.md`. **Deferred (precisely scoped):** (1)
+**server-renderable icons** — replace lucide components in `icon-registry` with inline-SVG node data
+(unblocks `icon`+`button`+`socialLinks`+`nav` — the biggest unblocker); (2) `TabsClient`→zero-JS/runtime;
+(3) publish-time export→storage + serving-mode swap + CSS bundling (infra). **Next recommended: the icon
+server-render conversion (makes export actually work for real pages).**
+
+**Phase P1 — Public media caching + SEO/PWA polish (2026-06-14).** 5 codeable slices, **no migration, no
+package**, verified live. (1–2) `/media/[assetId]` now emits a strong validator (**ETag** from
+`id`+`updated_at` + **Last-Modified**) + longer `Cache-Control` (1d + 1wk SWR) and answers **conditional
+GET → 304** before re-streaming Drive bytes (pure `media-cache.ts`). **"Signed" URLs deliberately skipped**
+— route serves only known image/* assets by unguessable UUID (not an open proxy), so HMAC = marginal
+benefit. (3) Public **`error.tsx`** boundary (RTL, retry). (4) **Canonical + Open Graph** on home/`[slug]`/
+entry via pure `page-metadata.ts` (`buildPublicMetadata`). (5) **`app/manifest.ts`** (he/rtl, theme
+colours, favicon). `media-and-meta.assertions.ts` (25). **Live smoke** (fresh build, after killing a stale
+server that initially masked results): media GET→ETag+`max-age=86400`, cond GET→**304**;
+`/manifest.webmanifest`→`application/manifest+json`; home canonical+og present; metadata routes **not**
+shadowed by `[slug]`. **107 assertion files green**, tsc/build clean, Hebrew/RGL/package clean. Details:
+`docs/public-media-and-seo-p1.md`. **Deferred:** per-page **OG-image** field (needs `pages` column →
+migration); content-type **archive** routes; CDN edge caching (infra); leftover create-next-app SVGs in
+`public/` (harmless cleanup). **P1 codeable surface now largely done — remainder is owner infra + P2 CSP.**
+
+**Phase P1 — Root-served public pages + real homepage (2026-06-14).** Owner chose the **root-served** URL
+scheme: home page at `/`, other published pages at `/<slug>`, content entries at `/<route_base>/<entry_slug>`,
+`/preview/<slug>` now draft-preview only. `app/page.tsx` (was the create-next-app starter) renders the
+published `home` page; new `app/[slug]/page.tsx` renders any published page by slug (reserved-segment guard,
+404 on miss, seo metadata). The entry-route folder `[routeBase]` was **renamed to `[slug]`** so the
+single-page and entry routes share the first dynamic segment (Next forbids two slug names at one level; read
+back as `routeBase` internally — URLs unchanged; needs a clean `.next` rebuild after the move). Shared
+`PublicPageView` server component (theme+slots+media+listing resolve + `SiteLayoutComposition`; no
+preview-only entry-binding/debug header). Sitemap extended with published pages (`listPublicPagePaths`,
+`home`→`/`). **Live server smoke verified:** `/`→200 real CMS render (`<title>עמוד בית</title>`, zero
+boilerplate), `/about` in sitemap, missing slug→branded 404, security headers present. **106 assertion
+files green**, tsc/build clean, Hebrew/RGL/package clean, **no migration, no package**. Details:
+`docs/root-served-pages-p1.md`. **Deferred:** content-type **archive** routes at `/<route_base>`; per-project
+`/p/[projectSlug]` prefix (multi-project only); public cached/signed **media route**; **strict CSP** (→P2).
+
+**Phase P1 — Production hardening (codeable slices) (2026-06-14).** **No migration, no package.** Shipped
+the verifiable, infra-free slices of P1. **Security headers** on every route via `next.config.ts`
+(`SECURITY_HEADERS`: HSTS, nosniff, X-Frame-Options SAMEORIGIN, Referrer-Policy, Permissions-Policy) —
+**CSP deferred to P2** (admin uses Next inline bootstrap; nonce-CSP belongs with the static-export
+output). **`app/robots.ts`** (allow `/`, disallow admin/api/auth/preview/media/debug + sitemap link) +
+**`app/sitemap.ts`** (root + published content entries at stable `/<route_base>/<slug>` via
+`listPublicContentPaths`, `force-dynamic`). **Branded RTL `app/not-found.tsx`** (replaces framework 404,
+noindex). **Root metadata fixed** — `app/layout.tsx` was the literal create-next-app boilerplate; now real
+`he.site` defaults + title template + `metadataBase`. Pure `site-url.ts`/`sitemap-builder.ts`/
+`security-headers.ts`; `site-seo.assertions.ts` (21). **106 assertion files green**, tsc/build clean
+(`/robots.txt`+`/sitemap.xml`+`/_not-found` emitted), Hebrew/RGL/package scans clean, no migration.
+Read the bundled Next 16.2.6 docs (robots/sitemap/headers metadata routes) before writing — per
+AGENTS.md. Details: `docs/production-hardening-p1.md`. **Deferred:** infra (cloud Supabase/Vercel/prod
+Drive OAuth/domains — owner-provisioned); public cached signed **media route**; **strict CSP** (→P2); the
+**boilerplate `/` homepage** (still create-next-app — wiring `/` to the published home page needs the
+**unsettled public page-URL scheme** decision: `/preview/<slug>` today vs. planned `/p/[projectSlug]`);
+per-page social-image; `error.tsx`. **Recommended next P1 step: resolve the public page-URL scheme + wire
+a real `/` homepage.**
+
+**Phase U2 — Storage consolidation decision GATE: KEEP SPLIT (2026-06-14).** Docs-only gate, **no code/
+migration/package**. Decided to **keep the three unit tables split** (`pages`/`reusable_components`/
+`section_patterns`) rather than consolidate into `design_units` now. The plan's default expectation
+("Track S will justify consolidation") **did not materialise**: S1 made ownership **site-inherited**
+(`sites.owner_id`, not per-unit columns) and S2/S3 used **separate polymorphic tables** (`unit_shares`/
+`edit_locks` keyed by `(unit_kind, unit_id)`), so no per-unit RLS/owner tripling happened. With U1 already
+unifying the **app layer** (`listDesignUnits` facade + `DesignUnitListItem`), the split doesn't leak into
+the product; the only real cost today is two missing FKs on the polymorphic tables (mitigated by an orphan
+sweep). Consolidating the most core tables (esp. `pages`, which has routing/SEO/slug shape the others lack)
+mid-build ahead of P1/P3 isn't justified. **Consolidation trigger (re-open the gate):** (1) per-unit
+`owner_id`/sharing columns would land on all three tables (row-level owner-gating); (2) polymorphic-ref
+integrity becomes a correctness problem; (3) E4 versioning/snapshots would duplicate logic 3×. Reversible —
+owner may consolidate now. Details: `docs/storage-consolidation-decision-u2.md`.
+
+**Phase S3 — Edit locking & presence FOUNDATION (2026-06-14).** **Migration `20260614150000_edit_locks.sql`**
+(applied locally). Same foundation pattern as S1/S2; live presence UI deferred (needs 2nd account + editor
+shell). `edit_locks` table: one lock per `(unit_kind ∈ page|component|pattern, unit_id)` (unique),
+`locked_by` + denormalised `locked_by_email` (chip) + `heartbeat_at` (liveness); authenticated-read RLS
+(presence non-secret), writes via service role → current flows unchanged. Pure `edit-lock-rules.ts`:
+`LOCK_TTL_MS=60_000`, `isLockStale`, `lockStatusFor`→`free|self|locked`, `canAcquireLock` (free /
+stale-takeover / self), `isReadOnlyFor`. Service `edit-locks.ts` DAL (acquire/refresh/release/get).
+`edit-lock-rules.assertions.ts` (17) + **two-user DB smoke** (A acquires → B blocked `locked` → A
+heartbeat goes stale → B takes over → release). **105 assertion files green**, tsc/build clean,
+Hebrew/RGL/package scans clean, one intentional migration. Details: `docs/edit-locking-s3.md`. **Deferred
+(S3b):** Realtime presence transport + polling fallback; editor read-only mode + "X עורך עכשיו" avatar
+chip; on-open acquire + heartbeat loop + on-leave release; atomic take-over RPC. **Track S foundations
+(S1/S2/S3) now all laid — the account-gated flows + UI across all three await a real 2nd Google account.**
+
+**Phase S2 — Unit sharing FOUNDATION (2026-06-14).** **Migration `20260614140000_unit_sharing.sql`**
+(applied locally). Following the S1 precedent: ships the verifiable foundation, defers the cross-account
+UI/flow (needs a real 2nd account). `unit_shares` table: polymorphic `(unit_kind ∈ page|component|pattern,
+unit_id)`, target = resolved `shared_with_user_id` OR pending `shared_with_email`, `permission ∈
+view|edit`, unique per (unit,target), recipient-read RLS (admin via service role → current flows
+unchanged). Pure `sharing-rules.ts`: `resolveEffectivePermission` (owner > edit > view > null; strongest
+share wins; `teamShares` param ready for S2b) + `canView`/`canEdit`. Service `unit-shares.ts` DAL
+(`createUnitShare`/`listResolvedShareGrants`/`resolveUnitPermission`). `sharing-rules.assertions.ts` (15) +
+**two-user DB smoke** (owner→owner, shared recipient→edit, stranger→null, share cascade-deletes with the
+recipient) — **cross-account authorization verified WITHOUT browser OAuth**. **104 assertion files
+green**, tsc/build clean, Hebrew/RGL/package scans clean, one intentional migration. Details:
+`docs/unit-sharing-s2.md`. **Deferred (S2b):** `teams`/`team_members`/`project_shares`; invite-by-email +
+claim-on-first-login; home "שותפו איתי"/teams UI; wiring `resolveUnitPermission` into admin auth (rides on
+the deferred S1 owner-gating flip). **Next: S3 (edit locking/presence) foundation, or the deferred S1/S2
+owner-gating once a 2nd account exists.**
+
+**Phase S1 — Projects & ownership FOUNDATION (non-breaking) (2026-06-14).** **Migration
+`20260614130000_project_ownership.sql`** (applied locally, owner-approved). Establishes the ownership
+substrate for S2/S3 **without changing current single-user behaviour**. Key realization: the admin app
+uses the **service-role** key (bypasses RLS), so multi-tenant enforcement is **application-layer**; RLS is
+defense-in-depth for the publishable-key/public client. Shipped: `profiles` table (auth.users mirror,
+own-row RLS) + **exception-safe SECURITY DEFINER signup trigger** `handle_new_user` (wrapped so it can
+**never block login**) + backfill; `sites.owner_id` (nullable, `on delete set null`; backfills the sole
+local account else stays null=shared) + an **additive** owner-scoped RLS policy for `authenticated`
+(`owner_id is null or owner_id = auth.uid()` — OR'd, never restricts existing public access). App layer:
+pure `ownership-rules.ts` (`isOwnedBy`/`accessibleToUser`) + server-only `ownership.ts`
+(`getCurrentUser`/`getCurrentUserProfile`); admin sidebar now shows the signed-in email (layout became
+async → `/admin` now dynamic, correct for an auth shell). `ownership.assertions.ts` (10) + **DB smoke**
+(trigger fires on user insert → profile created; cascade-delete works; owner backfill correctly left
+local-site unowned since 2 local accounts exist). **103 assertion files green**, tsc/build clean,
+Hebrew/RGL/package scans clean, one intentional migration. Details: `docs/project-ownership-s1.md`.
+**Deferred (full S1 — needs a real 2nd account + workspace split):** `project_id` sub-grouping (redundant
+with `site_id` today); owner-gating flip + "anon gets nothing" RLS rewrite; project switcher +
+`/p/[projectSlug]` routing; `getActiveProjectId()` going real. **Acceptance gate (2nd Google account
+can't see 1st's units) = explicit owner hand-check, not assertion-coverable.**
+
+**Phase F4 — First-party form submissions + content-entry mapping COMPLETE (2026-06-14).**
+**First migration in the post-X8 plan tracks** (`20260614120000_form_submissions_unit_keyed.sql`,
+applied locally, owner-approved). The `form` leaf widget gains `store` (capture submissions
+first-party) + `mapToContentType`/`mapTitleField`/`fieldMap` (create a draft content entry per
+submission). The pre-existing `form_submissions` table (from the initial schema, keyed to the never-built
+`forms` Design Unit) is taught **unit identity**: `form_id` nullable + new `site_id`/`page_id`/`widget_id`/
+`mapped_entry_id` + identity CHECK (`form_id` OR `page_id`+`widget_id`) + indexes; **RLS stays locked**
+(no policies → service-role only). New `POST /api/forms/submit`: parses native formData, drops honeypot
+spam silently, per-IP rate-limits, loads the **published** page by id, reads the **authoritative** field
+schema from the layout (never trusts the request), validates (condition-aware required), stores, then
+optionally maps→draft entry (`createContentEntry` + `upsertContentFieldValue`). **JS-off works** (native
+POST + 303 redirect back with `?submitted=1`). `pageId` is prop-drilled to the form widget
+(GridPageRenderer→SectionRenderer→WidgetRenderer + GridDocumentRenderer + SiteLayoutComposition; RSC has
+no server-component context) — when `store`+page+widget present the form posts to the endpoint with hidden
+`page_id`/`widget_id` and Netlify wiring is suppressed; editor/preview (no page ctx) keeps the author
+action so authoring is unchanged. Submissions viewer at `/admin/forms/submissions` (service-role list,
+sidebar link + InboxIcon). Pure `form-entry-mapping.ts` + service-role `form-submissions.ts` DAL;
+`findFormWidgetProps` in form-utils. New assertions `form-entry-mapping.assertions.ts` (24) +
+`form-store.assertions.ts` (13); **DB smoke** (service role, local) verified insert/read/identity-
+constraint/cleanup. **102 assertion files green**, tsc/build clean, Hebrew/RGL/package scans clean, one
+intentional migration. Details: `docs/form-submissions-f4.md`. **Deferred:** email notification (provider
+decision gate — no package, `fetch` to a mail API); dynamic recipients; file→Drive fields; CSV export.
+**Hand-check:** live publish→submit(JS-off)→viewer→mapped-entry round-trip (HTTP/DB/auth, not
+assertion-coverable). **Next: S1 (projects/ownership + RLS).**
+
+**Phase F3 — Multi-step form wizard COMPLETE (MVP) (2026-06-14).** The `form` widget gains
+`multiStep?: boolean` + per-field `step?: number` (1-based, clamped to `MAX_FORM_STEPS=6`, persisted
+only when > 1) + optional `stepLabels?: string[]`. `groupFieldsIntoSteps` buckets fields by step and
+**remaps sparse step numbers (1,3,5) to contiguous steps**; `formIsMultiStep` is true only when the
+flag is on AND > 1 step is actually used. The renderer emits a progress indicator (`data-form-progress`
++ numbered `data-form-step-dot`), one `data-form-step` container per step, and **runtime-only** prev/next
+nav (`data-form-prev`/`data-form-next`, rendered `hidden`) beside an **always-present real submit**
+(`data-form-submit`). `runtime/forms.js` grows `setupSteps`: shows one step at a time, runs per-step
+`checkValidity()` before advancing, intercepts Enter/submit on non-final steps (`preventDefault` →
+advance). It **composes** with F2 conditions — step visibility toggles the *container*, condition
+visibility toggles the inner *field* — so the two never fight. **Runtime-gated:** `sectionsNeedFormsRuntime`
+now returns true for multi-step *or* conditional forms (plain single-step forms stay zero-JS).
+**Fail-open:** SSR renders EVERY step visible + the single submit → **JS-off posts the whole form as one
+page**. `FormContentEditor` gains a multi-step toggle + per-field step selector; `he.ts` strings added.
+`form-utils` additions: `clampFormStep`, `groupFieldsIntoSteps`, `formIsMultiStep`, `formStepLabel`,
+`setFormStepLabel`, `step` in `FieldPatch`/`updateFormField`, `multiStep` in `setFormOption`. New
+`form-steps.assertions.ts` (42); fixed a pre-existing stale `/grid-cms-canvas/g` over-match in
+`site-layout-document.assertions.ts` (page-indicators added in the prior batch leaked into the loose
+regex — tightened to `grid-cms-canvas"`). tsc/build/100-file-sweep/Hebrew/RGL/package/migration all
+green. **No migration, no package, no new widget.** Details: `docs/form-multistep-f3.md`. **Deferred (the
+plan's canonical F3):** steps = *canvases* (M1) with B2 transitions; click-object-to-advance; per-step
+branching; `form_submissions` store still gated on owner approval. **Next in recommended order (non-P3):
+F4 data-mapping (needs content-engine write + owner approval), or S1 projects/ownership.**
+
+**Phase F2 — Conditional form fields COMPLETE (2026-06-13).** The `form` widget gained per-field
+**conditional visibility**: `FormField.visibleWhen?: {field,value}` — show a field only when another
+field (by `name`) equals a value. **Fail-open:** SSR renders ALL fields; the renderer adds
+`data-form-cond`/`data-form-cond-field`/`data-form-cond-value` to conditional wrappers but never hides
+server-side, so **JS-off shows everything**. New dep-free `public/runtime/forms.js` (IIFE): per
+`form[data-widget="form"]`, on input/change reads the controlling field's value and sets `display:none`
++ **disables** the wrapped inputs of non-matching fields (so hidden fields don't submit or block
+`required`); handles text/select/checkbox/radio controllers. **Runtime-gated:** `GridPageRenderer`
+injects `forms.js` only when `sectionsNeedFormsRuntime` finds a conditional field (conditionless forms
+stay zero-JS). `form-utils.ts` additions: `FormFieldCondition`, `normalizeFieldCondition` (sanitise/
+drop-blank, wired into `normalizeField`+`updateFormField`), `formFieldIsConditional`,
+`formHasConditionalFields`, `sectionsNeedFormsRuntime`. `FormWidget` `conditionAttrs`;
+`FormContentEditor` per-field "show only when" (select of other fields + value); `he.ts` strings;
+`FormFieldCondition` re-exported from schema. New `form-conditions.assertions.ts` (17); existing
+`form.assertions.ts` (37) still green. tsc/build/full-sweep/Hebrew/RGL/package/migration green. **No
+migration, no package, no new widget.** Details: `docs/form-conditional-fields-f2.md`. **Deferred:**
+multi-condition/operators; conditional STEPS/variables/repeaters; F3 multi-step (needs M1). **Next in
+recommended order (non-P3): M1 (document model v2 + pages strip), or H2 unit-panel mega.**
+
+**Phase H3 — Content listing widget COMPLETE (MVP); unblocks P3-G2 (2026-06-13).** New `listing`
+**leaf widget** — a responsive **card grid of published content entries** of a chosen content type
+(e.g. projects). Entry data is **injected server-side** before render (resolver-before-render, like
+`dynamicField.value`) so **page 1 is SSR / zero client JS / works JS-off**. New pure
+`grid-cms/listing-utils.ts`: `LISTING_SORTS`/`LISTING_COLUMNS`/`MAX_LISTING_LIMIT=24`,
+`normalizeListingProps` (config only — excludes injected `entries`), `setListingOption`,
+`sanitizeLinkBase` (relative-only), `normalizeListingEntries` (defensive URL allowlist),
+`getListingColumnsClass`, `collectListingWidgetIds`, **pure `applyListingEntriesToLayout` patcher**.
+New **server-only** `cms/listing-data-resolver.ts` (`resolveListingDataForLayout`): per listing widget
+→ `listContentEntries` → filter published → sort/limit → map description/image from mapped field keys
+(`listContentFieldValuesForEntry`) + href=`linkBase`/`slug` → inject via the pure patcher; never
+throws (degrades to placeholder). **Wired into both public pages** (`/preview/[slug]`,
+`/[routeBase]/[entrySlug]`) after the binding resolver. `ListingWidget` renders injected cards (image/
+title/description, optional link via `wrapper-link.sanitizeHref`) or a neutral placeholder when
+unresolved (e.g. editor canvas). Card links target the **pre-existing single-entry route** → **single
+templates / P3-G3 need no new work**. Wired end-to-end: schema (`ListingSort`/`ListingColumns`/
+`ListingEntry`/`ListingWidgetProps` + union + `WidgetPropsMap`), `widgets.ts`, `WidgetRenderer` case,
+`WidgetPartialProps` union, `ListingContentEditor` + `WidgetPropsEditor`, palette **structure** group +
+`WIDGET_ENTRIES` icon, `SectionEditorPanel` label, `he.ts`. (No factory/deep-clone branch — `entries`
+is render-only.) Widget count guard **40 → 41**. New `listing.assertions.ts` (26); server resolver is
+`server-only` (build-verified — boundary held through `next build`). tsc/build/full-sweep/Hebrew/RGL/
+package/migration green. **No migration, no package.** Details: `docs/listing-widget-h3.md`.
+**Deferred:** `/api/listing` + pagination/search runtime; media-asset image fields. **All benchmark
+ENGINEERING blockers now cleared — remaining P3 work is authoring (G4) + visual-fidelity gate (G5).**
+**Next: P3-G4 (author the chamama page set).**
+
+**Phase F1 — Contact form widget COMPLETE (MVP); unblocks P3-G1 (2026-06-13).** New `form` **leaf
+widget** — a plain HTML contact form that POSTs/GETs to an **author-configured `action`**
+(Netlify-Forms compatible). Field types: text/email/tel/textarea/select/checkbox; required validation;
+optional spam **honeypot** (`bot-field`); labels via `htmlFor`/id; RTL; theme-var styling. **Pure HTML
++ native validation — ZERO client JS, works JS-off, no migration, no package.** Chose author-configured
+submit (Netlify/Formspree/custom URL) to stay migration-free — exactly how the chamama benchmark's
+form works. New pure `grid-cms/form-utils.ts`: `MAX_FORM_FIELDS=12`/`MAX_FORM_OPTIONS=12`, id-gen,
+`sanitizeFieldName` (label→safe `name` slug), `normalizeFormMethod`, `normalizeFormProps` (sanitises
+`action` via `wrapper-link.sanitizeHref`; unsafe→empty=post-to-same-page), field ops (add/remove/move/
+update — type→select seeds/clears options), select-option ops, `setFormOption`, `deepCloneFormProps`,
+`createDefaultFormProps`. Wired end-to-end: schema (`FormField`/`FormFieldType`/`FormMethod`/
+`FormWidgetProps` + union + `WidgetPropsMap`), `widgets.ts`, `defaults.ts` factory, `WidgetRenderer`
+case, `editor-utils.ts` deep-clone + **`WidgetPartialProps` union** (also added previously-missing
+Alert/Pricing members — they had only compiled by structural luck), `FormContentEditor` +
+`WidgetPropsEditor`, palette **structure** group + `WIDGET_ENTRIES` icon, `SectionEditorPanel` label,
+`he.ts`. Widget count guard **39 → 40**. New `form.assertions.ts` (37). tsc/build/full-sweep/Hebrew/
+RGL/package/migration green. **No migration, no package.** Details: `docs/contact-form-widget-f1.md`.
+**Deferred (needs migration → owner approval):** `form_submissions` store + first-party
+`POST /api/forms/[unitId]` endpoint + submissions inbox + email notify + `runtime/forms.js`
+async/success UI; radio/date/file field types. **Next: P3-G2/G3 (projects listing + single template,
+blocked on H3), or P3-G4 (author the chamama page set — all pieces now authoring-ready).**
+
+**Phase P3 — Chamama benchmark gap report PRODUCED (2026-06-13).** Kicked off the benchmark phase with
+its defined first artifact — the gap report (`docs/chamama-benchmark-gap-report-p3.md`). The target
+`chamama.netlify.app` is a **JS-rendered SPA** (static fetch returns only the H1 title), so the report
+maps each benchmark element to current platform capability from the plan's Part 9 mapping + the
+verified capability inventory rather than a live DOM scrape (a live in-browser visual pass is the P3
+acceptance gate, deferred until the blockers land). **Authoring-ready today** (need no engineering):
+sticky header + nav + mobile menu, animated hero, manifesto/content sections, staff cards, footer,
+anchors. **Gaps turned into fix tasks:** **P3-G1 contact form — BLOCKED on F1 (no form widget exists;
+the single biggest benchmark blocker)**; **P3-G2/G3 projects listing + single-entry template — BLOCKED
+on H3** (content engine + bindings + `dynamicField` exist, but the listing widget + public listing
+JSON endpoint + single-template surfacing do not); P3-G4 author the chamama page set; **P3-G5 live
+visual-fidelity pass (acceptance gate, no React-dependent content)**. Recommended next: build the **F1
+contact-form unit** (clean additive widget/unit slice: schema + utils + renderer + public rate-limited
+submit route + assertions). No code shipped this slice (analysis/doc only). **Next: F1 contact form
+(unblocks P3-G1).**
+
+**Phase H1 — /admin/site-layout RETIRED → H1 COMPLETE (2026-06-13).** Final H1 slice: the standalone
+site-layout admin page is retired. **Finding:** the other two "remaining" H1 items were already
+shipped — assignment-into-unit-settings is the `DesignUnitAssignmentPanel` (in-editor publish + create
+scope=all/page + list + deactivate, wired in `ComponentEditorShell`, backed by
+`/admin/components/[id]/assignments`), and locked editor slot previews already render in
+`GridVisualEditor` (`data-editor-site-layout-slot`). So only page-retirement remained:
+`/admin/site-layout/page.tsx` is now a one-line server component that
+`redirect("/admin/design-units")` (Next `redirect`, 307, reversible); removed the sidebar `navSiteLayout`
+entry + unused `LayoutIcon`; the component editor's `from=site-layout` back-link now targets
+`/admin/design-units` (`backToSiteLayout` reworded). Assignment API + resolution pipeline unchanged.
+Old `CreateAssignmentForm`/`DeactivateAssignmentButton` + `he.admin.siteLayout` now orphaned (compile,
+not imported) — left as low-risk dead code. New `site-layout-retired.assertions.ts` (8).
+tsc/build/full-sweep/Hebrew/RGL/package/migration green. **No migration, no package.** Details:
+`docs/site-layout-retired-h1.md`. **H1 is now fully complete.** **Next: H2 unit-panel mega, H3
+templates, or P3 chamama.**
+
+**Phase W2 — Pricing table widget COMPLETE (2026-06-13).** New `pricing` **leaf widget** — a
+responsive row of plan tiers. Each plan: name, price, optional period/description, a bullet **feature
+list**, and an optional **CTA button**; one plan can be **featured** (highlighted card + ring +
+"recommended" badge). **Pure HTML + CSS**, theme-var skins, zero JS, no runtime, no library. Chose a
+dedicated widget over the planned cardsGrid preset (cleaner bounded props + exclusive-featured +
+shared href policy). New pure `grid-cms/pricing-utils.ts`: `MAX_PRICING_PLANS=4`/
+`MAX_PRICING_FEATURES=10`, id-gen + repair, `normalizePricingProps` (exclusive-featured: first wins;
+**preserves empty feature rows** so editor add-then-type round-trips — renderer skips blanks), plan/
+feature ops, `setPricingOption`, `deepClonePricingProps`, `createDefaultPricingProps`,
+`getPricingColumnsClass`. CTA reuses `wrapper-link.sanitizeHref`. Wired end-to-end: schema
+(`PricingPlan`/`PricingColumns`/`PricingWidgetProps` + union + `WidgetPropsMap`), `widgets.ts`
+registry, `defaults.ts` factory branch, `WidgetRenderer` case, `editor-utils.ts` deep-clone branch,
+`PricingContentEditor` + `WidgetPropsEditor`, palette **marketing** group + `WIDGET_ENTRIES` icon,
+`SectionEditorPanel` label, `he.ts`. Widget count guard **38 → 39**. New `pricing.assertions.ts` (31).
+tsc/build/full-sweep/Hebrew/RGL/package/migration scans green. **No migration, no package.** Details:
+`docs/pricing-table-widget-w2.md`. **W2 is now fully complete.** **Next: Track H assignment-in-settings
+or P3 chamama.**
+
+**Phase W2 — Alert / Callout widget COMPLETE (2026-06-13).** New `alert` **leaf widget** — a
+semantic callout box in four variants (`info`/`success`/`warning`/`error`), each with a colour skin
+and inline leading SVG icon. **Pure HTML + CSS:** no client JS, no runtime gate, no external library,
+no icon-allowlist growth (variant icons are inline SVG in `AlertWidget`). New pure
+`grid-cms/alert-utils.ts` (`ALERT_VARIANTS`, `AlertWidgetProps {variant,title,text,showIcon}`,
+`normalizeAlertVariant`, `normalizeAlertProps`, `getAlertClassName`, `getAlertRole` →
+warning/error=`alert` else `status`, `setAlertOptions`). Wired end-to-end: schema union +
+`WidgetPropsMap`, `widgets.ts` registry, `WidgetRenderer` case, `globals.css` `.vc-alert-*` skins,
+`AlertContentEditor` + `WidgetPropsEditor`, palette **structure** group + `WIDGET_ENTRIES` icon,
+`SectionEditorPanel` label, `he.ts` (label/hint/keywords/editor). Widget count guard **37 → 38**. One
+tsc follow-up: `heading`/`text` branches in `GridVisualSectionEditor.getEditorPlaceholderType` gained
+a `typeof props.text === "string"` guard (alert's optional `text?` widened the `"text" in props`
+narrowing). New `alert.assertions.ts` (28). tsc/build/full-sweep/Hebrew/RGL/package/migration scans
+green. **No migration, no package.** Details: `docs/alert-callout-widget-w2.md`. **Remaining W2:**
+Pricing table (cardsGrid preset). **Next: W2 Pricing, Track H assignment-in-settings, or P3 chamama.**
+
+**Phase H2 — Nav dropdowns + mega-menu COMPLETE (2026-06-13).** The `nav` widget gained **one-level
+dropdowns** (a top-level link may carry flat `children` sub-links) and a **mega-menu** flag
+(`mega: true` → multi-column panel). Both reuse the H1 mobile-drawer pattern — native
+`<details>`/`<summary>` disclosure — so the whole widget still ships **zero client JS** and works
+JS-off. New pure `grid-cms/nav-utils.ts`: `NavLink`/`NavSubLink`, `MAX_NAV_LINKS=6`/
+`MAX_NAV_CHILDREN=8`, centralised `sanitizeNavHref` (rejects `javascript:`/`data:`/`//`/backslash/
+control-bytes; allows relative/anchor/http(s)/mailto/tel), `normalizeNavLink(s)`,
+`navLinkHasChildren`, `navHasDropdowns`. Schema extended additively (`NavWidgetProps.links[].children`,
+`.mega`) — flat link lists stay valid. `NavWidget.tsx` renders leaf `<a>` or `<details>` dropdown on
+desktop + indented nested list in the mobile drawer (shared `LeafLink` applies the href policy);
+chevron rotates on open via globals.css (reduced-motion-safe). `NavContentEditor` adds per-link
+add/remove children + mega checkbox; he.ts strings + hint/keywords. New `nav-dropdown.assertions.ts`
+(29); existing `nav-mobile-menu.assertions.ts` (14) still green. tsc/build/full-sweep/Hebrew/RGL/
+package/migration scans green. **No migration, no package.** Details:
+`docs/nav-dropdown-mega-menu-h2.md`. **Deferred (rest of H2):** unit-panel references (mega panels as
+design units via the containment graph), menu entrance/exit animations, hover-open, focus-trap a11y,
+in-canvas open-state editing. **Next: H1 assignment-in-settings, or H2 unit-panel mega.**
+
+**Phase H1 — Header scroll behaviors COMPLETE (2026-06-13).** Site header can be `static`/`sticky`/
+`autoHide` on scroll — **no migration**. Config home: a new additive `SiteTheme.chrome.headerBehavior`
+in the existing `site_settings.theme` jsonb (avoids the per-header storage problem — header units store
+only `GridSection[]`). `DEFAULT_THEME` + `normalizeSiteTheme` extended (the `null→DEFAULT_THEME` parity
+assertion still holds). Pure `theme/header-behavior.ts` (`resolveHeaderSlotStyle`→sticky/top/z-index,
+`getHeaderSlotClassName`, `getHeaderSlotDataAttributes`, `headerBehaviorNeedsRuntime`).
+`SiteLayoutComposition` applies style/class/`data-header-behavior` to the header slot + injects
+`public/runtime/header.js` **only** for autoHide (sticky = pure CSS); both public pages pass
+`theme.chrome.headerBehavior`. `runtime/header.js` (~1KB dep-free, rAF-throttled hide-down/show-up,
+**skips under reduced-motion**) + globals.css transform. Authoring: `updateSiteHeaderBehavior` +
+`/admin/design/chrome/header-behavior` route + `HeaderBehaviorEditor` select on the Design page. New
+`header-behavior.assertions.ts` (25, incl. SiteLayoutComposition render). tsc/build/full-sweep/Hebrew/
+RGL/package/migration scans green. **No migration, no package.** Site-level for MVP; per-header override
+pairs with assignment-in-settings. Details: `docs/header-scroll-behaviors-h1.md`. **Remaining H1:**
+assignment-in-settings UI + `/admin/site-layout` removal, locked editor slot previews.
+
+**Phase H1 — Mobile nav collapse COMPLETE; rest of H1 NOT STARTED (2026-06-13).** **Finding:**
+`header`/`footer` kinds are already `active:true` + creatable + rendered publicly by
+`SiteLayoutComposition`; remaining H1 = assignment-into-unit-settings UI + `/admin/site-layout`
+removal, locked editor slot previews, and header scroll behaviors (the last needs a config home —
+header units store only `GridSection[]`, no settings slot — so deferred to avoid a storage hack).
+**Shipped:** the `nav` widget collapses to a hamburger on mobile via a **native `<details>` drawer**
+— **zero JS**, works scripting-off, accessible (`<summary>` natively focusable/toggleable; lucide
+menu icon; `data-nav-mobile`). Desktop = inline links (`hidden md:flex`); mobile = `<details
+md:hidden>` absolute dropdown (marker hidden). No schema change (automatic responsive); hrefs still
+via `safeHref`. New `nav-mobile-menu.assertions.ts` (19: structure, both-list links, no `<script>`,
+href safety, empties). Matches the project's native-semantics-first principle (like accordion).
+tsc/build/full-sweep/Hebrew/RGL/package/migration scans green. **No migration, no package.** Details:
+`docs/mobile-nav-collapse-h1.md`. **Next: H2 (menu/mega-menu), or H1 assignment-in-settings.**
+
+**Wrapper link (§16 small W1 addition) COMPLETE (2026-06-13).** Any non-interactive content widget
+can become a sanitized clickable link via the Advanced tab. `DesignAdvanced.wrapperLink?:{href,newTab?}`.
+Pure `wrapper-link.ts`: `sanitizeHref` (allowlist relative/anchor/http(s)/mailto/tel; rejects
+js:/data:/`//`/backslash/control-chars/>2048), `isWrapperLinkEligible` (image/heading/text/icon/shape/
+badge/frame/stats/chart/countdown/divider — never interactive types, so no nested anchors),
+`normalizeWrapperLink`, `getWrapperLinkAttributes` (newTab ⇒ `rel="noopener noreferrer"`). Wired into
+`normalizeDesignAdvanced` + `validateDesignAdvanced` (known-key + unsafe-href rejection). `WidgetRenderer`
+wraps eligible widgets in `<a class="cms-wrapper-link">` (inherits colour, no underline, block;
+re-sanitizes — defence in depth). Advanced-tab control shown only for eligible types. New
+`wrapper-link.assertions.ts` (34). tsc/build/full-sweep/Hebrew/RGL/package/migration scans green. **No
+migration, no package.** Details: `docs/wrapper-link-w1.md`. **Next: more W1, or a new track.**
+
+**Phase W1 — Video unification COMPLETE (2026-06-13).** The `video` widget is now the **single**
+widget for upload/YouTube/Vimeo. `embed-utils.ts` gains `detectVideoSource(src, privacy)` (YouTube/
+Vimeo URL → privacy-friendly iframe via existing `parseEmbedUrl`; safe direct/relative URL → native
+`<video>`; else placeholder), `embedToVideoProps` (legacy converter), `canonicalProviderUrl`,
+`buildEmbedSrcFor`; `VideoWidgetProps += privacyEnhanced?`. `VideoWidget` renders embed/file/none.
+**`validate.ts` migrates `embed` widgets → `video` on load/save/render** (runs in editor-load + save +
+render) — **behavior-preserving** (converted video resolves to the same iframe src), preserving
+id/style/advanced/animation/preset. `embed` moved from *media* to *legacy* palette group (still
+registered/renderable for back-compat → satisfies "every registry widget has a group" guard, **count
+unchanged 37**) with a hint → Video. New `embed-video-unification.assertions.ts` (33: URL-variant
+detection, privacy host, converter mapping, **embed↔converted-video iframe equivalence**, normalizer
+migration preserving id/style, render embed/file/placeholder). Video editor gains paste-a-link hint.
+tsc/build/full-sweep/Hebrew/RGL/package/migration scans green. **No migration, no package.** Details:
+`docs/video-unification-w1.md`. **Remaining W1:** Rich Text v2, legacy removal (D7-gated). **Next:
+more W1, or another track.**
+
+**Phase W1 — Image v2 (display controls) COMPLETE (2026-06-13).** Additive `ImageWidgetProps` gains
+`rounded?` (radius token, default "lg" preserves v1 look) + a **focal point** (`focalX?`/`focalY?`
+0–100 → `object-position` when cropping with `objectFit:"cover"`). Pure `image-utils.ts` —
+`clampFocal`, `normalizeImageRadius`, `getImageRadiusClass`, `getImageObjectPosition` (emitted **only
+when it changes the crop** — skipped for contain + default centre), `setImageDisplay` — + 25
+assertions. `ImageWidget` applies the rounding class + focal object-position (so full+1:1 = true
+circle crop, portraits keep the subject in view). `ImageContentEditor` gains a rounding select + focal
+X/Y sliders (shown only for cover). **No widget-count change.** tsc/build/full-sweep/Hebrew/RGL/
+package/migration scans green. **No migration, no package.** Drop/paste + compact menu = E5 (deferred).
+Details: `docs/image-v2-w1.md`. **Remaining W1:** Rich Text v2, Video unification, legacy removal.
+**Next: more W1, or another track.**
+
+**Phase W1 — Button v2 COMPLETE (2026-06-13).** Additive `ButtonWidgetProps` gains `buttonStyle?`
+(filled/outline/ghost/soft), `size?` (sm/md/lg), `fullWidth?`, `icon?` (curated id reusing the icon
+registry), `iconPosition?`. Pure `button-utils.ts` — `normalizeButtonProps` (defaults filled/md/start,
+clamp, fallbacks, icon validated via `isIconName`, fullWidth coercion), `getButtonLayoutClassName`,
+`getButtonAppearanceStyle`, `getButtonIconSize`, `setButtonOptions` — + 30 assertions.
+**Self-contained appearance**: outline/ghost/soft emit **bounded inline CSS** (CSS-var colours +
+`color-mix`) over the existing `.cms-themed-button` class → no new arbitrary CSS, no JS, looks correct
+regardless of the page-level `[data-cms-button-style]` ancestor. `ButtonWidget` renders the optional
+lucide icon (SSR, aria-hidden) before/after the label + size/full-width layout classes.
+`ButtonContentEditor` gains the controls (variant relabelled "ערכת צבע" vs new "מראה"). Hover/click
+free via B2c; visual presets via W3. **No widget-count change.** tsc/build/full-sweep/Hebrew/RGL/
+package/migration scans green. **No migration, no package.** Details: `docs/button-v2-w1.md`.
+**Remaining W1:** Rich Text v2, Image v2, Video unification, legacy removal. **Next: more W1, or
+another track.**
+
+**Phase W1 — Heading v2 COMPLETE (2026-06-13).** The `heading` widget gains additive v2 fields:
+`eyebrow?`, `highlight?` (accent two-tone span), `subtitle?`, and `rotate?:{words[],mode:"fade"|"type"}`
+(animated rotating text). Pure `heading-utils.ts` — `normalizeHeadingProps` (trim/clamp, drop-empty,
+level fallback h2, rotate filter+cap 8, mode fallback fade), `headingNeedsTextfx` (≥2 words),
+`sectionsNeedTextfxRuntime` (deep scan), `setHeadingOptions` — + 34 assertions. `HeadingWidget`
+renders eyebrow → heading line (text + accent highlight span + rotating span) → muted subtitle; the
+**rotating span SSRs the first word** (visible JS-off) with the full list in `data-textfx-words`. New
+`public/runtime/textfx.js` (~2KB dep-free IIFE: fade cross-fade OR typewriter caret, reduced-motion
+skips entirely) loaded by `GridPageRenderer` only when a heading rotates. `HeadingContentEditor` gains
+the new fields (rotating words = textarea one-per-line + mode). **No widget-count change** (existing
+widget). tsc/build/full-sweep/Hebrew/RGL/package/migration scans green. **No migration, no package.**
+Details: `docs/heading-v2-w1.md`. **Remaining W1:** Rich Text v2, Button v2, Image v2, Video
+unification, legacy removal. **Next: more W1, or another track.**
+
+**Phase W3 — Preset/skin system FOUNDATION COMPLETE (2026-06-13).** §2.6 mechanism end-to-end:
+one-click curated widget looks the user can still style over. Additive `WidgetInstance.presetId?`
+(normalized in `validate.ts` — unknown ids dropped). Pure `widget-presets.ts`: `WidgetPreset
+{id,labelKey,style?:DesignStyle,skinClass?}` registry + `resolveWidgetPreset`/`mergePresetStyle`/
+`getPresetSkinClass`/`normalizeWidgetPresetId`. **Two preset kinds, both sanitization-safe:**
+token-style overlays (existing `DesignStyle` system) and curated **skin classes** (`vc-preset-*` in
+globals.css — underline/quote/polaroid, the "can't build by hand" ones). `WidgetRenderer` overlays
+`mergePresetStyle(preset.style, widget.style)` (**user style always wins**) through the SAME
+sanitized helpers + appends the skin class → **no arbitrary CSS reaches the DB**, editor↔public
+parity intact. Inspector **preset strip** in the Design tab wired via new history op
+`updateWidgetPreset` (editor-utils → usePageEditorState → EditorRightInspector →
+WidgetDesignControls). First presets: heading (accent/boxed/underline), text (card/muted/quote),
+image (rounded/circle/shadow/framed/polaroid). New `widget-presets.assertions.ts` (40: registry
+integrity, normalize-idempotence, merge precedence, render composition); `widget-design-controls`
+parity guard updated. tsc/build/full-sweep/Hebrew/RGL/package/migration scans green. **No migration,
+no package.** Details: `docs/preset-system-w3.md`. **Remaining:** presets for more widgets,
+propPatch decorative presets, live preset thumbnails (E4). **Next: more W3/W1, or another track.**
+
+**Phase W1 — Frame container widget COMPLETE (2026-06-13).** New `frame` Container Widget — a
+**single decorative panel** wrapped in a curated skin. Reuses the entire container model
+(`ContainerPanel`, `normalizeContainerPanels`, generic `WithPanels` nested ops, deep-clone, the
+containment recursion graph), **forced to exactly one panel** (`normalizeFrameProps` slices to 1).
+`FrameVariant = subtle|elevated|outline|brutalist|glass` → **platform CSS classes** `vc-frame
+vc-frame-<variant>` in globals.css (theme-token aware via color-mix/backdrop-filter). **No arbitrary
+CSS reaches the DB, zero JS** — the renderer only emits an allowlisted token class +
+`data-frame-variant`. `FrameWidget` renders the panel via `SectionRenderer`; `FrameContentEditor` =
+variant select + edit-content. Full integration: container-widgets (normalize/default/setVariant/
+deep-clone), containment-policy (both collectors descend frame panels), defaults, registry,
+WidgetRenderer (depth-guarded), nested-editing dispatcher, palette (interactive), media, he.ts. Count
+guard 36→37; profiles auto-derived. container-widgets assertions +~17; tsc/build/full-sweep/Hebrew/
+RGL(only GridVisualSectionEditor)/package/migration scans green. **No migration, no package.** Details:
+`docs/frame-widget-w1.md`. **Remaining W1:** Heading v2, Rich Text v2, Button v2, Image v2, Video
+unification, legacy removal. **Next: more W1, or another track.**
+
+**Phase W2 — Carousel container widget COMPLETE (2026-06-13).** New `carousel` Container Widget —
+slides the visitor pages through. Reuses the **entire** tabs/accordion container model
+(`ContainerPanel` slides, `normalizeContainerPanels`, generic `WithPanels` nested-widget ops,
+deep-clone, the containment recursion graph) so it inherits nested-canvas editing + the recursion
+guard for free. **First container with zero React in public output:** `CarouselWidget` emits pure
+HTML + a CSS scroll-snap track (every slide reachable by scroll/swipe with JS off); new
+`public/runtime/carousel.js` (~2.5KB dep-free IIFE) reveals prev/next/dots (hidden at SSR), syncs
+the active dot via IntersectionObserver, runs optional autoplay (pauses on hover/focus,
+reduced-motion-aware). **RTL-safe** (navigates via `scrollIntoView`, not signed deltas).
+`CarouselWidgetProps {panels, activePanelId?, autoplay?, autoplaySeconds?(2–30), loop?}`. Full
+integration: container-widgets (normalize/default/slide-ops/deep-clone), containment-policy
+(descends carousel panels in both collectors), defaults, registry, WidgetRenderer (depth-guarded),
+CarouselContentEditor, nested-editing dispatcher (`DesignUnitVisualEditor`), palette tile
+(interactive), media collection, he.ts. `GridPageRenderer` injects the runtime only when a carousel
+is present. Count guard 35→36; profiles auto-derived. container-widgets assertions +22; tsc/build/
+full-sweep/Hebrew/RGL(only GridVisualSectionEditor)/package/migration scans green. **No migration,
+no package.** Details: `docs/carousel-widget-w2.md`. **Remaining W2:** Alert/Pricing presets.
+**Next: W1 Frame, or another track.**
+
+**Phase W2 — Table public sort/search COMPLETE (2026-06-13).** Progressive enhancement on the
+existing `table` widget — no new widget. Additive `TableWidgetProps.sortable?/searchable?`
+(normalized, opt-in; `setTableOptions` extended). `TableWidget` emits a `data-table` container,
+`data-table-sortable` headers (`data-sort-index`+`aria-sort="none"`), and a search box wrapped in
+a `hidden` container (JS-off ⇒ clean static table, no inert control). New `public/runtime/table.js`
+(~2KB dep-free IIFE): numeric-aware column sort (asc⇄desc, `aria-sort`+caret, click + Enter/Space),
+case-insensitive row filter + "no results" note (reveals the search box). `GridPageRenderer` loads
+it only when `sectionsNeedTableRuntime()` (deep scan incl. nested) finds an enabled table. Two
+inspector toggles in `TableContentEditor`. Table-badge assertions +~16 (defaults false, opt-in
+markup, static table emits no enhancement attrs, deep-scan gate, runtime is import/RGL-free);
+tsc/build/full-sweep/Hebrew/RGL/package/migration scans green. **Remaining Table v2:** responsive
+modes, on-canvas cell edit. Details: `docs/table-csv-import-w2.md`. **Next: W2 Carousel.**
+
+**Phase B3b — client-only timeOfDay condition COMPLETE; auth/language DEFERRED (2026-06-13).**
+First **client-evaluated** visibility condition + the `runtime/conditions.js` runtime.
+`VisibilityConditionTimeOfDay {from?,to?}` ("HH:MM", overnight-wrap when from>to). The server
+**cannot** know the visitor timezone → **fails open** at SSR (renders visible) and
+`SectionRenderer` emits `data-cond-time="<from>-<to>"` on the widget's `display:contents` wrapper.
+`public/runtime/conditions.js` (~1KB dep-free IIFE) evaluates the window vs the **visitor's local
+clock**, toggles inline `display:none` (overrides display:contents), re-checks every 60s.
+**JS-off ⇒ visible** (correct fail-open). Pure `parseHHMM`/`evaluateTimeOfDayWindow` asserted; the
+runtime mirrors the window logic. `GridPageRenderer` injects the runtime only when
+`sectionsNeedConditionsRuntime()` (deep scan) finds a client condition (date-only pages ship zero
+JS). Inspector now manages dateRange + timeOfDay as independent AND-list parts. Conditions
+assertions 20→~48; tsc/build/full-sweep/Hebrew/RGL/package/migration scans green. **Honest note:**
+SSR-visible→runtime-hide means a brief possible flash before the deferred script runs (inherent to
+fail-open + JS-off-must-show). Details: `docs/visibility-conditions-b3.md` (B3b). **Next: W2.**
+
+**Phase B2c — click/time triggers + hover effects COMPLETE; exit/replay DEFERRED (2026-06-13).**
+Completes the B2 *trigger* set and adds a pure-CSS hover effect. `AnimationTrigger += "click"|"time"`
+and `WidgetAnimation.hover?: HoverEffectId` (grow/lift/glow/tilt). **Click** = replayable attention
+effect (runtime adds `vc-anim` on click, removes on `animationend`, forced reflow restarts a rapid
+double-click). **Time** = plays once after `delay` ms from load (renderer emits
+`data-anim-time`+`data-anim-after`; `getEntranceAnimationStyle` omits CSS `animation-delay` for time
+so the wait isn't doubled). Both reuse the B2b visible-at-rest / `data-anim-*` / runtime-adds-class
+model. **Hover is pure CSS** — `vc-hover vc-hover-<id>` `:hover` transition in `globals.css`,
+reduced-motion-guarded, **zero JS**. `runtime/animations.js` extended (still one dep-free IIFE:
+`initViewport`+`initClick`+`initTime`); `GridPageRenderer` loads it when `sectionsNeedAnimationRuntime()`
+finds **any** non-`load` trigger (load-only + hover ⇒ still zero public JS). Inspector Animation group
+gained the 2 trigger options + a hover select (handlers preserve each other's sibling value). Animation
+assertions 29→48; tsc/build/full-sweep/Hebrew/RGL/package/migration scans green. Details:
+`docs/animation-b2.md` (B2c section). **Deferred:** exit animations + editor replay. **Next: B3b.**
+
+**Phase W2 — Countdown widget COMPLETE (2026-06-12).** New `countdown` leaf widget — live count
+down to a target datetime; SSR snapshot + a tiny runtime that ticks each second (plan-aligned:
+"countdown = small leaf widget + runtime/countdown.js"). **Shipped:** schema
+(`WidgetType+="countdown"`; `CountdownWidgetProps {target?,title?,endedText?}`); pure
+`src/lib/grid-cms/countdown-utils.ts` (`computeCountdown(targetMs,nowMs)`→days/hrs/min/sec+`ended`,
+floored at 0; `padCountdownUnit`; `normalizeCountdownProps` ISO→ms) + `countdown-utils.assertions.ts`
+(13); `CountdownWidget.tsx` SSR (units block of `data-countdown-unit` spans + SSR-hidden
+`data-countdown-ended` msg, `data-countdown-target` ISO, theme tokens, **he.ts** unit labels —
+public renderer imports he like other widgets); `public/runtime/countdown.js` (~1.5KB dependency-free
+IIFE: reproduces breakdown, updates unit spans each second, reveals ended msg + stops); conditional
+load in `GridPageRenderer` via `collectContainmentEdgesFromSections(...).some(e=>e.widgetType==="countdown")`
+(reuses B2b pattern); registry (6×2), palette tile (marketing group), `CountdownContentEditor`
+(datetime-local + title + ended-text). Count guard 34→35; profiles auto-derived; fixed exhaustive
+`WIDGET_LABELS`. **Live QA: runtime ticked 59→56 in the real DOM** (setInterval fires in bg tab,
+unlike B2b's IO). Runtime serves correctly. No migration/package; runtime is plain JS. Validation:
+tsc ✓, build ✓ (all suites incl. new `countdown-utils` 13, oracle at 35 widgets),
+Hebrew/RGL/package/migration scans clean. Details: `docs/countdown-widget-w2.md`. **Remaining W2:**
+Carousel, Alert/Pricing presets, Table sort/search. **Next: W2 Carousel, or another track.**
+
+**Phase W1 — Shape leaf widget COMPLETE; rest of W1 NOT STARTED (2026-06-12).** W1 is a
+multi-widget phase; this pass shipped the **`shape`** leaf widget — a curated decorative
+SVG with theme-token fill, SSR-only, **zero client JS**, `aria-hidden`. **Shipped (standard
+leaf-widget integration mirroring badge):** schema (`WidgetType+="shape"`; `ShapeKind` 8
+kinds blob/circle/square/triangle/wave/diagonal/ring/star; `ShapeTone`
+primary/accent/muted/text; `ShapeWidgetProps {kind,tone,opacity}`); pure
+`src/lib/grid-cms/shape-utils.ts` (`SHAPE_TONE_VAR` tone→`var(--cms-color-*)`,
+`normalizeShapeProps` clamp/fallback, `setShapeOptions`) + `shape-utils.assertions.ts` (12);
+`ShapeWidget.tsx` renderer (inline SVG path per kind, token fill+opacity) wired in
+`WidgetRenderer`; `widgets.ts` registry (3×3 default, `canAnimate:true`); `ShapeContentEditor`
+inspector (kind/tone selects + opacity range) wired in `WidgetPropsEditor`; palette tile in
+`EditorLeftSidebar` "base" group; he.ts (label/description/keywords/editor strings). **Profiles
+auto-derived** — `STANDARD_PALETTE_WIDGETS` is computed from the registry so page/general
+include `shape` with no edit; exact-listed header/footer/hero/cta/card unaffected. Count guard
+`palette-discoverability` 32→33; also fixed the exhaustive `WIDGET_LABELS` map in
+`SectionEditorPanel`. **Live QA (authenticated):** editor renders with the draggable "צורה"
+palette tile (no error); the blob path computes a valid 95×88 bbox in the 100×100 viewBox,
+fill resolves to the primary token (`rgb(79,70,229)` fallback) with honoured fill-opacity —
+SVG draws in the real DOM. **The palette-discoverability + design-unit-profiles suites are a
+completeness oracle** (they pass → all wiring present). No migration/package/JS. Validation:
+tsc ✓, build ✓ (all suites incl. new `shape-utils` 12), Hebrew/RGL/package/migration scans
+clean. Details: `docs/shape-widget-w1.md`. **Remaining W1:** Frame, Heading v2, Rich Text v2,
+Button v2, Image v2, Video unification, legacy removal. **Next: continue W1 or W3/B3.**
+
+**Phase B3 — B3a (server-evaluable dateRange) COMPLETE; client-only + more types DEFERRED
+(2026-06-12).** Visibility conditions: `advanced.conditions` AND-list. B3a ships the
+**server-evaluable `dateRange`** — the public renderer evaluates it at render time and
+**omits the widget from the HTML entirely** when out of range (§11 "no trace"); zero JS.
+**Shipped:** pure `src/lib/grid-cms/conditions.ts` (`VisibilityCondition {type:"dateRange",
+start?,end?}`; `evaluateVisibilityConditions(list,{nowMs})` AND-semantics, date-only end
+inclusive through the day, **fail-open** for unknown types; `normalizeVisibilityConditions`
+drops malformed/bound-less/unknown + caps 8; `validateVisibilityConditions`) +
+`conditions.assertions.ts` (20); additive `DesignAdvanced.conditions` normalized+validated in
+`design-style.ts`; public `SectionRenderer` evaluates per widget (`Date.now()`) and returns
+`null` (no placement divs); editor producer in the Advanced tab (`WidgetAdvancedControls`:
+enable toggle + start/end `type=date` inputs via `onAdvancedChange` merge). **Live QA
+(authenticated):** Advanced tab renders the "תנאי תצוגה" group; enabling reveals the 2 date
+inputs (reverted). SSR-removal = 20-assertion evaluator + trivial `return null` (build-
+verified). **Deferred (B3b):** client-only conditions (time-of-day/auth) + `runtime/
+conditions.js`, language + future types (geo/role/content-value), multi-condition builder,
+editor "hidden by condition" ghosting. No migration/package/JS. Validation: tsc ✓, build ✓
+(all suites incl. new `conditions` 20), Hebrew/RGL/package/migration scans clean. Details:
+`docs/visibility-conditions-b3.md`. **Next: W2 (data/content widgets), B3b, or remaining W1.**
+
 ---
 
 ## Current Phase
@@ -1690,6 +3102,8 @@ These must not be violated:
 - **Internal layout schema is library-agnostic** — `col/row/colSpan/rowSpan`, never `x/y/w/h`
 - **RGL is editor-only** — never imported by public renderer, schema, or preview routes
 - **Raw RGL `x/y/w/h` must never be persisted** to the database
+- **Active project slug resolves through `getActiveProjectSlug()`** (`src/lib/cms/active-project.ts`) — server entry points must not hardcode `"local-site"`; the only allowed exceptions are that helper's constant, `he.ts` display data, and pure client-reachable fallback default params
+- **All editor layout mutations go through `usePageEditorState`'s `commitLayout`** (history + dirty) — no component may set the layout outside the hook, or it bypasses undo/redo
 - **Theme stored in `site_settings.theme`** JSONB
 - **`ThemeVariables` injects CSS variables** server-side
 - **Public Hero/CTA buttons consume theme button style variants** via CSS class

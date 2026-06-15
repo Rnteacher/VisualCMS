@@ -38,6 +38,12 @@ import {
   resolveMediaAssetsByIds,
 } from "@/lib/cms/media-resolve";
 import { resolvePageBindingsForEntry } from "@/lib/cms/content-binding-resolver";
+import { resolveListingDataForLayout } from "@/lib/cms/listing-data-resolver";
+import {
+  documentToSections,
+  normalizeGridDocument,
+  redistributeSectionsToDocument,
+} from "@/lib/grid-cms/document-model";
 import { resolveReusableComponents } from "@/lib/cms/reusable-components";
 import { resolveSiteLayoutSlotsForPage } from "@/lib/cms/site-layout-assignments";
 import { SiteLayoutComposition } from "@/lib/grid-cms/renderer/SiteLayoutComposition";
@@ -47,19 +53,26 @@ import { getPublishedPageById } from "@/lib/cms/pages";
 import { getContentEntryBySlugAndContentTypeId } from "@/lib/cms/content-entries";
 import { isReservedRouteBase } from "@/lib/content-engine/template-db-types";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getSiteBaseUrl } from "@/lib/site/site-url";
+import { buildPublicMetadata } from "@/lib/site/page-metadata";
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
 type Props = {
-  params: Promise<{ routeBase: string; entrySlug: string }>;
+  // First segment is the content-type route base. The folder is named `[slug]`
+  // so single pages (`/[slug]`) share the same dynamic segment; here we read it
+  // back as `routeBase` for the content-entry resolution below.
+  params: Promise<{ slug: string; entrySlug: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
 // ---------------------------------------------------------------------------
@@ -67,7 +80,7 @@ type Props = {
 // ---------------------------------------------------------------------------
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { routeBase, entrySlug } = await params;
+  const { slug: routeBase, entrySlug } = await params;
 
   // Quick guards — avoid DB calls for reserved or invalid segments.
   if (isReservedRouteBase(routeBase)) return {};
@@ -93,20 +106,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const entryTitle = entryResult.entry.title;
   const siteTitle = page.seo_title ?? page.title;
 
-  return {
+  return buildPublicMetadata({
     title: entryTitle ? `${entryTitle} | ${siteTitle}` : siteTitle,
-    description: page.seo_description ?? undefined,
-  };
+    description: page.seo_description,
+    path: `/${routeBase}/${entrySlug}`,
+    baseUrl: getSiteBaseUrl(),
+  });
 }
 
 // ---------------------------------------------------------------------------
 // Page component
 // ---------------------------------------------------------------------------
 
-export default async function SingleEntryPage({ params }: Props) {
+export default async function SingleEntryPage({ params, searchParams }: Props) {
   await connection();
 
-  const { routeBase, entrySlug } = await params;
+  const { slug: routeBase, entrySlug } = await params;
+  const entrySearchParams = searchParams ? await searchParams : undefined;
 
   // ── Step 1: guard reserved route bases ────────────────────────────────────
   // Next.js static routes (/admin, /preview, /auth, /media, /debug) already
@@ -153,21 +169,33 @@ export default async function SingleEntryPage({ params }: Props) {
   const entry = entryResult.entry;
 
   // ── Step 5: apply binding resolver (resolver-before-render) ──────────────
-  let layout = page.layout as unknown as GridPageLayout;
+  // page.layout may be a v1 layout or a v2 multi-canvas document (M1b). Run the
+  // resolvers over a FLAT view (all canvases' sections — they map 1:1) and
+  // redistribute the patched sections back into the document for render.
+  const rawLayout = page.layout as unknown;
+  const doc = normalizeGridDocument(rawLayout);
+  const isV2Document =
+    typeof rawLayout === "object" && rawLayout !== null && (rawLayout as { version?: unknown }).version === 2;
+  let flat: GridPageLayout = { version: 1, sections: documentToSections(doc) };
 
   if (entry.id && page.id) {
     const resolved = await resolvePageBindingsForEntry({
       pageId: page.id,
       entryId: entry.id,
-      layout,
+      layout: flat,
     });
-    // resolved.layout is always defined (falls back to original on error).
-    layout = resolved.layout as GridPageLayout;
+    flat = resolved.layout as GridPageLayout;
   }
+
+  flat = await resolveListingDataForLayout(flat, { searchParams: entrySearchParams });
+
+  const renderLayout: unknown = isV2Document
+    ? redistributeSectionsToDocument(doc, flat.sections)
+    : flat;
 
   // ── Step 6: resolve theme, page componentInstances, and header/footer slots
   // Slot resolution uses the routeBase + content type + template page context.
-  const componentIds = collectReusableComponentIds(layout);
+  const componentIds = collectReusableComponentIds(flat);
   const [theme, reusableComponents, slots] = await Promise.all([
     getSiteTheme(SITE_SLUG),
     resolveReusableComponents(componentIds),
@@ -184,7 +212,7 @@ export default async function SingleEntryPage({ params }: Props) {
     ...(slots.header
       ? collectMediaAssetIdsFromSections(slots.header.layoutJson)
       : []),
-    ...collectMediaAssetIds(layout),
+    ...collectMediaAssetIds(flat),
     ...(slots.footer
       ? collectMediaAssetIdsFromSections(slots.footer.layoutJson)
       : []),
@@ -201,11 +229,13 @@ export default async function SingleEntryPage({ params }: Props) {
           <h1 className="text-4xl font-bold tracking-normal">{entry.title}</h1>
         </header>
         <SiteLayoutComposition
-          layout={layout}
+          layout={renderLayout}
           mediaAssets={mediaAssets}
           reusableComponents={reusableComponents}
           headerSections={slots.header?.layoutJson}
           footerSections={slots.footer?.layoutJson}
+          headerBehavior={theme.chrome.headerBehavior}
+          pageId={page.id}
         />
       </main>
     </ThemeVariables>

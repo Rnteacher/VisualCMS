@@ -435,6 +435,17 @@ export function getActiveDesignUnitKinds(): DesignUnitKind[] {
 }
 
 /**
+ * Kinds that can be created today from the unified library — active profiles
+ * whose create preset is active. This is the single source for "what can I
+ * create, and how" (`getDesignUnitProfile(kind).create.createUrl`).
+ */
+export function listCreatableDesignUnitKinds(): DesignUnitKind[] {
+  return listDesignUnitProfiles()
+    .filter((profile) => profile.active && profile.create.active)
+    .map((profile) => profile.kind);
+}
+
+/**
  * Returns the profile for a kind, with a safe fallback to the `page` profile
  * for any unknown/invalid kind so callers never crash on bad input.
  */

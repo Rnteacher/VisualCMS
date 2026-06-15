@@ -23,6 +23,9 @@ import type {
   TableRow,
   ListItem,
   AnchorMenuItem,
+  PricingPlan,
+  FormField,
+  ProgressItem,
 } from "./schema";
 import { he } from "@/lib/i18n/he";
 import type { IconName } from "./foundation-widgets";
@@ -561,6 +564,48 @@ export const widgetRegistry = {
     },
   },
 
+  // Container Widget (W2). Slides = nested panels (like tabs), but the public
+  // renderer is pure HTML + CSS scroll-snap with a vanilla `runtime/carousel.js`
+  // (zero React). Registry default props are an empty placeholder; real slides
+  // are built by `createDefaultWidget("carousel")`.
+  carousel: {
+    type: "carousel",
+    // Full-width, tall enough to show a slide + controls.
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 8 },
+    defaultProps: { panels: [] as ContainerPanel[] },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 4,
+      maxRowSpan: 30,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Container Widget (W1). Single decorative panel wrapped in a curated skin
+  // (CSS class only). Registry default props are an empty placeholder; the real
+  // default panel is built by `createDefaultWidget("frame")`.
+  frame: {
+    type: "frame",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 4 },
+    defaultProps: { panels: [] as ContainerPanel[], variant: "subtle" },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 30,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
   // Leaf marketing widget (X7O-A). Curated social/contact links. Registry holds
   // an EMPTY placeholder; `createDefaultWidget("socialLinks")` seeds starter
   // links with fresh unique ids (so two instances never share link ids).
@@ -814,6 +859,263 @@ export const widgetRegistry = {
     capabilities: {
       canHaveBackground: false,
       canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf decorative widget (W1). A single curated SVG shape with token fill.
+  // SSR-only, zero JS; fills its grid cell and is purely decorative.
+  shape: {
+    type: "shape",
+    defaultPlacement: { col: 1, row: 1, colSpan: 3, rowSpan: 3 },
+    defaultProps: {
+      kind: "blob",
+      tone: "primary",
+      opacity: 100,
+    },
+    constraints: {
+      minColSpan: 1,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 12,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
+  // Leaf data-viz widget (W2). Single-series bar/line chart as in-house SSR SVG.
+  chart: {
+    type: "chart",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 4 },
+    defaultProps: {
+      type: "bar",
+      tone: "primary",
+      points: [
+        { label: "A", value: 8 },
+        { label: "B", value: 14 },
+        { label: "C", value: 6 },
+        { label: "D", value: 11 },
+      ],
+      showValues: false,
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 10,
+    },
+    capabilities: {
+      canHaveBackground: true,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (W2). Live countdown to a target datetime (SSR snapshot + a tiny
+  // runtime tick). No external library.
+  countdown: {
+    type: "countdown",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 2 },
+    defaultProps: {
+      target: "",
+      title: "",
+      endedText: "",
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 4,
+    },
+    capabilities: {
+      canHaveBackground: true,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (W2). Semantic info/success/warning/error callout box. Pure
+  // HTML + CSS (variant skins in globals.css), no runtime, no library.
+  alert: {
+    type: "alert",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 2 },
+    defaultProps: {
+      variant: "info",
+      title: "",
+      text: "",
+      showIcon: true,
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 4,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (W2). A row of pricing plans/tiers. Pure HTML + CSS, no runtime.
+  // `createDefaultWidget("pricing")` seeds starter plans with fresh unique ids.
+  pricing: {
+    type: "pricing",
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 5 },
+    defaultProps: {
+      columns: 3,
+      plans: [] as PricingPlan[],
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 12,
+    },
+    capabilities: {
+      canHaveBackground: true,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (W2). A stack of labelled progress / skill bars. Pure HTML + CSS.
+  // `createDefaultWidget("progress")` seeds starter bars with fresh unique ids.
+  progress: {
+    type: "progress",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 3 },
+    defaultProps: {
+      showValue: true,
+      items: [] as ProgressItem[],
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 10,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (W2). A two-faced card that flips on hover/focus. Pure CSS 3D.
+  flipCard: {
+    type: "flipCard",
+    defaultPlacement: { col: 1, row: 1, colSpan: 4, rowSpan: 3 },
+    defaultProps: {
+      frontHeading: "",
+      frontText: "",
+      backHeading: "",
+      backText: "",
+      height: 220,
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 10,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (W2). A before/after image slider. SSR static split + a gated
+  // runtime/compare.js for dragging.
+  imageCompare: {
+    type: "imageCompare",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 4 },
+    defaultProps: {
+      startPosition: 50,
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 2,
+      maxRowSpan: 12,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (W2). A star rating with fractional fill. Pure SVG/CSS, no JS.
+  rating: {
+    type: "rating",
+    defaultPlacement: { col: 1, row: 1, colSpan: 4, rowSpan: 1 },
+    defaultProps: {
+      value: 4.5,
+      max: 5,
+      showValue: true,
+    },
+    constraints: {
+      minColSpan: 2,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 3,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (H3). A card grid of published content entries of a chosen
+  // content type. Entry data is injected server-side before render; the renderer
+  // is pure + SSR (page 1 works JS-off). No runtime, no library.
+  listing: {
+    type: "listing",
+    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 5 },
+    defaultProps: {
+      limit: 6,
+      sort: "newest",
+      columns: 3,
+    },
+    constraints: {
+      minColSpan: 4,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 16,
+    },
+    capabilities: {
+      canHaveBackground: true,
+      canAnimate: true,
+      canLink: false,
+    },
+  },
+
+  // Leaf widget (F1). A plain HTML contact form posting to an author-configured
+  // action (Netlify-Forms compatible). Pure HTML + native validation, no runtime.
+  // `createDefaultWidget("form")` seeds starter fields with fresh unique ids.
+  form: {
+    type: "form",
+    defaultPlacement: { col: 1, row: 1, colSpan: 8, rowSpan: 5 },
+    defaultProps: {
+      method: "post",
+      honeypot: true,
+      fields: [] as FormField[],
+    },
+    constraints: {
+      minColSpan: 3,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 16,
+    },
+    capabilities: {
+      canHaveBackground: true,
+      canAnimate: true,
       canLink: false,
     },
   },

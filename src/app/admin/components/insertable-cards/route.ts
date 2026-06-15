@@ -22,8 +22,9 @@
 
 import { NextResponse } from "next/server";
 import { getInsertableCardSources } from "@/lib/cms/reusable-components";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);

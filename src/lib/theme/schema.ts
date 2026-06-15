@@ -1,3 +1,5 @@
+import type { HeaderBehavior } from "./header-behavior";
+
 export type ThemeVersion = 1;
 
 export type ColorPalette = {
@@ -47,6 +49,11 @@ export type ButtonTokens = {
   style: ButtonStyle;
 };
 
+/** Site chrome tokens (Phase H1) — presentation of the header/footer slots. */
+export type ChromeTokens = {
+  headerBehavior: HeaderBehavior;
+};
+
 export type SiteTheme = {
   version: ThemeVersion;
   colors: ColorPalette;
@@ -55,4 +62,5 @@ export type SiteTheme = {
   spacing: SpacingTokens;
   shadows: ShadowTokens;
   buttons: ButtonTokens;
+  chrome: ChromeTokens;
 };

@@ -25,6 +25,8 @@ import {
   TABLE_STYLES,
   deepCloneTableProps,
   normalizeTableProps,
+  sectionsNeedTableRuntime,
+  setTableOptions,
 } from "./table-utils";
 import {
   BADGE_SIZES,
@@ -311,6 +313,48 @@ console.log("table + badge assertions (X7O-E)");
   for (const t of ["timeline", "map", "featureList", "faq", "socialLinks", "stats", "logoStrip", "testimonial", "gallery", "video", "embed", "tabs", "accordion", "cards", "cardsGrid", "hero", "cta"] as WidgetType[]) {
     check(`${t} still registered`, t in widgetRegistry);
   }
+}
+
+// --- W2: sortable / searchable options + runtime markup ---
+{
+  const base: TableWidgetProps = {
+    headers: [{ id: "h1", text: "Name" }, { id: "h2", text: "Qty" }],
+    rows: [
+      { id: "r1", cells: [{ id: "a", text: "Apples" }, { id: "b", text: "5" }] },
+      { id: "r2", cells: [{ id: "c", text: "Bananas" }, { id: "d", text: "12" }] },
+    ],
+  };
+  check("normalize defaults sortable/searchable to false", !normalizeTableProps(base).sortable && !normalizeTableProps(base).searchable);
+  check("setTableOptions toggles sortable", setTableOptions(base, { sortable: true }).sortable === true);
+  check("setTableOptions toggles searchable", setTableOptions(base, { searchable: true }).searchable === true);
+  check("normalize coerces non-boolean to false", !normalizeTableProps({ ...base, sortable: "yes" as unknown as boolean }).sortable);
+
+  const plainHtml = renderToStaticMarkup(createElement(TableWidget, { props: normalizeTableProps(base) }));
+  check("static table emits no data-table / sort / search attributes", !plainHtml.includes("data-table=") && !plainHtml.includes("data-table-sortable") && !plainHtml.includes("data-table-search"));
+
+  const sortHtml = renderToStaticMarkup(createElement(TableWidget, { props: setTableOptions(base, { sortable: true }) }));
+  check("sortable table carries data-table + data-table-sortable", sortHtml.includes("data-table=") && sortHtml.includes("data-table-sortable"));
+  check("sortable headers carry data-sort-index + aria-sort", sortHtml.includes('data-sort-index="0"') && sortHtml.includes('aria-sort="none"'));
+
+  const searchHtml = renderToStaticMarkup(createElement(TableWidget, { props: setTableOptions(base, { searchable: true }) }));
+  check("searchable table renders a hidden search wrap + input", searchHtml.includes("data-table-search-wrap") && searchHtml.includes("data-table-search") && searchHtml.includes("hidden"));
+
+  // Runtime-load deep scan
+  const sec = (props: TableWidgetProps) => ({ widgets: [{ id: "w", type: "table", props }] });
+  check("sectionsNeedTableRuntime false for a plain table", !sectionsNeedTableRuntime([sec(base)]));
+  check("sectionsNeedTableRuntime true for a sortable table", sectionsNeedTableRuntime([sec(setTableOptions(base, { sortable: true }))]));
+  check("sectionsNeedTableRuntime true for a searchable table", sectionsNeedTableRuntime([sec(setTableOptions(base, { searchable: true }))]));
+  check(
+    "sectionsNeedTableRuntime true for a nested (tabs panel) sortable table",
+    sectionsNeedTableRuntime([
+      { widgets: [{ id: "t", type: "tabs", props: { panels: [{ id: "p", sections: [sec(setTableOptions(base, { sortable: true }))] }] } }] },
+    ]),
+  );
+
+  // runtime/table.js exists and is dependency-free + RGL-free
+  const tableRuntime = readFileSync("public/runtime/table.js", "utf8");
+  check("runtime/table.js has no imports/require", !/\bimport\b|\brequire\(/.test(tableRuntime));
+  check("runtime/table.js contains no RGL", !RGL_RE.test(tableRuntime));
 }
 
 if (failures > 0) {

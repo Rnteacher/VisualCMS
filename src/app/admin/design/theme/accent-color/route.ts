@@ -1,4 +1,5 @@
 import { updateSiteAccentColor } from "@/lib/cms/site-theme-actions";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 type AccentColorUpdateBody = {
   accentColor?: unknown;
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateSiteAccentColor({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     accentColor: body.accentColor,
   });
 

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { RichTextWidgetProps } from "@/lib/grid-cms/schema";
+import { normalizeRichTextBlocks, renderRichTextHtml } from "@/lib/grid-cms/rich-text-utils";
 
 const richTextStyle = {
   color: "var(--cms-widget-text-color, var(--cms-color-text, #0f172a))",
@@ -22,13 +23,17 @@ const richTextStyle = {
 } as CSSProperties;
 
 export function RichTextWidget({ props }: { props: RichTextWidgetProps }) {
-  if (!props.html) return null;
+  // v2: structured blocks → emitted to a safe tag allowlist (trusted by
+  // construction). v1 fallback: the legacy raw `html` string.
+  const blocks = normalizeRichTextBlocks(props.blocks);
+  const html = blocks.length > 0 ? renderRichTextHtml(blocks) : (props.html ?? "");
+  if (!html) return null;
 
   return (
     <div
       className="prose prose-neutral max-w-none prose-headings:tracking-normal"
       style={richTextStyle}
-      dangerouslySetInnerHTML={{ __html: props.html }}
+      dangerouslySetInnerHTML={{ __html: html }}
     />
   );
 }

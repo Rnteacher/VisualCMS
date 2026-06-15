@@ -42,4 +42,7 @@ export const DEFAULT_THEME: SiteTheme = {
     radius: "0.375rem",
     style: "filled",
   },
+  chrome: {
+    headerBehavior: "static",
+  },
 };

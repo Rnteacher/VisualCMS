@@ -17,9 +17,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getMediaAssetById } from "@/lib/cms/media-assets";
 import { fetchDriveImageBytes } from "@/lib/drive/thumbnail";
-
-const PUBLIC_MEDIA_CACHE_CONTROL =
-  "public, max-age=300, stale-while-revalidate=86400";
+import {
+  computeMediaETag,
+  isNotModified,
+  lastModifiedHeader,
+  mediaCacheHeaders,
+} from "@/lib/site/media-cache";
 
 export async function GET(
   _req: NextRequest,
@@ -58,6 +61,23 @@ export async function GET(
     );
   }
 
+  // Conditional GET: answer 304 from the asset's validators WITHOUT re-streaming
+  // Drive bytes when the client's cached copy is still current.
+  const etag = computeMediaETag(asset);
+  const lastModified = lastModifiedHeader(asset);
+  if (
+    isNotModified(
+      {
+        ifNoneMatch: _req.headers.get("if-none-match"),
+        ifModifiedSince: _req.headers.get("if-modified-since"),
+      },
+      etag,
+      lastModified,
+    )
+  ) {
+    return new Response(null, { status: 304, headers: mediaCacheHeaders(asset) });
+  }
+
   const bytesResult = await fetchDriveImageBytes({
     driveFileId: asset.drive_file_id,
     mimeType: asset.mime_type,
@@ -75,7 +95,7 @@ export async function GET(
     headers: {
       "Content-Type": bytesResult.contentType,
       "Content-Length": String(bytesResult.buffer.length),
-      "Cache-Control": PUBLIC_MEDIA_CACHE_CONTROL,
+      ...mediaCacheHeaders(asset),
     },
   });
 }

@@ -31,13 +31,19 @@
  * never imports the editor grid library.
  */
 
-import type { CSSProperties } from "react";
 import type { GridSection } from "@/lib/grid-cms/schema";
 import type { MediaAssetMap } from "@/lib/media/media-assets";
 import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
+import {
+  getHeaderSlotClassName,
+  getHeaderSlotDataAttributes,
+  headerBehaviorNeedsRuntime,
+  normalizeHeaderBehavior,
+  resolveHeaderSlotStyle,
+  type HeaderBehavior,
+} from "@/lib/theme/header-behavior";
 import { GridPageRenderer } from "./GridPageRenderer";
-
-const SLOT_STYLE: CSSProperties = {};
+import { GridDocumentRenderer } from "./GridDocumentRenderer";
 
 export function SiteLayoutComposition({
   layout,
@@ -45,6 +51,8 @@ export function SiteLayoutComposition({
   reusableComponents,
   headerSections,
   footerSections,
+  headerBehavior,
+  pageId,
 }: {
   /** The host page layout (raw or normalized). */
   layout: unknown;
@@ -56,11 +64,24 @@ export function SiteLayoutComposition({
   headerSections?: GridSection[];
   /** Sections of the assigned footer reusable component, if any. */
   footerSections?: GridSection[];
+  /** Site-level header scroll behavior (Phase H1). Defaults to static. */
+  headerBehavior?: HeaderBehavior;
+  /** F4: host page id, threaded to first-party form widgets in the page body. */
+  pageId?: string;
 }) {
+  const behavior = normalizeHeaderBehavior(headerBehavior);
+  const hasHeader = Boolean(headerSections && headerSections.length > 0);
+  const headerData = getHeaderSlotDataAttributes(behavior);
+
   return (
     <>
-      {headerSections && headerSections.length > 0 ? (
-        <div data-site-layout-slot="header" style={SLOT_STYLE}>
+      {hasHeader ? (
+        <div
+          data-site-layout-slot="header"
+          className={getHeaderSlotClassName(behavior)}
+          style={resolveHeaderSlotStyle(behavior)}
+          {...headerData}
+        >
           <GridPageRenderer
             layout={{ version: 1, sections: headerSections }}
             mediaAssets={mediaAssets}
@@ -69,22 +90,32 @@ export function SiteLayoutComposition({
         </div>
       ) : null}
 
+      {/* M1b: the page body renders through the multi-canvas document renderer.
+          A v1 layout normalises to a SINGLE canvas (no full-height chrome / no
+          flow), so single-canvas pages are visually unchanged; v2 documents
+          render their canvases as full-height segments with one runtime pass. */}
       <div data-site-layout-slot="page">
-        <GridPageRenderer
-          layout={layout}
+        <GridDocumentRenderer
+          document={layout}
           mediaAssets={mediaAssets}
           reusableComponents={reusableComponents}
+          pageId={pageId}
         />
       </div>
 
       {footerSections && footerSections.length > 0 ? (
-        <div data-site-layout-slot="footer" style={SLOT_STYLE}>
+        <div data-site-layout-slot="footer">
           <GridPageRenderer
             layout={{ version: 1, sections: footerSections }}
             mediaAssets={mediaAssets}
             reusableComponents={{}}
           />
         </div>
+      ) : null}
+
+      {/* H1: load the tiny header runtime ONLY for auto-hide (sticky is pure CSS). */}
+      {hasHeader && headerBehaviorNeedsRuntime(behavior) ? (
+        <script src="/runtime/header.js" defer />
       ) : null}
     </>
   );

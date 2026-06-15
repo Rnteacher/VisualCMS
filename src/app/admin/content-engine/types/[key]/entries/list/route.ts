@@ -15,8 +15,9 @@
 
 import { listContentEntries } from "@/lib/cms/content-entries";
 import type { ContentEntry } from "@/lib/content-engine/types";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 function toSafeEntry(entry: ContentEntry) {
   return {

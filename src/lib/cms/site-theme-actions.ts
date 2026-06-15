@@ -2,12 +2,13 @@ import "server-only";
 
 import { createServerClient } from "@/lib/supabase/server";
 import {
+  HEADER_BEHAVIORS,
   isAllowedThemeButtonRadius,
   isAllowedThemeButtonStyle,
   isAllowedThemeFontFamily,
   normalizeSiteTheme,
 } from "@/lib/theme";
-import type { SiteTheme } from "@/lib/theme";
+import type { HeaderBehavior, SiteTheme } from "@/lib/theme";
 
 type UpdateSiteGridGapInput = {
   siteSlug: string;
@@ -246,6 +247,31 @@ async function updateSiteThemeToken({
   }
 
   return { ok: true };
+}
+
+export type UpdateSiteHeaderBehaviorInput = {
+  siteSlug: string;
+  headerBehavior: string;
+};
+export type UpdateSiteHeaderBehaviorResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export async function updateSiteHeaderBehavior({
+  siteSlug,
+  headerBehavior,
+}: UpdateSiteHeaderBehaviorInput): Promise<UpdateSiteHeaderBehaviorResult> {
+  if (!(HEADER_BEHAVIORS as readonly string[]).includes(headerBehavior)) {
+    return { ok: false, error: "invalid_header_behavior" };
+  }
+  const behavior = headerBehavior as HeaderBehavior;
+  return updateSiteThemeToken({
+    siteSlug,
+    update: (theme) => ({
+      ...theme,
+      chrome: { ...theme.chrome, headerBehavior: behavior },
+    }),
+  });
 }
 
 export async function updateSiteGridGap({

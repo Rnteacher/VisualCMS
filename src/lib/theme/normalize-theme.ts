@@ -9,6 +9,7 @@ import {
   normalizeThemeFontFamily,
   type ThemeFontFamily,
 } from "./font-options";
+import { normalizeHeaderBehavior } from "./header-behavior";
 
 const CSS_LENGTH_PATTERN = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em))$/;
 const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -166,6 +167,9 @@ export function normalizeSiteTheme(raw: unknown): SiteTheme {
         buttons.style,
         DEFAULT_THEME.buttons.style
       ),
+    },
+    chrome: {
+      headerBehavior: normalizeHeaderBehavior(getGroup(source, "chrome").headerBehavior),
     },
   };
 }

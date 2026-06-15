@@ -13,6 +13,7 @@
 
 import { createMediaAsset } from "@/lib/cms/media-assets";
 import { parseDriveFileId } from "@/lib/media/drive-url";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 type RegisterMediaBody = {
   driveInput?: unknown;
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
   //    createMediaAsset normalises the Drive input, name, and MIME type
   //    internally and derives the asset kind from the MIME type.
   const result = await createMediaAsset({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     driveFileId: body.driveInput,
     name: body.name,
     mimeType: body.mimeType,

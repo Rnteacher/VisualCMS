@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { listContentTypes } from "@/lib/cms/content-engine";
 import { he } from "@/lib/i18n/he";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 export default async function ContentEnginePage() {
   const result = await listContentTypes(SITE_SLUG);

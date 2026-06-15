@@ -1,4 +1,5 @@
 import { updateSiteLogoMediaAsset } from "@/lib/cms/site-branding";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 type LogoBrandingUpdateBody = {
   logoMediaAssetId?: unknown;
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateSiteLogoMediaAsset({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     logoMediaAssetId: body.logoMediaAssetId,
   });
 

@@ -1,6 +1,7 @@
 export type {
   ButtonStyle,
   ButtonTokens,
+  ChromeTokens,
   ColorPalette,
   RadiusTokens,
   ShadowTokens,
@@ -9,6 +10,16 @@ export type {
   ThemeVersion,
   TypographyTokens,
 } from "./schema";
+export type { HeaderBehavior } from "./header-behavior";
+export {
+  HEADER_BEHAVIORS,
+  HEADER_SLOT_Z_INDEX,
+  getHeaderSlotClassName,
+  getHeaderSlotDataAttributes,
+  headerBehaviorNeedsRuntime,
+  normalizeHeaderBehavior,
+  resolveHeaderSlotStyle,
+} from "./header-behavior";
 export { DEFAULT_THEME } from "./default-theme";
 export { buildCssVars } from "./css-vars";
 export { normalizeSiteTheme } from "./normalize-theme";

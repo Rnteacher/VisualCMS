@@ -1,4 +1,6 @@
 import type { GridSectionSettings } from "@/lib/grid-cms/schema";
+import { sanitizeCanvasImageUrl } from "@/lib/grid-cms/document-model";
+import { buildGradientCss } from "@/lib/grid-cms/widget-style";
 
 // ---------------------------------------------------------------------------
 // Anchor ID normalization
@@ -199,4 +201,88 @@ export function getSectionBackgroundStyle(
   background: GridSectionSettings["background"],
 ) {
   return backgroundStyles[background];
+}
+
+// ---------------------------------------------------------------------------
+// Section background image (B1 — full-bleed image section)
+// ---------------------------------------------------------------------------
+
+/** Max dark overlay opacity for legibility over a background image. */
+export const SECTION_OVERLAY_MAX = 0.85;
+
+/** Clamp an overlay opacity to [0, SECTION_OVERLAY_MAX]; non-numbers → 0. */
+export function clampSectionOverlay(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  if (value < 0) return 0;
+  return value > SECTION_OVERLAY_MAX ? SECTION_OVERLAY_MAX : value;
+}
+
+/**
+ * Full-bleed background-image style for a section (cover/center), with an
+ * optional dark overlay for text legibility. Returns `undefined` when no valid
+ * image is set. Reuses the shared image-URL sanitizer (relative or http(s)).
+ */
+export function getSectionBackgroundImageStyle(
+  settings: Pick<GridSectionSettings, "backgroundImage" | "backgroundOverlay">,
+): CssVariableStyle | undefined {
+  const img = sanitizeCanvasImageUrl(settings.backgroundImage);
+  if (!img) return undefined;
+  const overlay = clampSectionOverlay(settings.backgroundOverlay);
+  const layers =
+    overlay > 0
+      ? `linear-gradient(rgba(0,0,0,${overlay}), rgba(0,0,0,${overlay})), url("${img}")`
+      : `url("${img}")`;
+  return {
+    backgroundImage: layers,
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+    backgroundRepeat: "no-repeat",
+  };
+}
+
+/** Sanitised full-bleed background-video URL (relative or http(s)); "" when none/unsafe. */
+export function getSectionBackgroundVideoUrl(
+  settings: Pick<GridSectionSettings, "backgroundVideo">,
+): string {
+  return sanitizeCanvasImageUrl(settings.backgroundVideo);
+}
+
+/** Sanitised background-image URL (used as the video poster / image bg); "" when none. */
+export function getSectionBackgroundImageUrl(
+  settings: Pick<GridSectionSettings, "backgroundImage">,
+): string {
+  return sanitizeCanvasImageUrl(settings.backgroundImage);
+}
+
+/**
+ * Gradient background style for a section (over its token colour), or `undefined`
+ * when none / invalid. Reuses the sanitised `buildGradientCss` emitter.
+ */
+export function getSectionGradientStyle(
+  settings: Pick<GridSectionSettings, "backgroundGradient">,
+): CssVariableStyle | undefined {
+  const css = buildGradientCss(settings.backgroundGradient);
+  return css ? { backgroundImage: css } : undefined;
+}
+
+/** `vc-gradient-animated` class when the section gradient is animated; else "". */
+export function getSectionGradientClassName(
+  settings: Pick<GridSectionSettings, "backgroundGradient">,
+): string {
+  return settings.backgroundGradient?.animated && buildGradientCss(settings.backgroundGradient)
+    ? "vc-gradient-animated"
+    : "";
+}
+
+/**
+ * `vc-section-kenburns` class when the section opts into the Ken Burns effect AND
+ * actually has a background image (the effect animates the image's size/position).
+ * Else "". The keyframe is pure CSS + reduced-motion-safe (see globals.css).
+ */
+export function getSectionKenBurnsClassName(
+  settings: Pick<GridSectionSettings, "backgroundKenBurns" | "backgroundImage">,
+): string {
+  return settings.backgroundKenBurns && getSectionBackgroundImageUrl(settings) !== ""
+    ? "vc-section-kenburns"
+    : "";
 }

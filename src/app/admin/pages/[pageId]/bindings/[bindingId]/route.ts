@@ -2,8 +2,9 @@ import {
   deletePageContentBinding,
   type ContentBindingError,
 } from "@/lib/cms/content-bindings";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 function statusForBindingError(error: ContentBindingError): number {
   switch (error) {

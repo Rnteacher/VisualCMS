@@ -11,7 +11,7 @@ import { execSync } from "node:child_process";
 import { widgetRegistry } from "./widgets";
 import { he } from "@/lib/i18n/he";
 import type { WidgetType } from "./schema";
-import { WIDGET_PALETTE_GROUPS, WIDGET_ENTRIES } from "@/components/admin/pages/visual-editor/shell/EditorLeftSidebar";
+import { WIDGET_PALETTE_GROUPS, WIDGET_ENTRIES, FROZEN_WIDGET_TYPES } from "@/components/admin/pages/visual-editor/shell/EditorLeftSidebar";
 
 let failures = 0;
 function check(label: string, condition: boolean) {
@@ -103,15 +103,23 @@ function simulateSidebarPalette({
   }
 }
 
-// 4. Every registry widget except componentInstance has a palette group
+// 4. Every registry widget except componentInstance + FROZEN ones has a group
 {
-  const groupWidgetTypes = new Set(WIDGET_PALETTE_GROUPS.flatMap((g) => g.widgetTypes));
+  const groupWidgetTypes = new Set<string>(WIDGET_PALETTE_GROUPS.flatMap((g) => g.widgetTypes));
+  const frozen = new Set<string>(FROZEN_WIDGET_TYPES);
   for (const type in widgetRegistry) {
     if (type === "componentInstance") {
       check("componentInstance is NOT in standard group list", !groupWidgetTypes.has(type));
+    } else if (frozen.has(type)) {
+      // W1 freeze: registered + rendered, but NOT insertable (no group).
+      check(`frozen widget '${type}' is NOT in any palette group`, !groupWidgetTypes.has(type));
     } else {
-      check(`registry type '${type}' has a group assignment`, groupWidgetTypes.has(type as WidgetType));
+      check(`registry type '${type}' has a group assignment`, groupWidgetTypes.has(type));
     }
+  }
+  // The frozen widgets must still be REGISTERED (so saved layouts render).
+  for (const type of FROZEN_WIDGET_TYPES) {
+    check(`frozen widget '${type}' is still registered (renders existing data)`, type in widgetRegistry);
   }
 }
 
@@ -233,10 +241,10 @@ function simulateSidebarPalette({
   check("EditorLeftSidebar still renders InsertLinkedComponentPanel", sidebarSrc.includes("<InsertLinkedComponentPanel"));
 }
 
-// 17. No new widgets added
+// 17. Widget count guard (W1: shape → 33; W2: chart → 34, countdown → 35, carousel → 36; W1: frame → 37; W2: alert → 38, pricing → 39; F1: form → 40; H3: listing → 41; W2: progress → 42, rating → 43, imageCompare → 44, flipCard → 45).
 {
   const registryKeysCount = Object.keys(widgetRegistry).length;
-  check("widgetRegistry contains exactly 32 widgets", registryKeysCount === 32);
+  check("widgetRegistry contains exactly 45 widgets", registryKeysCount === 45);
 }
 
 // 18. No schema changes

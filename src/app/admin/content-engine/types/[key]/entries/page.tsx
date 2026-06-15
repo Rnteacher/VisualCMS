@@ -6,8 +6,9 @@ import {
 import { getContentTypeByKey } from "@/lib/cms/content-engine";
 import { CreateEntryForm } from "@/components/admin/content-engine/CreateEntryForm";
 import { he } from "@/lib/i18n/he";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 function statusLabel(status: string) {
   if (status === "published") return he.admin.contentEngine.statusPublished;

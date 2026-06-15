@@ -140,3 +140,69 @@ badges/filters clear, create flows land in the editor). Then X7B (per-unit-type
 settings) or growing this surface toward the handoff (projects/sites grouping,
 real card previews) — each still without DB consolidation until explicitly
 planned.
+
+---
+
+## 9. Phase U1 — unified service facade + single project source of truth
+
+**Phase:** U1 · **Date:** 2026-06-12 · **Status:** Complete.
+
+First phase of the Master Implementation Plan (`docs/MASTER_IMPLEMENTATION_PLAN.md`).
+Turns the X7A surface into a real **service layer** and removes the scattered
+single-site literal, with **no DB consolidation, no migration, no package**.
+
+### What changed
+- **`src/lib/cms/active-project.ts`** (new, `server-only`) — `getActiveProjectSlug()`
+  + `DEFAULT_PROJECT_SLUG`. The single source of truth for the active project
+  slug. The ONLY executable `"local-site"` literal now lives here. Synchronous
+  and constant today; Track S makes it request-scoped without touching callers.
+- **`src/lib/cms/design-unit-mappers.ts`** (new, pure) — the unified list model
+  (`DesignUnitListItem` with new `source` and `insertionMode` fields) and pure
+  mappers `mapPageToDesignUnit` / `mapComponentToDesignUnit` /
+  `mapPatternToDesignUnit` + `sortDesignUnitsByUpdatedDesc`. Pure → unit-testable
+  without a DB. `insertionMode`: pages `none`, components `link`, patterns `copy`.
+- **`src/lib/cms/design-units.ts`** (rewritten, `server-only`) — now a thin
+  **facade**: `listDesignUnits({ projectSlug?, includePatterns? })` fetches pages
+  + reusable components (+ optionally section patterns) and delegates all mapping
+  to the pure module. It never forks the underlying CRUD. Section patterns join
+  the same listing as copy-on-insert units when `includePatterns` is set
+  (default off, so the current library view is unchanged).
+- **`design-unit-profiles.ts`** — added `listCreatableDesignUnitKinds()` (active
+  profiles whose create preset is active = the 7 creatable kinds). The single
+  query for "what can I create, and how" (`profile.create.createUrl`).
+- **`"local-site"` sweep** — 56 server entry-point files (route handlers, server
+  pages, server-only CMS helpers) now resolve the project through
+  `getActiveProjectSlug()` instead of the literal.
+
+### Deliberate exceptions (not "literals outside the helper")
+- **i18n data** — `he.ts` still contains a display string mentioning the slug.
+- **Pure fallback defaults** — `header-assignment-rules.ts` /
+  `footer-assignment-rules.ts` keep `siteSlug = "local-site"` *default
+  parameters*. These files are pure and **client-reachable** (imported by a
+  client component), so they must NOT import the `server-only` helper. Every real
+  caller passes the resolved slug; the default is only a defensive fallback.
+- **Doc comments** describing the "fixed server-side, never from request"
+  security property are unchanged — the property still holds (helper returns a
+  constant server-side).
+
+### Deliberately deferred (documented, not built)
+- New creatable kinds `section` / `gallery` / `content-block` (each needs a
+  canvas profile + default-section factory + create-route branch + i18n +
+  assertions, like hero/cta/card each got their own phase). The existing 7 kinds
+  already prove the model.
+- Write facade (`saveDesignUnit` / `publishDesignUnit`) — added when a caller
+  exists (Track E editor work), to avoid speculative unused code.
+- Making `DesignUnitCreateActions` / `DesignUnitsLibrary` data-driven from
+  `listCreatableDesignUnitKinds()` — they are throwaway scaffolding slated for
+  replacement by the real Creation Home (Plan phase E1); per `AGENT_RULES` §11
+  we do not over-invest in them.
+
+### Validation
+`npx next typegen` ✓, `npx tsc --noEmit` ✓, `npm run build` ✓, all 63
+`*.assertions.ts` suites ✓ (new `design-unit-mappers.assertions.ts`; three
+source-text design-unit assertions migrated to behavior checks against the pure
+mapper), Hebrew scan clean (none outside `he.ts`), RGL boundary clean (only
+`GridVisualSectionEditor.tsx`), package diff empty, no migrations.
+
+### Next recommended step
+Plan phase **E1** (Creation Home) or **U2** (storage-consolidation decision gate).

@@ -45,6 +45,8 @@ export type NormalizedTableProps = {
   density: TableDensity;
   align: TableAlign;
   firstColumnHeader: boolean;
+  sortable: boolean;
+  searchable: boolean;
 };
 
 let idCounter = 0;
@@ -157,7 +159,50 @@ export function normalizeTableProps(props: unknown): NormalizedTableProps {
     density: normalizeDensity(raw.density),
     align: normalizeAlign(raw.align),
     firstColumnHeader: raw.firstColumnHeader === true,
+    sortable: raw.sortable === true,
+    searchable: raw.searchable === true,
   };
+}
+
+/**
+ * Deep scan (incl. nested container panels / cardsGrid cards): does any table
+ * widget enable sorting or search? The page renderer loads `runtime/table.js`
+ * ONLY when this is true. Pure; never throws.
+ */
+export function sectionsNeedTableRuntime(
+  sections: readonly { widgets?: unknown }[] | undefined,
+): boolean {
+  if (!Array.isArray(sections)) return false;
+  for (const section of sections) {
+    const widgets = (section as { widgets?: unknown })?.widgets;
+    if (!Array.isArray(widgets)) continue;
+    for (const widget of widgets) {
+      const w = widget as { type?: string; props?: Record<string, unknown> };
+      if (w?.type === "table" && (w.props?.sortable === true || w.props?.searchable === true)) {
+        return true;
+      }
+      const props = w?.props as { panels?: unknown; cards?: unknown } | undefined;
+      const panels = props?.panels;
+      if (Array.isArray(panels)) {
+        for (const panel of panels) {
+          const ps = (panel as { sections?: unknown })?.sections;
+          if (Array.isArray(ps) && sectionsNeedTableRuntime(ps as { widgets?: unknown }[])) {
+            return true;
+          }
+        }
+      }
+      const cards = props?.cards;
+      if (Array.isArray(cards)) {
+        for (const card of cards) {
+          const cs = (card as { sections?: unknown })?.sections;
+          if (Array.isArray(cs) && sectionsNeedTableRuntime(cs as { widgets?: unknown }[])) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
 }
 
 export function addTableColumn(props: TableWidgetProps): TableWidgetProps {
@@ -273,7 +318,12 @@ export function updateTableBodyCell(
 
 export function setTableOptions(
   props: TableWidgetProps,
-  patch: Partial<Pick<TableWidgetProps, "caption" | "style" | "density" | "align" | "firstColumnHeader">>,
+  patch: Partial<
+    Pick<
+      TableWidgetProps,
+      "caption" | "style" | "density" | "align" | "firstColumnHeader" | "sortable" | "searchable"
+    >
+  >,
 ): TableWidgetProps {
   const normalized = normalizeTableProps(props);
   const caption =
@@ -289,6 +339,8 @@ export function setTableOptions(
     ...(patch.firstColumnHeader !== undefined
       ? { firstColumnHeader: patch.firstColumnHeader === true }
       : {}),
+    ...(patch.sortable !== undefined ? { sortable: patch.sortable === true } : {}),
+    ...(patch.searchable !== undefined ? { searchable: patch.searchable === true } : {}),
   };
 }
 

@@ -2,11 +2,17 @@ import "server-only";
 
 import { getActiveSiteBySlug } from "@/lib/cms/site";
 import { createDefaultGridPageLayout } from "@/lib/grid-cms/defaults";
-import { normalizeGridPageLayout } from "@/lib/grid-cms/validate";
+import {
+  documentToSections,
+  getDocumentFlowMode,
+  isMultiCanvas,
+  normalizeGridDocument,
+} from "@/lib/grid-cms/document-model";
 import { createServerClient } from "@/lib/supabase/server";
 import { validateCardsGridReferences } from "@/lib/cms/cardsgrid-linked-card-validation";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 type UpdatePageLayoutDraftInput = {
   pageId: string;
@@ -101,13 +107,23 @@ export async function updatePageLayoutDraft({
     return { ok: false, error: "invalid_page_id" };
   }
 
-  const normalizedLayout = normalizeGridPageLayout(layout);
+  // M1b: the editor may send a multi-canvas v2 document. Normalise as a document
+  // (a v1 layout wraps to a single canvas). A single-canvas + vertical-flow
+  // document is STORED as v1 `{version:1,sections}` — byte-identical to the
+  // pre-multi-canvas format — so existing pages never change shape; only genuine
+  // multi-canvas / non-vertical-flow pages are stored as v2.
+  const doc = normalizeGridDocument(layout);
+  const flatSections = documentToSections(doc);
+  const storedLayout =
+    !isMultiCanvas(doc) && getDocumentFlowMode(doc) === "vertical"
+      ? { version: 1 as const, sections: doc.canvases[0].sections }
+      : doc;
 
   // X7N-E: graph-aware save boundary for CardsGrid linked Card references.
-  // Layouts without linked refs / structural violations pass straight through.
+  // Validated over ALL canvases' sections (flattened).
   const refCheck = await validateCardsGridReferences({
     siteSlug: SITE_SLUG,
-    layout: normalizedLayout,
+    layout: { version: 1, sections: flatSections },
     hostKind: "page",
   });
   if (!refCheck.ok) {
@@ -119,7 +135,7 @@ export async function updatePageLayoutDraft({
   const { data, error } = await supabase
     .from("pages")
     .update({
-      layout: normalizedLayout,
+      layout: storedLayout,
       status: "draft",
     })
     .eq("id", pageId)

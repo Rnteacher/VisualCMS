@@ -18,8 +18,9 @@ import {
   deactivateContentTemplate,
   getActiveSingleTemplateForPage,
 } from "@/lib/cms/content-templates";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 // ---------------------------------------------------------------------------
 // GET /admin/pages/[pageId]/template

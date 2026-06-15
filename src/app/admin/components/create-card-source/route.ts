@@ -38,8 +38,9 @@ import { createDefaultCardSections } from "@/lib/grid-cms/defaults";
 import { findDisallowedCardSourceEdges } from "@/lib/grid-cms/containment-policy";
 import { he } from "@/lib/i18n/he";
 import type { GridSection } from "@/lib/grid-cms/schema";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 type CreateCardSourceBody = {
   /** Optional layout for Part G conversion; omitted for Part F default create. */

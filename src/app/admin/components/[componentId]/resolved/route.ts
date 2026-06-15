@@ -13,8 +13,9 @@ import {
   resolveMediaAssetsByIds,
 } from "@/lib/cms/media-resolve";
 import { validateReusableComponentLayoutJson } from "@/lib/content-engine/reusable-component-helpers";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 export async function GET(
   _request: Request,

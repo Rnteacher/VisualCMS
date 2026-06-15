@@ -1,63 +1,104 @@
-import { AdminCard } from "@/components/admin/AdminCard";
+import { connection } from "next/server";
+import { listDesignUnits } from "@/lib/cms/design-units";
+import {
+  getDesignUnitProfile,
+  listCreatableDesignUnitKinds,
+} from "@/lib/grid-cms/design-unit-profiles";
 import { he } from "@/lib/i18n/he";
+import { Greeting } from "@/components/admin/home/Greeting";
+import { CreateTiles, type CreateTile } from "@/components/admin/home/CreateTiles";
+import { DesignLibrary } from "@/components/admin/home/DesignLibrary";
+import type { DesignUnitKind } from "@/lib/cms/design-unit-mappers";
+import type {
+  LibraryKindFilter,
+  LibraryTab,
+} from "@/lib/cms/design-unit-library-filter";
 
-const cards = [
-  he.admin.dashboard.cards.designUnits,
-  he.admin.dashboard.cards.pages,
-  he.admin.dashboard.cards.contentTypes,
-  he.admin.dashboard.cards.themes,
-  he.admin.dashboard.cards.siteLayout,
-  he.admin.dashboard.cards.media,
-];
+/**
+ * /admin — Creation Home (Phase E1).
+ *
+ * Canva-style hub: greeting + "what to create" tiles (driven by the creatable
+ * design-unit kinds) + the unit library (tabs / kind chips / search). Existing
+ * tool routes remain reachable via the shell sidebar.
+ */
 
-const statuses = [
-  {
-    label: he.admin.status.supabaseLocalConnected,
-    markerClassName: "bg-emerald-500",
-  },
-  { label: he.admin.status.cmsSchemaExists, markerClassName: "bg-emerald-500" },
-  {
-    label: he.admin.status.visualEditorNotImplemented,
-    markerClassName: "bg-amber-500",
-  },
-];
+const du = he.admin.designUnits;
 
-export default function AdminDashboardPage() {
+const CREATE_LABELS: Record<DesignUnitKind, { title: string; description: string }> = {
+  page: { title: du.createPage, description: du.createPageDescription },
+  component: { title: du.createComponent, description: du.createComponentDescription },
+  header: { title: du.createHeader, description: du.createHeaderDescription },
+  footer: { title: du.createFooter, description: du.createFooterDescription },
+  hero: { title: du.createHero, description: du.createHeroDescription },
+  cta: { title: du.createCta, description: du.createCtaDescription },
+  card: { title: du.createCard, description: du.createCardDescription },
+};
+
+const VALID_TABS: ReadonlySet<string> = new Set([
+  "recent",
+  "mine",
+  "shared",
+  "starred",
+  "trash",
+]);
+const VALID_KINDS: ReadonlySet<string> = new Set([
+  "all",
+  "page",
+  "component",
+  "header",
+  "footer",
+  "hero",
+  "cta",
+  "card",
+]);
+
+function buildCreateTiles(): CreateTile[] {
+  const tiles: CreateTile[] = [];
+  for (const kind of listCreatableDesignUnitKinds()) {
+    const profile = getDesignUnitProfile(kind);
+    if (!profile.create.active) continue;
+    const labels = CREATE_LABELS[kind as DesignUnitKind];
+    if (!labels) continue;
+    tiles.push({
+      kind: kind as DesignUnitKind,
+      createUrl: profile.create.createUrl,
+      title: labels.title,
+      description: labels.description,
+    });
+  }
+  return tiles;
+}
+
+export default async function CreationHomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; kind?: string; q?: string }>;
+}) {
+  await connection();
+  const sp = await searchParams;
+
+  const tab: LibraryTab = VALID_TABS.has(sp.tab ?? "")
+    ? (sp.tab as LibraryTab)
+    : "recent";
+  const kind: LibraryKindFilter = VALID_KINDS.has(sp.kind ?? "")
+    ? (sp.kind as LibraryKindFilter)
+    : "all";
+  const query = (sp.q ?? "").slice(0, 200);
+
+  // Include archived so the "trash" tab works; the pure filter partitions them.
+  const items = await listDesignUnits({ includeArchived: true });
+
   return (
-    <div className="space-y-8">
-      <header>
-        <p className="text-sm font-semibold text-zinc-500">
-          {he.admin.dashboard.eyebrow}
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-normal text-zinc-950">
-          {he.admin.dashboard.title}
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-600">
-          {he.admin.dashboard.description}
-        </p>
-      </header>
-
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        {cards.map((card) => (
-          <AdminCard key={card.title} {...card} />
-        ))}
-      </section>
-
-      <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-zinc-950">
-          {he.admin.status.title}
-        </h2>
-        <ul className="mt-4 space-y-2 text-sm text-zinc-700">
-          {statuses.map((status) => (
-            <li key={status.label} className="flex items-center gap-2">
-              <span
-                className={`h-2 w-2 rounded-full ${status.markerClassName}`}
-              />
-              <span>{status.label}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+    <div className="mx-auto w-full max-w-[1280px] px-6 py-6 pb-16 md:px-8">
+      <Greeting />
+      <CreateTiles tiles={buildCreateTiles()} />
+      <DesignLibrary
+        key={`${tab}:${kind}`}
+        items={items}
+        tab={tab}
+        kind={kind}
+        initialQuery={query}
+      />
     </div>
   );
 }

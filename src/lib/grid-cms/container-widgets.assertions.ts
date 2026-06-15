@@ -16,20 +16,37 @@ import { getDesignUnitProfile } from "./design-unit-profiles";
 import {
   CONTAINER_WIDGET_TYPES,
   MAX_TABS_PANELS,
+  MAX_CONTAINER_PANELS,
+  CAROUSEL_AUTOPLAY_SECONDS_MAX,
+  CAROUSEL_AUTOPLAY_SECONDS_MIN,
   addNestedWidget,
+  addCarouselSlide,
   collectNestedWidgetIds,
   createDefaultTabsProps,
+  createDefaultCarouselProps,
+  createDefaultFrameProps,
   deepCloneContainerWidgetProps,
   duplicateNestedWidget,
   getAllowedNestedWidgetTypes,
   isContainerWidgetType,
   normalizeContainerPanels,
+  normalizeCarouselProps,
+  normalizeFrameProps,
   normalizeTabsProps,
+  removeCarouselSlide,
   removeTabsPanel,
+  setCarouselOptions,
+  setFrameVariant,
+  FRAME_VARIANTS,
 } from "./container-widgets";
 import { TabsWidget } from "./renderer/widgets/TabsWidget";
+import { CarouselWidget } from "./renderer/widgets/CarouselWidget";
+import { FrameWidget } from "./renderer/widgets/FrameWidget";
+import { collectContainmentEdgesFromSections } from "./containment-policy";
 import type {
+  CarouselWidgetProps,
   ContainerPanel,
+  FrameWidgetProps,
   GridPageLayout,
   GridSection,
   TabsWidgetProps,
@@ -296,20 +313,27 @@ console.log("container-widgets (Tabs) assertions");
   check("tabs public markup has no pointer-events blocker", !/pointer-events\s*:\s*none|pointer-events-none/.test(html));
   check("tabs public markup has no RGL markers", !RGL_RE.test(html));
   check("tabs public markup has no editor chrome", !/EditorTabsPreview|data-editor|outerPreviewHint/.test(html));
+  // P2: server-safe / runtime-driven — data hooks present + ALL panels visible
+  // (fail-open) so JS-off shows everything stacked.
+  check("tabs exposes runtime hooks (data-widget + data-tabs-tab/panel)", html.includes('data-widget="tabs"') && html.includes("data-tabs-tab=") && html.includes("data-tabs-panel="));
+  check("tabs SSRs every panel visible (no hidden attr → JS-off reachable)", !/data-tabs-panel="[^"]*"[^>]*\shidden/.test(html));
+  check("tabs active styling is aria-driven (vc-tab class)", html.includes("vc-tab"));
 }
 
 // --- Source-level checks ---
 {
   const widgetRenderer = readFileSync("src/lib/grid-cms/renderer/WidgetRenderer.tsx", "utf8");
   const tabsWidgetSrc = readFileSync("src/lib/grid-cms/renderer/widgets/TabsWidget.tsx", "utf8");
-  const tabsClientSrc = readFileSync("src/lib/grid-cms/renderer/widgets/TabsClient.tsx", "utf8");
+  const tabsRuntimeSrc = readFileSync("public/runtime/tabs.js", "utf8");
   const containerSrc = readFileSync("src/lib/grid-cms/container-widgets.ts", "utf8");
 
   check("WidgetRenderer has tabs branch", widgetRenderer.includes('case "tabs"'));
   check("public TabsWidget does not import RGL", !RGL_RE.test(tabsWidgetSrc));
-  check("TabsClient is a client component", tabsClientSrc.includes('"use client"'));
-  check("TabsClient does not import RGL", !RGL_RE.test(tabsClientSrc));
-  check("TabsClient handles keyboard navigation", tabsClientSrc.includes("ArrowRight") && tabsClientSrc.includes("Home") && tabsClientSrc.includes("End"));
+  check("TabsWidget is NOT a client component (server-safe)", !tabsWidgetSrc.includes('"use client"'));
+  check("TabsWidget no longer imports TabsClient", !tabsWidgetSrc.includes("TabsClient"));
+  check("tabs runtime has no imports/require", !/\bimport\b|\brequire\(/.test(tabsRuntimeSrc));
+  check("tabs runtime targets data-widget=tabs", tabsRuntimeSrc.includes('data-widget="tabs"'));
+  check("tabs runtime handles keyboard navigation", tabsRuntimeSrc.includes("ArrowRight") && tabsRuntimeSrc.includes("Home") && tabsRuntimeSrc.includes("End"));
   check("container-widgets does not import RGL", !RGL_RE.test(containerSrc));
   check("container-widgets does not import editor-utils (cycle guard)", !containerSrc.includes('from "./editor-utils"'));
 }
@@ -360,6 +384,125 @@ console.log("container-widgets (Tabs) assertions");
   check("icon still registered", "icon" in widgetRegistry);
   check("legacy hero widget remains registered", "hero" in widgetRegistry);
   check("legacy cta widget remains registered", "cta" in widgetRegistry);
+}
+
+// --- W2: Carousel container widget ---------------------------------------
+{
+  check("carousel is a container type", isContainerWidgetType("carousel"));
+  check("CONTAINER_WIDGET_TYPES includes carousel", (CONTAINER_WIDGET_TYPES as readonly string[]).includes("carousel"));
+  check(
+    "carousel shares the leaf-only nested allowlist",
+    JSON.stringify(getAllowedNestedWidgetTypes("carousel")) === JSON.stringify(getAllowedNestedWidgetTypes("tabs")),
+  );
+
+  const def = createDefaultCarouselProps();
+  check("default carousel has 2 slides", def.panels.length === 2);
+  check("default carousel activePanelId points at first slide", def.activePanelId === def.panels[0].id);
+  check("default carousel loops, no autoplay", def.loop === true && def.autoplay === false);
+
+  // normalize: clamp autoplay seconds + coerce flags + repair slides
+  const norm = normalizeCarouselProps({ panels: [], autoplay: "yes", autoplaySeconds: 999, loop: false });
+  check("normalize repairs empty slides to one", norm.panels.length === 1);
+  check("normalize coerces autoplay flag", norm.autoplay === false);
+  check("normalize clamps autoplaySeconds to max", norm.autoplaySeconds === CAROUSEL_AUTOPLAY_SECONDS_MAX);
+  check("normalize keeps loop=false", norm.loop === false);
+  const normMin = normalizeCarouselProps({ panels: def.panels, autoplaySeconds: 0 });
+  check("normalize clamps autoplaySeconds to min", normMin.autoplaySeconds === CAROUSEL_AUTOPLAY_SECONDS_MIN);
+
+  // slide ops
+  const added = addCarouselSlide(def);
+  check("addCarouselSlide adds a slide + activates it", added.panels.length === 3 && added.activePanelId === added.panels[2].id);
+  let cap = def;
+  for (let i = 0; i < MAX_CONTAINER_PANELS + 3; i++) cap = addCarouselSlide(cap);
+  check("addCarouselSlide respects MAX_CONTAINER_PANELS", cap.panels.length === MAX_CONTAINER_PANELS);
+  const removed = removeCarouselSlide(def, def.panels[0].id);
+  check("removeCarouselSlide removes + keeps a valid active", removed.panels.length === 1 && removed.panels.some((p) => p.id === removed.activePanelId));
+  check("removeCarouselSlide cannot delete the last slide", removeCarouselSlide(removed, removed.panels[0].id).panels.length === 1);
+  check("setCarouselOptions toggles autoplay + clamps seconds", setCarouselOptions(def, { autoplay: true, autoplaySeconds: 1000 }).autoplaySeconds === CAROUSEL_AUTOPLAY_SECONDS_MAX);
+
+  // deep clone shares no ids
+  const clone = deepCloneContainerWidgetProps("carousel", def) as CarouselWidgetProps;
+  const origIds = new Set(collectNestedWidgetIds(def.panels).concat(def.panels.map((p) => p.id)));
+  const cloneIds = collectNestedWidgetIds(clone.panels).concat(clone.panels.map((p) => p.id));
+  check("carousel deep clone shares no panel/widget ids", cloneIds.every((id) => !origIds.has(id)));
+  check("carousel deep clone preserves autoplay/loop fields", clone.loop === def.loop && clone.autoplay === def.autoplay);
+
+  // public renderer: pure HTML (no React island), reachable slides, no RGL
+  const html = renderToStaticMarkup(createElement(CarouselWidget, { props: def }));
+  check("carousel renders the data-carousel container", html.includes("data-carousel"));
+  check("carousel renders a scroll-snap track", html.includes("data-carousel-track"));
+  check("carousel SSRs every slide (progressive)", (html.match(/data-carousel-slide/g) ?? []).length === def.panels.length);
+  check("carousel controls are hidden at SSR", html.includes("data-carousel-prev") && html.includes("hidden"));
+  check("carousel renders no raw RGL", !RGL_RE.test(html));
+
+  // recursion: nested carousel slides are walked by the containment collector
+  const carouselSection: GridSection = {
+    id: "s",
+    type: "gridSection",
+    settings: { maxWidth: "normal", background: "default", paddingY: "md" },
+    widgets: [{ id: "car", type: "carousel", props: def }],
+    layouts: {},
+  };
+  const edges = collectContainmentEdgesFromSections([carouselSection]);
+  check("containment collector surfaces the carousel edge", edges.some((e) => e.widgetType === "carousel"));
+  check("containment collector descends into carousel slides", edges.some((e) => e.scope === "nested-panel"));
+
+  // runtime/carousel.js exists, dependency-free + RGL-free
+  const runtime = readFileSync("public/runtime/carousel.js", "utf8");
+  check("runtime/carousel.js has no imports/require", !/\bimport\b|\brequire\(/.test(runtime));
+  check("runtime/carousel.js contains no RGL", !RGL_RE.test(runtime));
+}
+
+// --- W1: Frame container widget ------------------------------------------
+{
+  check("frame is a container type", isContainerWidgetType("frame"));
+  check("CONTAINER_WIDGET_TYPES includes frame", (CONTAINER_WIDGET_TYPES as readonly string[]).includes("frame"));
+  check(
+    "frame shares the leaf-only nested allowlist",
+    JSON.stringify(getAllowedNestedWidgetTypes("frame")) === JSON.stringify(getAllowedNestedWidgetTypes("tabs")),
+  );
+
+  const def = createDefaultFrameProps();
+  check("default frame has exactly one panel", def.panels.length === 1);
+  check("default frame variant is subtle", def.variant === "subtle");
+
+  // normalize: force single panel + variant allowlist
+  const twoPanel = normalizeFrameProps({ panels: [def.panels[0], { id: "p2", title: "x", sections: [] }], variant: "glass" });
+  check("normalize forces a single panel", twoPanel.panels.length === 1);
+  check("normalize keeps a known variant", twoPanel.variant === "glass");
+  check("normalize falls back on an unknown variant", normalizeFrameProps({ panels: def.panels, variant: "neon" as never }).variant === "subtle");
+  check("normalize repairs empty/missing panels to one", normalizeFrameProps({}).panels.length === 1);
+  check("setFrameVariant rejects an unknown variant", setFrameVariant(def, "wat" as never).variant === "subtle");
+  check("setFrameVariant accepts every declared variant", FRAME_VARIANTS.every((v) => setFrameVariant(def, v).variant === v));
+
+  // deep clone shares no ids, preserves variant
+  const clone = deepCloneContainerWidgetProps("frame", def) as FrameWidgetProps;
+  const origIds = new Set(collectNestedWidgetIds(def.panels).concat(def.panels.map((p) => p.id)));
+  const cloneIds = collectNestedWidgetIds(clone.panels).concat(clone.panels.map((p) => p.id));
+  check("frame deep clone shares no ids", cloneIds.every((id) => !origIds.has(id)));
+  check("frame deep clone preserves the variant", clone.variant === def.variant);
+
+  // public renderer: skin class, nested content, zero JS, no RGL
+  const html = renderToStaticMarkup(createElement(FrameWidget, { props: { ...def, variant: "brutalist" } }));
+  check("frame renders the skin class", html.includes("vc-frame") && html.includes("vc-frame-brutalist"));
+  check("frame exposes the variant data attribute", html.includes('data-frame-variant="brutalist"'));
+  check("frame renders no raw RGL", !RGL_RE.test(html));
+
+  // recursion: nested frame panel is walked by the containment collector
+  const frameSection: GridSection = {
+    id: "s",
+    type: "gridSection",
+    settings: { maxWidth: "normal", background: "default", paddingY: "md" },
+    widgets: [{ id: "fr", type: "frame", props: def }],
+    layouts: {},
+  };
+  const edges = collectContainmentEdgesFromSections([frameSection]);
+  check("containment collector surfaces the frame edge", edges.some((e) => e.widgetType === "frame"));
+  check("containment collector descends into the frame panel", edges.some((e) => e.scope === "nested-panel"));
+
+  // frame skin CSS is present in globals.css
+  const css = readFileSync("src/app/globals.css", "utf8");
+  check("globals.css defines every frame skin", FRAME_VARIANTS.every((v) => css.includes(`.vc-frame-${v}`)));
 }
 
 if (failures > 0) {

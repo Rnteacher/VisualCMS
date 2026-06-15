@@ -1,4 +1,5 @@
 import { updateSiteTextColor } from "@/lib/cms/site-theme-actions";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 type TextColorUpdateBody = {
   textColor?: unknown;
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateSiteTextColor({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     textColor: body.textColor,
   });
 

@@ -8,12 +8,19 @@ import {
   resolveMediaAssetsByIds,
 } from "@/lib/cms/media-resolve";
 import { resolvePageBindingsForEntry } from "@/lib/cms/content-binding-resolver";
+import { resolveListingDataForLayout } from "@/lib/cms/listing-data-resolver";
+import {
+  documentToSections,
+  normalizeGridDocument,
+  redistributeSectionsToDocument,
+} from "@/lib/grid-cms/document-model";
 import { resolveReusableComponents } from "@/lib/cms/reusable-components";
 import { resolveSiteLayoutSlotsForPage } from "@/lib/cms/site-layout-assignments";
 import { SiteLayoutComposition } from "@/lib/grid-cms/renderer/SiteLayoutComposition";
 import { collectReusableComponentIds } from "@/lib/grid-cms/component-instance-ids";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 export default async function PreviewPage({
   params,
@@ -29,7 +36,7 @@ export default async function PreviewPage({
   await connection();
 
   const { slug } = await params;
-  const page = await getPublishedPageBySlug("local-site", slug);
+  const page = await getPublishedPageBySlug(getActiveProjectSlug(), slug);
 
   if (!page) {
     return (
@@ -56,9 +63,16 @@ export default async function PreviewPage({
   // ---------------------------------------------------------------------------
 
   const sp = await searchParams;
-  // page.layout is typed as Record<string, unknown> by the CMS layer.
-  // The resolver and renderer both expect GridPageLayout; cast once here.
-  let layout = page.layout as unknown as GridPageLayout;
+  // page.layout may be a v1 layout OR a v2 multi-canvas document (M1b). Normalise
+  // to a document and run the page resolvers (binding/listing) over a FLAT view
+  // (all canvases' sections) — they map sections 1:1, so the patched flat list is
+  // redistributed back into the document's canvases for render. v1 renders the
+  // flat layout directly; v2 renders the (patched) document segmented.
+  const rawLayout = page.layout as unknown;
+  const doc = normalizeGridDocument(rawLayout);
+  const isV2Document =
+    typeof rawLayout === "object" && rawLayout !== null && (rawLayout as { version?: unknown }).version === 2;
+  let flat: GridPageLayout = { version: 1, sections: documentToSections(doc) };
 
   const hasEntryId = typeof sp.entryId === "string" && sp.entryId.trim() !== "";
   const hasSlugLookup =
@@ -69,27 +83,40 @@ export default async function PreviewPage({
 
   if ((hasEntryId || hasSlugLookup) && page.id) {
     const resolverInput = hasEntryId
-      ? { pageId: page.id, entryId: sp.entryId!.trim(), layout }
+      ? { pageId: page.id, entryId: sp.entryId!.trim(), layout: flat }
       : {
           pageId: page.id,
           contentTypeKey: sp.contentType!.trim(),
           entrySlug: sp.entry!.trim(),
-          layout,
+          layout: flat,
         };
 
     const resolved = await resolvePageBindingsForEntry(resolverInput);
-    layout = resolved.layout as GridPageLayout;
+    flat = resolved.layout as GridPageLayout;
   }
+
+  // H3: resolve `listing` widgets — inject published entries as cards (and
+  // server-pagination meta, reading the page from the request query).
+  flat = await resolveListingDataForLayout(flat, {
+    searchParams: sp as Record<string, string | string[] | undefined>,
+  });
+
+  // Render the flat layout (v1) or the document with the patched sections
+  // redistributed back into its canvases (v2).
+  const renderLayout: unknown = isV2Document
+    ? redistributeSectionsToDocument(doc, flat.sections)
+    : flat;
 
   // Collect page-level componentInstance IDs, resolve those components, and
   // resolve the assigned header/footer slot components (Phase X5) — all in
-  // parallel with the theme load.
-  const componentIds = collectReusableComponentIds(layout);
+  // parallel with the theme load. Collectors use the FLAT view so they cover
+  // every canvas of a v2 document too.
+  const componentIds = collectReusableComponentIds(flat);
 
   const [theme, reusableComponents, slots] = await Promise.all([
-    getSiteTheme("local-site"),
+    getSiteTheme(getActiveProjectSlug()),
     resolveReusableComponents(componentIds),
-    resolveSiteLayoutSlotsForPage({ siteSlug: "local-site", pageId: page.id }),
+    resolveSiteLayoutSlotsForPage({ siteSlug: getActiveProjectSlug(), pageId: page.id }),
   ]);
 
   // Collect media IDs from header + page + footer + resolved page components,
@@ -98,7 +125,7 @@ export default async function PreviewPage({
     ...(slots.header
       ? collectMediaAssetIdsFromSections(slots.header.layoutJson)
       : []),
-    ...collectMediaAssetIds(layout),
+    ...collectMediaAssetIds(flat),
     ...(slots.footer
       ? collectMediaAssetIdsFromSections(slots.footer.layoutJson)
       : []),
@@ -114,11 +141,13 @@ export default async function PreviewPage({
           <h1 className="text-4xl font-bold tracking-normal">{page.title}</h1>
         </header>
         <SiteLayoutComposition
-          layout={layout}
+          layout={renderLayout}
           mediaAssets={mediaAssets}
           reusableComponents={reusableComponents}
           headerSections={slots.header?.layoutJson}
           footerSections={slots.footer?.layoutJson}
+          headerBehavior={theme.chrome.headerBehavior}
+          pageId={page.id}
         />
       </main>
     </ThemeVariables>

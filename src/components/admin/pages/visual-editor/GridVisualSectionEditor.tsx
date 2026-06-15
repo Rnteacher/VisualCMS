@@ -50,6 +50,8 @@ import {
 } from "@/lib/grid-cms/section-style";
 import { isWidgetHiddenOnBreakpoint } from "@/lib/grid-cms/widget-advanced";
 import { widgetRegistry } from "@/lib/grid-cms/widgets";
+import { pointToGridCell } from "@/lib/grid-cms/editor-drop";
+import type { WidgetDropCell } from "@/lib/grid-cms/editor-utils";
 import { he } from "@/lib/i18n/he";
 
 // ---------------------------------------------------------------------------
@@ -283,8 +285,10 @@ function getEditorPlaceholderType(widget: WidgetInstance) {
   }
 
   if (widget.type === "richText") {
-    if (!("html" in props)) return null;
-    return props.html.trim() ? null : widget.type;
+    // v2: structured blocks OR legacy html counts as content.
+    const hasBlocks = Array.isArray((props as { blocks?: unknown[] }).blocks) && (props as { blocks?: unknown[] }).blocks!.length > 0;
+    const html = typeof (props as { html?: unknown }).html === "string" ? (props as { html: string }).html : "";
+    return hasBlocks || html.trim() ? null : widget.type;
   }
 
   if (widget.type === "image") {
@@ -309,12 +313,12 @@ function getEditorPlaceholderType(widget: WidgetInstance) {
   }
 
   if (widget.type === "heading") {
-    if (!("text" in props)) return null;
+    if (!("text" in props) || typeof props.text !== "string") return null;
     return props.text.trim() ? null : widget.type;
   }
 
   if (widget.type === "text") {
-    if (!("text" in props)) return null;
+    if (!("text" in props) || typeof props.text !== "string") return null;
     return props.text.trim() ? null : widget.type;
   }
 
@@ -402,11 +406,16 @@ type Props = {
   selectedSectionId?: string | null;
   onSelectSection?: (sectionId: string) => void;
   onSectionChange: (nextSection: GridSection) => void;
-  /** Called when a widget is dragged from the palette and dropped onto this section. */
-  onAddWidget?: (widgetType: WidgetType) => void;
+  /** Called when a widget is dragged from the palette and dropped onto this
+   *  section. `dropCell` (Phase C1a) is the grid cell under the cursor at the
+   *  active breakpoint; absent for empty sections (append). */
+  onAddWidget?: (widgetType: WidgetType, dropCell?: WidgetDropCell) => void;
   /** Called when a reusable component tile is dropped onto this section (X8H).
-   *  Creates a sealed componentInstance referencing the component. */
+   *  Creates a sealed componentInstance referencing the component (global link). */
   onDropComponent?: (componentId: string, name: string) => void;
+  /** Alt-drop variant (Phase L1): insert an editable LOCAL COPY of the component
+   *  instead of a sealed link. */
+  onDropComponentCopy?: (componentId: string, name: string) => void;
   mediaAssets?: MediaAssetMap;
   reusableComponents?: ReusableComponentMap;
 };
@@ -425,6 +434,7 @@ export function GridVisualSectionEditor({
   onSectionChange,
   onAddWidget,
   onDropComponent,
+  onDropComponentCopy,
   mediaAssets,
   reusableComponents,
 }: Props) {
@@ -618,7 +628,8 @@ export function GridVisualSectionEditor({
     (e: React.DragEvent) => {
       setIsDragOver(false);
 
-      // 1. Linked reusable component tile → insert a sealed componentInstance.
+      // 1. "My Elements" tile → insert the reusable component. Default = sealed
+      //    link (global); holding Alt = an editable local copy (Phase L1).
       const linkedPayload = e.dataTransfer.getData(DND_LINKED_COMPONENT_KEY);
       if (linkedPayload) {
         e.preventDefault();
@@ -630,10 +641,12 @@ export function GridVisualSectionEditor({
             name?: unknown;
           };
           if (typeof parsed.id === "string" && parsed.id.trim()) {
-            onDropComponent?.(
-              parsed.id,
-              typeof parsed.name === "string" ? parsed.name : "",
-            );
+            const name = typeof parsed.name === "string" ? parsed.name : "";
+            if (e.altKey && onDropComponentCopy) {
+              onDropComponentCopy(parsed.id, name);
+            } else {
+              onDropComponent?.(parsed.id, name);
+            }
           }
         } catch {
           // Malformed payload — ignore silently.
@@ -641,15 +654,53 @@ export function GridVisualSectionEditor({
         return;
       }
 
-      // 2. Palette widget tile → add a default widget of that type.
+      // 2. Palette widget tile → add a default widget of that type, at the
+      //    cursor cell (Phase C1a) when this section already has a rendered grid.
       const widgetType = e.dataTransfer.getData(DND_WIDGET_TYPE_KEY);
       if (!widgetType || !KNOWN_WIDGET_TYPES.has(widgetType)) return;
       e.preventDefault();
       e.stopPropagation();
       onSelectSection?.(section.id);
-      onAddWidget?.(widgetType as WidgetType);
+
+      let dropCell: WidgetDropCell | undefined;
+      const gridEl = rglInnerRef.current;
+      if (gridEl) {
+        const rect = gridEl.getBoundingClientRect();
+        const metrics = getEditorGridMetrics(activeBreakpoint, canvasWidth);
+        const span = widgetRegistry[widgetType as WidgetType].defaultPlacement;
+        const cell = pointToGridCell(
+          {
+            containerWidth: canvasWidth,
+            cols,
+            rowHeight: metrics.rowHeight,
+            marginX: metrics.margin[0],
+            marginY: metrics.margin[1],
+            paddingX: 0,
+            paddingY: 0,
+          },
+          e.clientX - rect.left,
+          e.clientY - rect.top,
+          span.colSpan,
+          span.rowSpan,
+        );
+        dropCell = {
+          breakpoint: activeBreakpoint,
+          col: cell.col,
+          row: cell.row,
+        };
+      }
+      onAddWidget?.(widgetType as WidgetType, dropCell);
     },
-    [section.id, onSelectSection, onAddWidget, onDropComponent],
+    [
+      section.id,
+      onSelectSection,
+      onAddWidget,
+      onDropComponent,
+      onDropComponentCopy,
+      activeBreakpoint,
+      canvasWidth,
+      cols,
+    ],
   );
 
   const sectionTitle = `${t.sectionLabel} ${sectionIndex + 1}`;

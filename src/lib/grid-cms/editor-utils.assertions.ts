@@ -831,3 +831,64 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
   assertEqual("cards / clamp min colSpan → 4", clampedP.colSpan, 4);
   assertEqual("cards / clamp max rowSpan → 20", clampedP.rowSpan, 20);
 }
+
+// ---------------------------------------------------------------------------
+// addWidgetToTargetSection — exact-drop cell placement (Phase C1a)
+// ---------------------------------------------------------------------------
+
+{
+  const type = "heading" as const;
+  const span = widgetRegistry[type].defaultPlacement;
+
+  // Drop at an explicit desktop cell → that breakpoint honors col/row.
+  {
+    const { layout, sectionId } = makeFixture();
+    const dropped = addWidgetToTargetSection(layout, sectionId, type, {
+      breakpoint: "desktop",
+      col: 4,
+      row: 3,
+    });
+    const sec = dropped.layout.sections.find((s) => s.id === sectionId)!;
+    const desk = (sec.layouts.desktop ?? []).find(
+      (p) => p.widgetId === dropped.widgetId,
+    )!;
+    assertEqual("dropCell / desktop col honored", desk.col, 4);
+    assertEqual("dropCell / desktop row honored", desk.row, 3);
+
+    // Non-dropped breakpoints keep their own (default, row-1 in an empty section)
+    // placement — they do NOT inherit the desktop drop row.
+    const tab = (sec.layouts.tablet ?? []).find(
+      (p) => p.widgetId === dropped.widgetId,
+    )!;
+    assertEqual("dropCell / tablet stays default row 1", tab.row, 1);
+  }
+
+  // Far-right drop is clamped so the widget fits within the 12 desktop columns.
+  {
+    const { layout, sectionId } = makeFixture();
+    const droppedRight = addWidgetToTargetSection(layout, sectionId, type, {
+      breakpoint: "desktop",
+      col: 99,
+      row: 1,
+    });
+    const sec = droppedRight.layout.sections.find((s) => s.id === sectionId)!;
+    const desk = (sec.layouts.desktop ?? []).find(
+      (p) => p.widgetId === droppedRight.widgetId,
+    )!;
+    assertTrue(
+      "dropCell / far-right clamped within grid",
+      desk.col + desk.colSpan - 1 <= 12,
+    );
+  }
+
+  // Without a dropCell, placement is unchanged (registry default column).
+  {
+    const { layout, sectionId } = makeFixture();
+    const appended = addWidgetToTargetSection(layout, sectionId, type);
+    const sec = appended.layout.sections.find((s) => s.id === sectionId)!;
+    const desk = (sec.layouts.desktop ?? []).find(
+      (p) => p.widgetId === appended.widgetId,
+    )!;
+    assertEqual("no dropCell / desktop col = registry default", desk.col, span.col);
+  }
+}

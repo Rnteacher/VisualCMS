@@ -17,6 +17,7 @@ import { WidgetPropsEditor } from "@/components/admin/pages/WidgetPropsEditor";
 import type { ActiveEntryContext } from "@/components/admin/pages/inspector/bindings/WidgetPropBindingPanel";
 import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import type { WidgetPartialProps } from "@/lib/grid-cms/editor-utils";
+import type { WidgetAnimation } from "@/lib/grid-cms/animation";
 import type {
   GridSection,
   GridSectionSettings,
@@ -94,6 +95,10 @@ type Props = {
   onWidgetPropsChange: (nextProps: WidgetPartialProps) => void;
   onWidgetStyleChange: (nextStyle: Partial<DesignStyle> | undefined) => void;
   onWidgetAdvancedChange: (nextAdvanced: Partial<DesignAdvanced> | undefined) => void;
+  /** Phase B2 — sets the selected widget's entrance animation. */
+  onWidgetAnimationChange?: (nextAnimation: WidgetAnimation | undefined) => void;
+  /** Phase W3 — sets the selected widget's visual preset id. */
+  onWidgetPresetChange?: (nextPresetId: string | undefined) => void;
   onSectionSettingsChange: (settings: Partial<GridSectionSettings>) => void;
   onDuplicateWidget: () => void;
   onDeleteWidget: () => void;
@@ -135,6 +140,8 @@ export function EditorRightInspector({
   onWidgetPropsChange,
   onWidgetStyleChange,
   onWidgetAdvancedChange,
+  onWidgetAnimationChange,
+  onWidgetPresetChange,
   onSectionSettingsChange,
   onDuplicateWidget,
   onDeleteWidget,
@@ -306,6 +313,8 @@ export function EditorRightInspector({
             onChange={onWidgetPropsChange}
             onStyleChange={onWidgetStyleChange}
             onAdvancedChange={onWidgetAdvancedChange}
+            onAnimationChange={onWidgetAnimationChange}
+            onPresetChange={onWidgetPresetChange}
             activeTab={activeTab}
             tabsT={tabsT}
             activeEntryContext={activeEntryContext}
@@ -343,6 +352,8 @@ function WidgetInspector({
   onChange,
   onStyleChange,
   onAdvancedChange,
+  onAnimationChange,
+  onPresetChange,
   activeTab,
   tabsT,
   activeEntryContext,
@@ -357,6 +368,8 @@ function WidgetInspector({
   onChange: (props: WidgetPartialProps) => void;
   onStyleChange: (nextStyle: Partial<DesignStyle> | undefined) => void;
   onAdvancedChange: (nextAdvanced: Partial<DesignAdvanced> | undefined) => void;
+  onAnimationChange?: (nextAnimation: WidgetAnimation | undefined) => void;
+  onPresetChange?: (nextPresetId: string | undefined) => void;
   activeTab: number;
   tabsT: typeof he.admin.pages.detail.fullScreenEditor.inspectorTabs;
   activeEntryContext?: ActiveEntryContext;
@@ -373,6 +386,7 @@ function WidgetInspector({
       <WidgetDesignControls
         widget={match.widget}
         onStyleChange={onStyleChange}
+        onPresetChange={onPresetChange}
       />
     );
   }
@@ -382,6 +396,7 @@ function WidgetInspector({
         widget={match.widget}
         onAdvancedChange={onAdvancedChange}
         onStyleChange={onStyleChange}
+        onAnimationChange={onAnimationChange}
       />
     );
   }

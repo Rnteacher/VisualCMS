@@ -7,7 +7,11 @@
  * this schema via an adapter layer.
  */
 
-import type { DesignAdvanced, DesignStyle } from "./design-style";
+import type { DesignAdvanced, DesignStyle, DesignGradient } from "./design-style";
+import type { WidgetAnimation } from "./animation";
+import type { SectionScene } from "./scene-utils";
+import type { RichTextBlock } from "./rich-text-utils";
+export type { RichTextBlock, RichTextRun } from "./rich-text-utils";
 
 // ---------------------------------------------------------------------------
 // Primitives
@@ -49,7 +53,20 @@ export type WidgetType =
   | "table"
   | "badge"
   | "list"
-  | "anchorMenu";
+  | "anchorMenu"
+  | "shape"
+  | "chart"
+  | "countdown"
+  | "alert"
+  | "pricing"
+  | "form"
+  | "listing"
+  | "progress"
+  | "rating"
+  | "imageCompare"
+  | "flipCard"
+  | "carousel"
+  | "frame";
 
 // ---------------------------------------------------------------------------
 // Section settings
@@ -82,11 +99,54 @@ export type GridSectionSettings = {
    * Existing layouts without this field render unchanged.
    */
   anchorId?: string;
+  /**
+   * M3 — optional "scene": auto-stagger this section's widgets into a sequenced
+   * entrance reveal. Only supplies an entrance to widgets without their own, so
+   * it never overrides explicit per-widget animations. Pure CSS (zero-JS).
+   */
+  scene?: SectionScene;
+  /**
+   * B1 — optional full-bleed background image (sanitised relative or http(s)
+   * URL, e.g. a `/media/<id>` route). Renders cover/center on the section.
+   */
+  backgroundImage?: string;
+  /**
+   * M3 — slow "Ken Burns" zoom/pan on the background IMAGE (pure CSS keyframe,
+   * zero-JS, neutralised under `prefers-reduced-motion`). Only takes effect when
+   * a `backgroundImage` is present and no background video covers it.
+   */
+  backgroundKenBurns?: boolean;
+  /** B1 — dark overlay opacity [0, 0.85] over the background image/video (legibility). */
+  backgroundOverlay?: number;
+  /**
+   * B1 — optional full-bleed background VIDEO (sanitised URL). Renders as a
+   * muted/looping/autoplaying cover `<video>` behind the content (zero-JS). Under
+   * `prefers-reduced-motion` it's hidden via CSS, falling back to `backgroundImage`
+   * (used as the poster) or the section's token background.
+   */
+  backgroundVideo?: string;
+  /**
+   * B1 — optional gradient background for the section (over the token colour).
+   * Supports the same `animated` pan as widget gradients. Applied only when no
+   * background video/image is set (video > image > gradient > token).
+   */
+  backgroundGradient?: DesignGradient;
 };
 
 // ---------------------------------------------------------------------------
 // Responsive grid placement
 // ---------------------------------------------------------------------------
+
+/**
+ * Stacking layer for a widget placement (Phase C2).
+ *
+ * - `"flow"` (default / absent): the widget is laid out by the grid in normal
+ *   document flow; when the visual editor is active its grid library manages the
+ *   position.
+ * - `"overlay"`: the widget is *attached* to an anchor widget and rendered in an
+ *   overlapping grid cell ABOVE the flow (higher stacking order).
+ */
+export type WidgetLayer = "flow" | "overlay";
 
 /**
  * Describes where one widget sits in the grid at a single breakpoint.
@@ -106,6 +166,27 @@ export type WidgetPlacement = {
   colSpan: number;
   /** Number of rows this widget spans. */
   rowSpan: number;
+  /**
+   * Stacking layer (Phase C2). Absent ⇒ `"flow"` (legacy behaviour unchanged).
+   *
+   * For an `"overlay"` placement, `col`/`row` already hold the *resolved* cell,
+   * so the public renderer needs no anchor lookup — it renders the stored cell
+   * with an overlay z-index, letting CSS-grid cell overlap do the stacking
+   * (pure CSS, no absolute positioning, no client JS). Deleting the anchor never
+   * orphans the renderer because the cell is self-contained.
+   */
+  layer?: WidgetLayer;
+  /**
+   * Overlay only: the flow widget this overlay is anchored to. Editor-side
+   * attachment semantics — the editor keeps the overlay's `col`/`row` in sync
+   * with the anchor + offsets, and uses this to support detach / anchor-delete
+   * cascade. The public renderer ignores it.
+   */
+  anchorWidgetId?: string;
+  /** Overlay only: grid-column offset from the anchor's cell (editor semantics). */
+  offsetX?: number;
+  /** Overlay only: grid-row offset from the anchor's cell (editor semantics). */
+  offsetY?: number;
 };
 
 /**
@@ -139,8 +220,13 @@ export type HeroWidgetProps = {
 };
 
 export type RichTextWidgetProps = {
-  /** Sanitised HTML string produced by a rich-text editor. */
-  html: string;
+  /**
+   * v1 (legacy) — a raw HTML string. Still rendered for existing data, but new
+   * content uses the structured `blocks` model (safe by construction).
+   */
+  html?: string;
+  /** v2 — structured rich-text blocks, emitted to a safe tag allowlist. */
+  blocks?: RichTextBlock[];
 };
 
 export type ImageWidgetProps = {
@@ -156,7 +242,16 @@ export type ImageWidgetProps = {
    * Additive — existing layouts without this field continue to work unchanged.
    */
   mediaAssetId?: string | null;
+  /** Image v2: rounding of the image frame (default "lg"). */
+  rounded?: ImageRadiusToken;
+  /** Image v2: focal point X (0–100 %), used as object-position when cropping. */
+  focalX?: number;
+  /** Image v2: focal point Y (0–100 %), used as object-position when cropping. */
+  focalY?: number;
 };
+
+/** Image v2 frame rounding tokens (Phase W1). */
+export type ImageRadiusToken = "none" | "sm" | "md" | "lg" | "xl" | "full";
 
 export type VideoAspectRatio = "16:9" | "4:3" | "1:1" | "9:16" | "auto";
 
@@ -177,6 +272,12 @@ export type VideoWidgetProps = {
   loop?: boolean;
   playsInline?: boolean;
   aspectRatio?: VideoAspectRatio;
+  /**
+   * Video unification (W1): when `src` is a YouTube/Vimeo URL, the renderer
+   * auto-detects it and emits a privacy-friendly iframe. `privacyEnhanced`
+   * selects the youtube-nocookie host for that case.
+   */
+  privacyEnhanced?: boolean;
 };
 
 export type EmbedProvider = "youtube" | "vimeo";
@@ -294,6 +395,192 @@ export type StatsWidgetProps = {
    */
   animate?: boolean;
 };
+
+// ---------------------------------------------------------------------------
+// Pricing (W2) — leaf widget: a row of pricing plans/tiers. Each plan has a
+// name, price, optional period/description, a bullet feature list, and an
+// optional CTA button. Pure HTML + CSS (no client JS). One plan may be
+// `featured` (highlighted). NOT a Design Unit / Container Widget. See
+// `pricing-utils.ts`.
+// ---------------------------------------------------------------------------
+
+export type PricingPlan = {
+  id: string;
+  /** Plan name, e.g. "Basic", "Pro". */
+  name: string;
+  /** Price text, rendered verbatim, e.g. "₪99", "Free". */
+  price: string;
+  /** Billing period suffix, e.g. "/mo". */
+  period?: string;
+  /** Short tagline under the name. */
+  description?: string;
+  /** Bullet feature lines. */
+  features: string[];
+  /** CTA button label; the button only renders when both label + href exist. */
+  ctaLabel?: string;
+  /** CTA button href (sanitised at render). */
+  ctaHref?: string;
+  /** Highlight this plan as the recommended tier. */
+  featured?: boolean;
+};
+
+export type PricingColumns = 2 | 3 | 4;
+
+export type PricingWidgetProps = {
+  plans: PricingPlan[];
+  columns?: PricingColumns;
+};
+
+// ---------------------------------------------------------------------------
+// Progress (W2) — leaf widget: a stack of labelled progress / skill bars. Pure
+// HTML + CSS, no client JS. See `progress-utils.ts`.
+// ---------------------------------------------------------------------------
+
+export type ProgressTone = "primary" | "accent" | "success" | "warning" | "danger" | "neutral";
+
+export type ProgressItem = {
+  id: string;
+  label: string;
+  /** 0–100. */
+  value: number;
+  tone: ProgressTone;
+};
+
+export type ProgressWidgetProps = {
+  items: ProgressItem[];
+  /** Show the numeric percentage next to each label. Defaults to true. */
+  showValue?: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// Rating (W2) — leaf widget: a star rating with fractional fill. Pure SVG/CSS,
+// no client JS. See `rating-utils.ts`.
+// ---------------------------------------------------------------------------
+
+export type RatingWidgetProps = {
+  /** Rating value (0–max, rounded to 0.5). */
+  value?: number;
+  /** Number of stars (1–10). Defaults to 5. */
+  max?: number;
+  /** Optional leading label. */
+  label?: string;
+  /** Show the numeric "value / max" after the stars. Defaults to true. */
+  showValue?: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// Image Compare (W2) — leaf widget: a before/after image slider. SSR static
+// split + `runtime/compare.js` for dragging (gated). See `imagecompare-utils.ts`.
+// ---------------------------------------------------------------------------
+
+export type ImageCompareWidgetProps = {
+  /** "Before" image URL (relative or http(s); sanitised). */
+  beforeUrl?: string;
+  /** "After" image URL (relative or http(s); sanitised). */
+  afterUrl?: string;
+  beforeLabel?: string;
+  afterLabel?: string;
+  /** Divider start position 0–100 (% from the left/top). Defaults to 50. */
+  startPosition?: number;
+  /** Slider axis. Defaults to "horizontal". */
+  orientation?: "horizontal" | "vertical";
+};
+
+// ---------------------------------------------------------------------------
+// Flip Card (W2) — leaf widget: a two-faced card that flips on hover/focus.
+// Pure CSS 3D, no client JS. See `flipcard-utils.ts`.
+// ---------------------------------------------------------------------------
+
+export type FlipCardWidgetProps = {
+  frontHeading?: string;
+  frontText?: string;
+  backHeading?: string;
+  backText?: string;
+  /** Card height in px (120–800). Defaults to 220. */
+  height?: number;
+};
+
+// ---------------------------------------------------------------------------
+// Listing (H3) — leaf widget: a responsive card grid of published content
+// entries of a chosen content type. Entry data is INJECTED server-side into
+// `entries` before render (like dynamicField.value); the renderer is pure +
+// SSR (page 1 works JS-off). NOT a Design Unit / Container Widget. See
+// `listing-utils.ts` + `listing-data-resolver.ts`.
+// ---------------------------------------------------------------------------
+
+export type ListingSort = "newest" | "oldest" | "title";
+export type ListingColumns = 2 | 3 | 4;
+
+/** One resolved card. Server-injected from a content entry; never author-edited. */
+export type ListingEntry = {
+  id: string;
+  title: string;
+  description?: string;
+  imageUrl?: string;
+  href?: string;
+};
+
+/**
+ * Pagination metadata INJECTED by the server resolver for a server-paginated
+ * listing (H3). Authors never set this. `prevHref`/`nextHref` are ready-to-use
+ * relative URLs (the resolver builds them from the request query); absent when
+ * there is no previous/next page. Zero-JS — the widget renders plain anchors.
+ */
+export type ListingPagination = {
+  page: number;
+  totalPages: number;
+  prevHref?: string;
+  nextHref?: string;
+};
+
+export type ListingWidgetProps = {
+  /** Content type key to list (e.g. "project"). */
+  contentTypeKey?: string;
+  /** Max cards (1..24). */
+  limit?: number;
+  sort?: ListingSort;
+  columns?: ListingColumns;
+  /** Content field key mapped to the card description. */
+  descriptionField?: string;
+  /** Content field key mapped to the card image (URL value). */
+  imageField?: string;
+  /** Card-link prefix, e.g. "/projects" → href = `${linkBase}/${slug}`. */
+  linkBase?: string;
+  /** Show a client-side search box that filters cards by title (H3). */
+  searchable?: boolean;
+  /** Cards per page for pagination; 0/absent = no pagination (H3). */
+  pageSize?: number;
+  /**
+   * H3 — server pagination. When true (and `pageSize > 0`), the listing paginates
+   * on the SERVER via a URL query param: each page SSRs only that page's cards
+   * with a zero-JS anchor pager (crawlable, no client JS, not capped by `limit`).
+   * Absent/false ⇒ the legacy client-side pagination over the SSR'd set.
+   */
+  serverPaginated?: boolean;
+  /**
+   * Resolved cards, INJECTED by the server-side resolver before render. Authors
+   * never set this; it is not part of the persisted/editable config.
+   */
+  entries?: ListingEntry[];
+  /** Server-pagination metadata, INJECTED by the resolver (H3). Authors never set it. */
+  pagination?: ListingPagination;
+};
+
+// ---------------------------------------------------------------------------
+// Form (F1) — leaf widget: a plain HTML contact form that POSTs to an
+// author-configured action (Netlify-Forms compatible). Pure HTML + native
+// validation, ZERO client JS. NOT a Design Unit / Container Widget. See
+// `form-utils.ts`.
+// ---------------------------------------------------------------------------
+
+import type { FormWidgetProps } from "./form-utils";
+export type {
+  FormField,
+  FormFieldCondition,
+  FormFieldType,
+  FormMethod,
+  FormWidgetProps,
+} from "./form-utils";
 
 // ---------------------------------------------------------------------------
 // Logo Strip (X7O-B) — leaf widget: a row/grid of partner/supporter/press logos.
@@ -477,6 +764,10 @@ export type TableWidgetProps = {
   density?: TableDensity;
   align?: TableAlign;
   firstColumnHeader?: boolean;
+  /** W2: public column sorting via runtime/table.js (progressive — static without JS). */
+  sortable?: boolean;
+  /** W2: public free-text row search via runtime/table.js (progressive). */
+  searchable?: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -551,6 +842,77 @@ export type AnchorMenuWidgetProps = {
   style?: AnchorMenuStyle;
 };
 
+// ---------------------------------------------------------------------------
+// Shape (W1) — leaf decorative widget: a single curated SVG shape filled with a
+// theme color token. NOT a Design Unit / Container Widget; no arbitrary SVG/HTML,
+// no upload, no links, no client JS. The shape fills its grid cell and is purely
+// decorative (aria-hidden).
+// ---------------------------------------------------------------------------
+
+export type ShapeKind =
+  | "blob"
+  | "circle"
+  | "square"
+  | "triangle"
+  | "wave"
+  | "diagonal"
+  | "ring"
+  | "star";
+
+export type ShapeTone = "primary" | "accent" | "muted" | "text";
+
+export type ShapeWidgetProps = {
+  kind?: ShapeKind;
+  tone?: ShapeTone;
+  /** Fill opacity percent (0–100). */
+  opacity?: number;
+};
+
+// ---------------------------------------------------------------------------
+// Chart (W2) — leaf data-viz widget: a single-series bar or line chart rendered
+// as in-house SSR SVG (pure data→SVG; theme-token colors). NOT a Design Unit /
+// Container Widget; no client JS, no external chart library, no data binding.
+// ---------------------------------------------------------------------------
+
+export type ChartType = "bar" | "line" | "area" | "pie" | "donut";
+export type ChartTone = "primary" | "accent" | "muted";
+
+export type ChartPoint = { label: string; value: number };
+
+export type ChartWidgetProps = {
+  type?: ChartType;
+  tone?: ChartTone;
+  /** Single data series. */
+  points?: ChartPoint[];
+  /** Render the numeric value above each point/bar. */
+  showValues?: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// Countdown (W2) — leaf widget: a live count down to a target datetime. The SSR
+// render shows the remaining time at render; `runtime/countdown.js` ticks it.
+// NOT a Design Unit / Container Widget. No external library; JS-off shows the
+// static SSR snapshot.
+// ---------------------------------------------------------------------------
+
+export type CountdownWidgetProps = {
+  /** Target datetime as an ISO string. */
+  target?: string;
+  /** Optional heading above the timer. */
+  title?: string;
+  /** Text shown once the target has passed. */
+  endedText?: string;
+};
+
+// ---------------------------------------------------------------------------
+// Alert / Callout (W2) — leaf widget: a semantic info/success/warning/error
+// callout box. Pure HTML + CSS (variant skins in globals.css). No runtime, no
+// external library. See `alert-utils.ts`.
+// ---------------------------------------------------------------------------
+
+import type { AlertWidgetProps } from "./alert-utils";
+export type { AlertWidgetProps };
+
 export type CtaWidgetProps = {
   heading: string;
   body: string;
@@ -559,19 +921,51 @@ export type CtaWidgetProps = {
   align: "start" | "center" | "end";
 };
 
+/** Animated rotating-text mode for Heading v2 (Phase W1). */
+export type HeadingRotateMode = "fade" | "type";
+
+export type HeadingRotate = {
+  /** Words cycled by `runtime/textfx.js`. SSR shows the first (visible JS-off). */
+  words: string[];
+  /** Animation style; absent ⇒ "fade". */
+  mode?: HeadingRotateMode;
+};
+
 export type HeadingWidgetProps = {
   text: string;
   level: "h1" | "h2" | "h3" | "h4";
+  /** Heading v2: small label above the heading. */
+  eyebrow?: string;
+  /** Heading v2: accent-coloured span appended inline (two-tone). */
+  highlight?: string;
+  /** Heading v2: muted line below the heading. */
+  subtitle?: string;
+  /** Heading v2: animated rotating word appended inline. */
+  rotate?: HeadingRotate;
 };
 
 export type TextWidgetProps = {
   text: string;
 };
 
+/** Self-contained button appearance (Phase W1 — Button v2). */
+export type ButtonStyleKind = "filled" | "outline" | "ghost" | "soft";
+export type ButtonSize = "sm" | "md" | "lg";
+
 export type ButtonWidgetProps = {
   label: string;
   href: string;
   variant?: "primary" | "secondary" | "accent";
+  /** Button v2: self-contained appearance (default "filled"). */
+  buttonStyle?: ButtonStyleKind;
+  /** Button v2: size token (default "md"). */
+  size?: ButtonSize;
+  /** Button v2: stretch to fill the grid cell. */
+  fullWidth?: boolean;
+  /** Button v2: optional curated icon id (from the icon registry). */
+  icon?: string;
+  /** Button v2: icon side relative to the label (default "start"). */
+  iconPosition?: "start" | "end";
 };
 
 export type DividerWidgetProps = {
@@ -741,19 +1135,30 @@ export type CardsGridWidgetProps = {
  * a flat list of links.  This is a plain widget in the page grid — there is
  * no global navigation system, DB backing, or auto-sync across pages.
  *
- * Limitations (MVP):
+ * Limitations:
  *   - "horizontal" layout only (single row of links)
- *   - No nested dropdowns
+ *   - Dropdowns are ONE level deep (children are leaf links) — H2
  *   - No active-route detection
  *   - No logo/media asset
- *   - No hamburger / mobile collapse
- *   - Links are capped at 6 by the inspector
+ *   - Top-level links are capped at 6 by the inspector
+ *
+ * Mobile collapse (H1) and one-level dropdowns / mega-menu (H2) are both
+ * rendered with native `<details>` disclosures — zero client JS.
  */
 export type NavWidgetProps = {
   /** Site name or short label displayed as the nav "logo". */
   title?: string;
-  /** Flat list of navigation links.  Max 6 enforced by the inspector. */
-  links?: Array<{ label: string; href: string }>;
+  /**
+   * Flat list of navigation links.  Max 6 enforced by the inspector. Each link
+   * may optionally carry a one-level `children` dropdown and a `mega` flag
+   * (multi-column dropdown panel) — see `nav-utils.ts`.
+   */
+  links?: Array<{
+    label: string;
+    href: string;
+    children?: Array<{ label: string; href: string }>;
+    mega?: boolean;
+  }>;
   /** Layout variant.  Only "horizontal" is supported in the MVP. */
   layout?: "horizontal";
 };
@@ -869,6 +1274,47 @@ export type AccordionWidgetProps = {
 };
 
 /**
+ * Props for the `carousel` Container Widget (W2). Reuses `ContainerPanel` (each
+ * slide is a panel with its own nested canonical layout). The public renderer is
+ * pure HTML + CSS scroll-snap (zero React); `runtime/carousel.js` adds
+ * prev/next/dots/autoplay. `activePanelId` is editor-only (which slide is being
+ * edited). No raw RGL fields are ever stored.
+ */
+export type CarouselWidgetProps = {
+  /** Editor-selected slide; falls back to the first slide if invalid. */
+  activePanelId?: string;
+  /** Slides, each with its own nested canonical layout. */
+  panels: ContainerPanel[];
+  /** Auto-advance the carousel on the public site (default false). */
+  autoplay?: boolean;
+  /** Seconds between auto-advances (bounded; default 5). */
+  autoplaySeconds?: number;
+  /** Wrap from last → first slide (default true). */
+  loop?: boolean;
+};
+
+/** Curated Frame skin presets — pure CSS classes (no arbitrary CSS, no JS). */
+export type FrameVariant =
+  | "subtle"
+  | "elevated"
+  | "outline"
+  | "brutalist"
+  | "glass";
+
+/**
+ * Props for the `frame` Container Widget (W1). A single-panel decorative
+ * container: one `ContainerPanel` (reusing the shared nested-layout model) wrapped
+ * in a curated skin (`variant`). The skins are platform CSS classes — no arbitrary
+ * CSS reaches the DB, no JS. Counts as a host in the reference graph.
+ */
+export type FrameWidgetProps = {
+  /** Exactly one panel (the frame's nested canvas); normalized to length 1. */
+  panels: ContainerPanel[];
+  /** Curated skin preset (default "subtle"). */
+  variant?: FrameVariant;
+};
+
+/**
  * Maps every WidgetType to its specific props shape.
  * Used to make WidgetInstance generic and type-safe.
  */
@@ -892,6 +1338,8 @@ export type WidgetPropsByType = {
   componentInstance: ComponentInstanceWidgetProps;
   tabs: TabsWidgetProps;
   accordion: AccordionWidgetProps;
+  carousel: CarouselWidgetProps;
+  frame: FrameWidgetProps;
   gallery: GalleryWidgetProps;
   socialLinks: SocialLinksWidgetProps;
   stats: StatsWidgetProps;
@@ -905,6 +1353,17 @@ export type WidgetPropsByType = {
   badge: BadgeWidgetProps;
   list: ListWidgetProps;
   anchorMenu: AnchorMenuWidgetProps;
+  shape: ShapeWidgetProps;
+  chart: ChartWidgetProps;
+  countdown: CountdownWidgetProps;
+  alert: AlertWidgetProps;
+  pricing: PricingWidgetProps;
+  form: FormWidgetProps;
+  listing: ListingWidgetProps;
+  progress: ProgressWidgetProps;
+  rating: RatingWidgetProps;
+  imageCompare: ImageCompareWidgetProps;
+  flipCard: FlipCardWidgetProps;
 };
 
 // ---------------------------------------------------------------------------
@@ -928,6 +1387,16 @@ export type WidgetInstance<TType extends WidgetType = WidgetType> = {
    * Optional behavior/technical attributes. Absent means legacy/default behavior.
    */
   advanced?: DesignAdvanced;
+  /**
+   * Optional entrance/exit/hover animation (Phase B2). Absent means no animation.
+   */
+  animation?: WidgetAnimation;
+  /**
+   * Optional visual preset id (Phase W3). Names a curated entry in the widget's
+   * preset list; the renderer overlays the preset's token style UNDER `style`
+   * (user style wins) and appends the preset's curated skin class. Absent ⇒ none.
+   */
+  presetId?: string;
 };
 
 // ---------------------------------------------------------------------------

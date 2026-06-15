@@ -15,11 +15,16 @@
 import { widgetRegistry } from "./widgets";
 import {
   createDefaultAccordionProps,
+  createDefaultCarouselProps,
+  createDefaultFrameProps,
   createDefaultTabsProps,
 } from "./container-widgets";
 import { createDefaultCardsGridProps } from "./cardsgrid-widgets";
 import { createDefaultSocialLinksProps } from "./social-links-utils";
 import { createDefaultStatsProps } from "./stats-utils";
+import { createDefaultPricingProps } from "./pricing-utils";
+import { createDefaultFormProps } from "./form-utils";
+import { createDefaultProgressProps } from "./progress-utils";
 import { createDefaultLogoStripProps } from "./logo-strip-utils";
 import { createDefaultTestimonialProps } from "./testimonial-utils";
 import { createDefaultFeatureListProps } from "./feature-list-utils";
@@ -98,6 +103,20 @@ export function createDefaultWidget<TType extends WidgetType>(
       props: createDefaultCardsGridProps(),
     } as WidgetInstance<TType>;
   }
+  if (type === "carousel") {
+    return {
+      id: generateId(),
+      type,
+      props: createDefaultCarouselProps(),
+    } as WidgetInstance<TType>;
+  }
+  if (type === "frame") {
+    return {
+      id: generateId(),
+      type,
+      props: createDefaultFrameProps(),
+    } as WidgetInstance<TType>;
+  }
   // Leaf marketing widgets (X7O-A) — seed starter items with fresh unique ids
   // so two instances never share link/stat ids.
   if (type === "socialLinks") {
@@ -140,6 +159,27 @@ export function createDefaultWidget<TType extends WidgetType>(
       id: generateId(),
       type,
       props: createDefaultFaqProps(),
+    } as WidgetInstance<TType>;
+  }
+  if (type === "pricing") {
+    return {
+      id: generateId(),
+      type,
+      props: createDefaultPricingProps(),
+    } as WidgetInstance<TType>;
+  }
+  if (type === "form") {
+    return {
+      id: generateId(),
+      type,
+      props: createDefaultFormProps(),
+    } as WidgetInstance<TType>;
+  }
+  if (type === "progress") {
+    return {
+      id: generateId(),
+      type,
+      props: createDefaultProgressProps(),
     } as WidgetInstance<TType>;
   }
   if (type === "timeline") {

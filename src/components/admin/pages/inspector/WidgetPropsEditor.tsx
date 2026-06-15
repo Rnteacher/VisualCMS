@@ -16,8 +16,21 @@ import type { ActiveEntryContext } from "./bindings/WidgetPropBindingPanel";
 import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import type {
   AccordionWidgetProps,
+  AlertWidgetProps,
+  PricingWidgetProps,
+  FormWidgetProps,
+  ListingWidgetProps,
+  ProgressWidgetProps,
+  RatingWidgetProps,
+  ImageCompareWidgetProps,
+  FlipCardWidgetProps,
   AnchorMenuWidgetProps,
   BadgeWidgetProps,
+  CarouselWidgetProps,
+  FrameWidgetProps,
+  ShapeWidgetProps,
+  ChartWidgetProps,
+  CountdownWidgetProps,
   ButtonWidgetProps,
   CardsGridWidgetProps,
   CardsWidgetProps,
@@ -52,6 +65,17 @@ import type {
 import { AccordionContentEditor } from "./widget-editors/AccordionContentEditor";
 import { AnchorMenuContentEditor } from "./widget-editors/AnchorMenuContentEditor";
 import { BadgeContentEditor } from "./widget-editors/BadgeContentEditor";
+import { ShapeContentEditor } from "./widget-editors/ShapeContentEditor";
+import { ChartContentEditor } from "./widget-editors/ChartContentEditor";
+import { CountdownContentEditor } from "./widget-editors/CountdownContentEditor";
+import { AlertContentEditor } from "./widget-editors/AlertContentEditor";
+import { PricingContentEditor } from "./widget-editors/PricingContentEditor";
+import { FormContentEditor } from "./widget-editors/FormContentEditor";
+import { ListingContentEditor } from "./widget-editors/ListingContentEditor";
+import { ProgressContentEditor } from "./widget-editors/ProgressContentEditor";
+import { RatingContentEditor } from "./widget-editors/RatingContentEditor";
+import { ImageCompareContentEditor } from "./widget-editors/ImageCompareContentEditor";
+import { FlipCardContentEditor } from "./widget-editors/FlipCardContentEditor";
 import { ButtonContentEditor } from "./widget-editors/ButtonContentEditor";
 import { CardsContentEditor } from "./widget-editors/CardsContentEditor";
 import { CardsGridContentEditor } from "./widget-editors/CardsGridContentEditor";
@@ -79,6 +103,8 @@ import { NavContentEditor } from "./widget-editors/NavContentEditor";
 import { RichTextContentEditor } from "./widget-editors/RichTextContentEditor";
 import { SpacerContentEditor } from "./widget-editors/SpacerContentEditor";
 import { TabsContentEditor } from "./widget-editors/TabsContentEditor";
+import { CarouselContentEditor } from "./widget-editors/CarouselContentEditor";
+import { FrameContentEditor } from "./widget-editors/FrameContentEditor";
 import { TextContentEditor } from "./widget-editors/TextContentEditor";
 import { VideoContentEditor } from "./widget-editors/VideoContentEditor";
 
@@ -254,6 +280,83 @@ export function WidgetPropsEditor({
           onChange={(next) => onChange(next)}
         />
       );
+    case "shape":
+      return (
+        <ShapeContentEditor
+          props={widget.props as ShapeWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "chart":
+      return (
+        <ChartContentEditor
+          props={widget.props as ChartWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "countdown":
+      return (
+        <CountdownContentEditor
+          props={widget.props as CountdownWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "alert":
+      return (
+        <AlertContentEditor
+          props={widget.props as AlertWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "pricing":
+      return (
+        <PricingContentEditor
+          props={widget.props as PricingWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "form":
+      return (
+        <FormContentEditor
+          props={widget.props as FormWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "listing":
+      return (
+        <ListingContentEditor
+          props={widget.props as ListingWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "progress":
+      return (
+        <ProgressContentEditor
+          props={widget.props as ProgressWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "rating":
+      return (
+        <RatingContentEditor
+          props={widget.props as RatingWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "imageCompare":
+      return (
+        <ImageCompareContentEditor
+          props={widget.props as ImageCompareWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
+    case "flipCard":
+      return (
+        <FlipCardContentEditor
+          props={widget.props as FlipCardWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
     case "cta":
       return (
         <CtaContentEditor
@@ -306,6 +409,24 @@ export function WidgetPropsEditor({
       return (
         <AccordionContentEditor
           props={widget.props as AccordionWidgetProps}
+          onChange={(next) => onChange(next)}
+          widgetId={widget.id}
+          onEnterNestedPanelEdit={onEnterNestedPanelEdit}
+        />
+      );
+    case "carousel":
+      return (
+        <CarouselContentEditor
+          props={widget.props as CarouselWidgetProps}
+          onChange={(next) => onChange(next)}
+          widgetId={widget.id}
+          onEnterNestedPanelEdit={onEnterNestedPanelEdit}
+        />
+      );
+    case "frame":
+      return (
+        <FrameContentEditor
+          props={widget.props as FrameWidgetProps}
           onChange={(next) => onChange(next)}
           widgetId={widget.id}
           onEnterNestedPanelEdit={onEnterNestedPanelEdit}

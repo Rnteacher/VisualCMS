@@ -34,6 +34,7 @@ export {
 } from "./content-binding-resolver-pure";
 import { applyHeroBindingsToLayout as _applyHeroBindings } from "./content-binding-resolver-pure";
 import { applyDynamicFieldBindingsToLayout as _applyDynamicFieldBindings } from "./content-binding-resolver-pure";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -88,7 +89,7 @@ export async function resolvePageBindingsForEntry(
   //    key from content_fields so applyHeroHeadingBindingsToLayout can match
   //    field values by key.
   const bindingsResult = await listPageContentBindingsEnriched({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     pageId,
   });
 
@@ -105,9 +106,9 @@ export async function resolvePageBindingsForEntry(
   // 2. Fetch the content entry.
   const entryResult =
     "entryId" in input && input.entryId
-      ? await getContentEntryById({ siteSlug: "local-site", entryId: input.entryId })
+      ? await getContentEntryById({ siteSlug: getActiveProjectSlug(), entryId: input.entryId })
       : await getContentEntryBySlug({
-          siteSlug: "local-site",
+          siteSlug: getActiveProjectSlug(),
           contentTypeKey: input.contentTypeKey!,
           slug: input.entrySlug!,
         });
@@ -129,7 +130,7 @@ export async function resolvePageBindingsForEntry(
 
   // 3. Fetch field values for the entry.
   const valuesResult = await listContentFieldValuesForEntry({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     entryId,
   });
 

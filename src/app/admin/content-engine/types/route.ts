@@ -3,8 +3,9 @@ import {
   listContentTypes,
 } from "@/lib/cms/content-engine";
 import type { ContentTypeDefinition } from "@/lib/content-engine/types";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 type CreateContentTypeBody = {
   key?: unknown;

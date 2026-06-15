@@ -1,4 +1,5 @@
 import { updateSiteSecondaryColor } from "@/lib/cms/site-theme-actions";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 type SecondaryColorUpdateBody = {
   secondaryColor?: unknown;
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateSiteSecondaryColor({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     secondaryColor: body.secondaryColor,
   });
 

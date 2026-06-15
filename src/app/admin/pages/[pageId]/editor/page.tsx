@@ -10,8 +10,9 @@ import {
   resolveMediaAssetsByIds,
 } from "@/lib/cms/media-resolve";
 import { collectReusableComponentIds } from "@/lib/grid-cms/component-instance-ids";
-import { normalizeGridPageLayout } from "@/lib/grid-cms/validate";
+import { documentToSections, normalizeGridDocument } from "@/lib/grid-cms/document-model";
 import { he } from "@/lib/i18n/he";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 export default async function AdminVisualPageEditorPage({
   params,
@@ -45,17 +46,25 @@ export default async function AdminVisualPageEditorPage({
     );
   }
 
-  const initialLayout = normalizeGridPageLayout(page.layout);
+  // M1b: load the page as a multi-canvas document (a v1 layout wraps to a single
+  // canvas). The editor edits the ACTIVE canvas (`initialLayout` = first canvas);
+  // collectors run over the FLAT view (all canvases) so media/components resolve.
+  const initialDocument = normalizeGridDocument(page.layout);
+  const initialLayout = {
+    version: 1 as const,
+    sections: initialDocument.canvases[0].sections,
+  };
+  const flatLayout = { version: 1 as const, sections: documentToSections(initialDocument) };
   const siteLayoutSlots = await resolveSiteLayoutSlotsForPage({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     pageId: page.id,
   });
   const reusableComponents = await resolveReusableComponents(
-    collectReusableComponentIds(initialLayout),
+    collectReusableComponentIds(flatLayout),
   );
   const mediaAssetIds = [
     ...collectMediaAssetIdsFromSections(siteLayoutSlots.header?.layoutJson ?? []),
-    ...collectMediaAssetIds(initialLayout),
+    ...collectMediaAssetIds(flatLayout),
     ...collectMediaAssetIdsFromSections(siteLayoutSlots.footer?.layoutJson ?? []),
     ...Object.values(reusableComponents).flatMap((component) =>
       collectMediaAssetIdsFromSections(component.layoutJson),
@@ -67,6 +76,7 @@ export default async function AdminVisualPageEditorPage({
     <VisualPageEditorShell
       pageId={page.id}
       initialLayout={initialLayout}
+      initialDocument={initialDocument}
       title={page.title}
       slug={page.slug}
       status={page.status}

@@ -134,16 +134,79 @@ export function normalizeEmbedProps(props: unknown): EmbedWidgetProps {
   };
 }
 
+/** Builds the iframe src for a known provider + id. Pure; shared by both paths. */
+export function buildEmbedSrcFor(
+  provider: EmbedProvider,
+  videoId: string,
+  privacyEnhanced: boolean,
+): string {
+  if (provider === "youtube") {
+    const host = privacyEnhanced ? "www.youtube-nocookie.com" : "www.youtube.com";
+    return `https://${host}/embed/${videoId}`;
+  }
+  return `https://player.vimeo.com/video/${videoId}`;
+}
+
 export function buildEmbedSrc(props: unknown): string | null {
   const normalized = normalizeEmbedProps(props);
   if (!normalized.provider || !normalized.videoId) return null;
-  if (normalized.provider === "youtube") {
-    const host = normalized.privacyEnhanced
-      ? "www.youtube-nocookie.com"
-      : "www.youtube.com";
-    return `https://${host}/embed/${normalized.videoId}`;
+  return buildEmbedSrcFor(normalized.provider, normalized.videoId, normalized.privacyEnhanced === true);
+}
+
+/** Canonical share URL for a parsed provider video (used by the embed→video converter). */
+export function canonicalProviderUrl(provider: EmbedProvider, videoId: string): string {
+  return provider === "youtube"
+    ? `https://www.youtube.com/watch?v=${videoId}`
+    : `https://vimeo.com/${videoId}`;
+}
+
+/**
+ * Video unification (W1): classifies a video `src` into a YouTube/Vimeo iframe
+ * embed, a direct file, or nothing. Reuses `parseEmbedUrl` (provider detection)
+ * and `isSafeVideoUrl` (file safety). Pure.
+ */
+export type VideoSource =
+  | { kind: "embed"; provider: EmbedProvider; embedSrc: string }
+  | { kind: "file"; fileSrc: string }
+  | { kind: "none" };
+
+export function detectVideoSource(
+  src: string | undefined,
+  privacyEnhanced = false,
+): VideoSource {
+  const value = typeof src === "string" ? src.trim() : "";
+  if (!value) return { kind: "none" };
+  const parsed = parseEmbedUrl(value);
+  if (parsed) {
+    return {
+      kind: "embed",
+      provider: parsed.provider,
+      embedSrc: buildEmbedSrcFor(parsed.provider, parsed.videoId, privacyEnhanced),
+    };
   }
-  return `https://player.vimeo.com/video/${normalized.videoId}`;
+  if (isSafeVideoUrl(value)) return { kind: "file", fileSrc: value };
+  return { kind: "none" };
+}
+
+/**
+ * Converts legacy `embed` widget props into unified `video` props (W1). The
+ * resulting video `src` is a URL that `detectVideoSource` resolves back to the
+ * SAME iframe, so the rendered output is unchanged for valid embeds. Pure.
+ */
+export function embedToVideoProps(embedProps: unknown): VideoWidgetProps {
+  const e = normalizeEmbedProps(embedProps);
+  let src = "";
+  if (e.url && parseEmbedUrl(e.url)) {
+    src = e.url;
+  } else if (e.provider && e.videoId) {
+    src = canonicalProviderUrl(e.provider, e.videoId);
+  }
+  return normalizeVideoProps({
+    src,
+    title: e.title,
+    aspectRatio: e.aspectRatio,
+    privacyEnhanced: e.privacyEnhanced === true,
+  });
 }
 
 export function isSafeVideoUrl(url: string): boolean {
@@ -190,6 +253,7 @@ export function normalizeVideoProps(props: unknown): VideoWidgetProps {
     loop: raw.loop === true,
     playsInline: raw.playsInline !== false,
     aspectRatio: normalizeVideoAspectRatio(raw.aspectRatio),
+    privacyEnhanced: raw.privacyEnhanced === true,
   };
 }
 

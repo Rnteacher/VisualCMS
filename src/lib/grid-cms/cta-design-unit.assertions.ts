@@ -11,6 +11,7 @@
 
 import { readFileSync } from "fs";
 import { resolve } from "path";
+import { mapComponentToDesignUnit } from "@/lib/cms/design-unit-mappers";
 
 let failures = 0;
 function check(label: string, condition: boolean) {
@@ -63,11 +64,18 @@ check("publish panel posts to the publish route", /\/publish`/.test(panelSrc));
 check("publish panel never calls an assignments endpoint", !/\/assignments/.test(panelSrc));
 
 // --- library: CTA is a real kind but no assignment action -------------------
-const designUnitsSrc = read("src/lib/cms/design-units.ts");
-check("library kind union includes CTA", /\|\s*"cta"/.test(designUnitsSrc));
+const ctaUnit = mapComponentToDesignUnit({
+  id: "c",
+  name: "n",
+  category: "cta",
+  status: "published",
+  createdAt: "t",
+  updatedAt: "t",
+});
+check("library kind union includes CTA", ctaUnit.kind === "cta");
 check(
   "library assignmentHref is restricted to header/footer (CTA excluded)",
-  /kind === "header" \|\| kind === "footer"/.test(designUnitsSrc),
+  ctaUnit.assignmentHref === undefined,
 );
 const createActionsSrc = read("src/components/admin/design-units/DesignUnitCreateActions.tsx");
 check("design-units create surface calls kind=cta", /\/admin\/components\/create\?kind=cta/.test(createActionsSrc));

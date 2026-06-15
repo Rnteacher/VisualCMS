@@ -11,20 +11,8 @@
 
 import { createDefaultGridSection, createDefaultWidget } from "./defaults";
 import { widgetRegistry } from "./widgets";
-import {
-  deepCloneContainerWidgetProps,
-  isContainerWidgetType,
-} from "./container-widgets";
-import { deepCloneGalleryProps } from "./gallery-utils";
-import { deepCloneSocialLinksProps } from "./social-links-utils";
-import { deepCloneStatsProps } from "./stats-utils";
-import { deepCloneLogoStripProps } from "./logo-strip-utils";
-import { deepCloneFeatureListProps } from "./feature-list-utils";
-import { deepCloneFaqProps } from "./faq-utils";
-import { deepCloneTimelineProps } from "./timeline-utils";
-import { deepCloneTableProps } from "./table-utils";
-import { deepCloneListProps } from "./list-utils";
-import { deepCloneAnchorMenuProps } from "./anchor-menu-utils";
+import { deepCloneWidgetProps } from "./widget-deep-clone";
+import type { WidgetAnimation } from "./animation";
 import {
   normalizeDesignStyle,
   type DesignAdvanced,
@@ -62,6 +50,14 @@ import type {
   ListWidgetProps,
   AnchorMenuWidgetProps,
   BadgeWidgetProps,
+  AlertWidgetProps,
+  PricingWidgetProps,
+  FormWidgetProps,
+  ListingWidgetProps,
+  ProgressWidgetProps,
+  RatingWidgetProps,
+  ImageCompareWidgetProps,
+  FlipCardWidgetProps,
   TestimonialWidgetProps,
   TimelineWidgetProps,
   TextWidgetProps,
@@ -112,7 +108,15 @@ export type WidgetPartialProps =
   | Partial<TableWidgetProps>
   | Partial<ListWidgetProps>
   | Partial<AnchorMenuWidgetProps>
-  | Partial<BadgeWidgetProps>;
+  | Partial<BadgeWidgetProps>
+  | Partial<AlertWidgetProps>
+  | Partial<PricingWidgetProps>
+  | Partial<FormWidgetProps>
+  | Partial<ListingWidgetProps>
+  | Partial<ProgressWidgetProps>
+  | Partial<RatingWidgetProps>
+  | Partial<ImageCompareWidgetProps>
+  | Partial<FlipCardWidgetProps>;
 
 export function findWidgetById(
   layout: GridPageLayout,
@@ -279,10 +283,23 @@ export function addWidgetToSection(
   };
 }
 
+/**
+ * Where a palette-dropped widget should land (Phase C1a). The cell is in the
+ * `breakpoint`'s coordinate space (1-based col/row); the other breakpoints keep
+ * the default stacked placement. Absent ⇒ legacy "append below" behaviour for
+ * every breakpoint.
+ */
+export type WidgetDropCell = {
+  breakpoint: BreakpointName;
+  col: number;
+  row: number;
+};
+
 export function addWidgetToTargetSection(
   layout: GridPageLayout,
   sectionIdOrNull: string | null,
   widgetType: WidgetType,
+  dropCell?: WidgetDropCell,
 ): { layout: GridPageLayout; widgetId: string; sectionId: string } {
   const withSection = ensureAtLeastOneSection(layout);
   const targetSection =
@@ -296,6 +313,7 @@ export function addWidgetToTargetSection(
       fallbackLayout,
       fallbackSection.id,
       widgetType,
+      dropCell,
     );
     return result;
   }
@@ -307,24 +325,31 @@ export function addWidgetToTargetSection(
   const existingTabletPlacements = targetSection.layouts.tablet ?? [];
   const existingMobilePlacements = targetSection.layouts.mobile ?? [];
 
-  // Base desktop placement (col/colSpan from registry, row stacked below last widget).
-  const desktopPlacement: WidgetPlacement = {
-    widgetId: newWidget.id,
-    col: registryPlacement.col,
-    row: getNextRowForPlacements(existingDesktopPlacements),
-    colSpan: registryPlacement.colSpan,
-    rowSpan: registryPlacement.rowSpan,
-  };
+  // Per-breakpoint placement: the dropped breakpoint lands at the drop cell;
+  // every other breakpoint stacks below its last widget. All are clamped to the
+  // breakpoint's column count (a no-op for the legacy registry-default path).
+  function buildPlacement(
+    breakpoint: BreakpointName,
+    existing: WidgetPlacement[],
+  ): WidgetPlacement {
+    const useDrop = dropCell?.breakpoint === breakpoint;
+    return clampPlacementToColumnCount(
+      {
+        widgetId: newWidget.id,
+        col: useDrop ? Math.max(1, dropCell.col) : registryPlacement.col,
+        row: useDrop
+          ? Math.max(1, dropCell.row)
+          : getNextRowForPlacements(existing),
+        colSpan: registryPlacement.colSpan,
+        rowSpan: registryPlacement.rowSpan,
+      },
+      getBreakpointColumnCount(breakpoint),
+    );
+  }
 
-  // Tablet and mobile: clamp to narrower column counts and stack independently.
-  const tabletPlacement: WidgetPlacement = clampPlacementToColumnCount(
-    { ...desktopPlacement, row: getNextRowForPlacements(existingTabletPlacements) },
-    8,
-  );
-  const mobilePlacement: WidgetPlacement = clampPlacementToColumnCount(
-    { ...desktopPlacement, row: getNextRowForPlacements(existingMobilePlacements) },
-    4,
-  );
+  const desktopPlacement = buildPlacement("desktop", existingDesktopPlacements);
+  const tabletPlacement = buildPlacement("tablet", existingTabletPlacements);
+  const mobilePlacement = buildPlacement("mobile", existingMobilePlacements);
 
   const updatedSection = {
     ...targetSection,
@@ -416,36 +441,9 @@ export function duplicateWidgetInLayout(
   );
   if (!sourceWidget) return null;
 
-  // Container widgets (tabs/accordion) must deep-clone their nested panels/
-  // sections/widgets with fresh ids so the duplicate shares NO ids with the
-  // original. Gallery must regenerate its item ids (keeping the same media
-  // assets). Other widgets keep the existing shallow prop copy.
-  const clonedProps = isContainerWidgetType(sourceWidget.type)
-    ? (deepCloneContainerWidgetProps(
-        sourceWidget.type,
-        sourceWidget.props,
-      ) as WidgetInstance["props"])
-    : sourceWidget.type === "gallery"
-      ? (deepCloneGalleryProps(sourceWidget.props) as WidgetInstance["props"])
-      : sourceWidget.type === "socialLinks"
-        ? (deepCloneSocialLinksProps(sourceWidget.props) as WidgetInstance["props"])
-        : sourceWidget.type === "stats"
-          ? (deepCloneStatsProps(sourceWidget.props) as WidgetInstance["props"])
-          : sourceWidget.type === "logoStrip"
-            ? (deepCloneLogoStripProps(sourceWidget.props) as WidgetInstance["props"])
-            : sourceWidget.type === "featureList"
-              ? (deepCloneFeatureListProps(sourceWidget.props) as WidgetInstance["props"])
-              : sourceWidget.type === "faq"
-                ? (deepCloneFaqProps(sourceWidget.props) as WidgetInstance["props"])
-                : sourceWidget.type === "timeline"
-                  ? (deepCloneTimelineProps(sourceWidget.props) as WidgetInstance["props"])
-                  : sourceWidget.type === "table"
-                    ? (deepCloneTableProps(sourceWidget.props) as WidgetInstance["props"])
-                    : sourceWidget.type === "list"
-                      ? (deepCloneListProps(sourceWidget.props) as WidgetInstance["props"])
-                      : sourceWidget.type === "anchorMenu"
-                        ? (deepCloneAnchorMenuProps(sourceWidget.props) as WidgetInstance["props"])
-                        : { ...sourceWidget.props };
+  // Deep-clone the widget's props so the duplicate shares NO internal ids
+  // (container panels, gallery/stats/etc. item ids) with the original.
+  const clonedProps = deepCloneWidgetProps(sourceWidget.type, sourceWidget.props);
 
   const newWidget = {
     ...createDefaultWidget(sourceWidget.type),
@@ -843,6 +841,61 @@ export function updateWidgetAdvanced(
           delete (updatedWidget as any).advanced;
         } else {
           updatedWidget.advanced = mergedAdvanced;
+        }
+        return updatedWidget;
+      }),
+    })),
+  };
+}
+
+/**
+ * Replaces a widget's `animation` (Phase B2). `undefined` removes it. Unlike
+ * advanced/style this is a whole-object set — the control builds the full
+ * animation object.
+ */
+export function updateWidgetAnimation(
+  layout: GridPageLayout,
+  widgetId: string,
+  nextAnimation: WidgetAnimation | undefined,
+): GridPageLayout {
+  return {
+    ...layout,
+    sections: layout.sections.map((section) => ({
+      ...section,
+      widgets: section.widgets.map((widget) => {
+        if (widget.id !== widgetId) return widget;
+        const updatedWidget = { ...widget };
+        if (nextAnimation === undefined) {
+          delete (updatedWidget as { animation?: unknown }).animation;
+        } else {
+          updatedWidget.animation = nextAnimation;
+        }
+        return updatedWidget;
+      }),
+    })),
+  };
+}
+
+/**
+ * Sets (or clears, when `undefined`) the visual preset id of a widget (Phase W3).
+ * Pure; returns a new layout.
+ */
+export function updateWidgetPreset(
+  layout: GridPageLayout,
+  widgetId: string,
+  nextPresetId: string | undefined,
+): GridPageLayout {
+  return {
+    ...layout,
+    sections: layout.sections.map((section) => ({
+      ...section,
+      widgets: section.widgets.map((widget) => {
+        if (widget.id !== widgetId) return widget;
+        const updatedWidget = { ...widget };
+        if (nextPresetId === undefined) {
+          delete (updatedWidget as { presetId?: unknown }).presetId;
+        } else {
+          updatedWidget.presetId = nextPresetId;
         }
         return updatedWidget;
       }),

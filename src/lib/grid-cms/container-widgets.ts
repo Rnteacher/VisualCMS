@@ -28,7 +28,10 @@ import type {
   AccordionPanel,
   AccordionWidgetProps,
   BreakpointName,
+  CarouselWidgetProps,
   ContainerPanel,
+  FrameVariant,
+  FrameWidgetProps,
   GridSection,
   GridSectionSettings,
   TabsWidgetProps,
@@ -47,7 +50,10 @@ import type {
 // ---------------------------------------------------------------------------
 
 /** Widget types that are Container Widgets (own nested panels). */
-export const CONTAINER_WIDGET_TYPES = ["tabs", "accordion", "cardsGrid"] as const;
+export const CONTAINER_WIDGET_TYPES = ["tabs", "accordion", "cardsGrid", "carousel", "frame"] as const;
+
+/** Curated Frame skin presets (CSS classes only). */
+export const FRAME_VARIANTS = ["subtle", "elevated", "outline", "brutalist", "glass"] as const;
 export type ContainerWidgetType = (typeof CONTAINER_WIDGET_TYPES)[number];
 
 /** Accordion open-behavior values. */
@@ -82,6 +88,15 @@ const BREAKPOINT_COLS: Record<BreakpointName, number> = {
 
 const tabsT = he.admin.pages.detail.structuredEditor.widgetEditor.tabs;
 const accordionT = he.admin.pages.detail.structuredEditor.widgetEditor.accordion;
+const carouselT = he.admin.pages.detail.structuredEditor.widgetEditor.carousel;
+const frameT = he.admin.pages.detail.structuredEditor.widgetEditor.frame;
+
+const FRAME_VARIANT_SET = new Set<FrameVariant>(FRAME_VARIANTS);
+const DEFAULT_FRAME_VARIANT: FrameVariant = "subtle";
+
+export const CAROUSEL_AUTOPLAY_SECONDS_MIN = 2;
+export const CAROUSEL_AUTOPLAY_SECONDS_MAX = 30;
+export const CAROUSEL_AUTOPLAY_SECONDS_DEFAULT = 5;
 
 // ---------------------------------------------------------------------------
 // Type guards / lookups
@@ -103,7 +118,9 @@ export function getAllowedNestedWidgetTypes(
   if (
     containerType === "tabs" ||
     containerType === "accordion" ||
-    containerType === "cardsGrid"
+    containerType === "cardsGrid" ||
+    containerType === "carousel" ||
+    containerType === "frame"
   ) {
     return [...SHARED_NESTED_ALLOWED_WIDGET_TYPES];
   }
@@ -257,6 +274,23 @@ export function createDefaultAccordionProps(): AccordionWidgetProps {
     panels.push({ ...panel, initiallyOpen: i === 0 });
   }
   return { behavior: "multiple", panels };
+}
+
+/** Creates default Carousel props with two starter slides. */
+export function createDefaultCarouselProps(): CarouselWidgetProps {
+  const panels: ContainerPanel[] = [];
+  for (let i = 0; i < DEFAULT_PANEL_COUNT; i++) {
+    panels.push(createDefaultContainerPanel({ title: `${carouselT.panelTitlePrefix} ${i + 1}` }));
+  }
+  return { activePanelId: panels[0].id, panels, autoplay: false, loop: true };
+}
+
+/** Creates default Frame props: a single panel with a curated skin. */
+export function createDefaultFrameProps(): FrameWidgetProps {
+  return {
+    panels: [createDefaultContainerPanel({ title: frameT.panelTitle })],
+    variant: DEFAULT_FRAME_VARIANT,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -450,6 +484,55 @@ export function normalizeAccordionProps(props: unknown): AccordionWidgetProps {
   return { behavior, panels };
 }
 
+/**
+ * Normalizes full Carousel props: repairs slides (panels), resolves
+ * activePanelId, and clamps autoplay interval. Pure; safe on malformed input.
+ */
+export function normalizeCarouselProps(props: unknown): CarouselWidgetProps {
+  const raw = (typeof props === "object" && props !== null ? props : {}) as Partial<CarouselWidgetProps>;
+  const panels = normalizeContainerPanels(raw.panels, "carousel");
+  const activePanelId =
+    typeof raw.activePanelId === "string" && panels.some((p) => p.id === raw.activePanelId)
+      ? raw.activePanelId
+      : panels[0].id;
+  const autoplay = raw.autoplay === true;
+  const rawSeconds =
+    typeof raw.autoplaySeconds === "number" && Number.isFinite(raw.autoplaySeconds)
+      ? Math.round(raw.autoplaySeconds)
+      : CAROUSEL_AUTOPLAY_SECONDS_DEFAULT;
+  const autoplaySeconds = Math.max(
+    CAROUSEL_AUTOPLAY_SECONDS_MIN,
+    Math.min(CAROUSEL_AUTOPLAY_SECONDS_MAX, rawSeconds),
+  );
+  const loop = raw.loop !== false; // default true
+  return { activePanelId, panels, autoplay, autoplaySeconds, loop };
+}
+
+/**
+ * Normalizes full Frame props: forces exactly ONE panel (a frame is a single
+ * decorative container) and falls back to the default skin for unknown variants.
+ * Pure; safe on malformed input.
+ */
+export function normalizeFrameProps(props: unknown): FrameWidgetProps {
+  const raw = (typeof props === "object" && props !== null ? props : {}) as Partial<FrameWidgetProps>;
+  const panels = normalizeContainerPanels(raw.panels, "frame").slice(0, 1);
+  const variant: FrameVariant = FRAME_VARIANT_SET.has(raw.variant as FrameVariant)
+    ? (raw.variant as FrameVariant)
+    : DEFAULT_FRAME_VARIANT;
+  return { panels, variant };
+}
+
+export function setFrameVariant(
+  props: FrameWidgetProps,
+  variant: FrameVariant,
+): FrameWidgetProps {
+  const normalized = normalizeFrameProps(props);
+  return {
+    ...normalized,
+    variant: FRAME_VARIANT_SET.has(variant) ? variant : DEFAULT_FRAME_VARIANT,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Collection helpers
 // ---------------------------------------------------------------------------
@@ -537,6 +620,102 @@ export function reorderTabsPanels(
   const [moved] = panels.splice(fromIndex, 1);
   panels.splice(toIndex, 0, moved);
   return { ...props, panels };
+}
+
+// ---------------------------------------------------------------------------
+// Carousel slide-level operations (mirror the Tabs ops — same activePanelId +
+// panels shape — but use the carousel title prefix and preserve carousel fields).
+// ---------------------------------------------------------------------------
+
+export function addCarouselSlide(props: CarouselWidgetProps): CarouselWidgetProps {
+  if (props.panels.length >= MAX_CONTAINER_PANELS) return props;
+  const panel = createDefaultContainerPanel({
+    title: `${carouselT.panelTitlePrefix} ${props.panels.length + 1}`,
+  });
+  return { ...props, panels: [...props.panels, panel], activePanelId: panel.id };
+}
+
+export function renameCarouselSlide(
+  props: CarouselWidgetProps,
+  panelId: string,
+  title: string,
+): CarouselWidgetProps {
+  return {
+    ...props,
+    panels: props.panels.map((p) => (p.id === panelId ? { ...p, title } : p)),
+  };
+}
+
+export function removeCarouselSlide(
+  props: CarouselWidgetProps,
+  panelId: string,
+): CarouselWidgetProps {
+  if (props.panels.length <= 1) return props; // cannot delete the last slide
+  const panels = props.panels.filter((p) => p.id !== panelId);
+  const activePanelId = panels.some((p) => p.id === props.activePanelId)
+    ? props.activePanelId
+    : panels[0].id;
+  return { ...props, panels, activePanelId };
+}
+
+export function duplicateCarouselSlide(
+  props: CarouselWidgetProps,
+  panelId: string,
+): CarouselWidgetProps {
+  if (props.panels.length >= MAX_CONTAINER_PANELS) return props;
+  const index = props.panels.findIndex((p) => p.id === panelId);
+  if (index < 0) return props;
+  const clone = clonePanelWithNewIds(props.panels[index]);
+  clone.title = `${props.panels[index].title} (${carouselT.duplicateSuffix})`;
+  const panels = [...props.panels];
+  panels.splice(index + 1, 0, clone);
+  return { ...props, panels, activePanelId: clone.id };
+}
+
+export function reorderCarouselSlides(
+  props: CarouselWidgetProps,
+  fromIndex: number,
+  toIndex: number,
+): CarouselWidgetProps {
+  const panels = [...props.panels];
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= panels.length ||
+    toIndex >= panels.length
+  ) {
+    return props;
+  }
+  const [moved] = panels.splice(fromIndex, 1);
+  panels.splice(toIndex, 0, moved);
+  return { ...props, panels };
+}
+
+export function setCarouselActiveSlide(
+  props: CarouselWidgetProps,
+  panelId: string,
+): CarouselWidgetProps {
+  if (!props.panels.some((p) => p.id === panelId)) return props;
+  return { ...props, activePanelId: panelId };
+}
+
+export function setCarouselOptions(
+  props: CarouselWidgetProps,
+  patch: Partial<Pick<CarouselWidgetProps, "autoplay" | "autoplaySeconds" | "loop">>,
+): CarouselWidgetProps {
+  const next: CarouselWidgetProps = { ...props };
+  if (patch.autoplay !== undefined) next.autoplay = patch.autoplay === true;
+  if (patch.loop !== undefined) next.loop = patch.loop === true;
+  if (patch.autoplaySeconds !== undefined) {
+    const n = Number.isFinite(patch.autoplaySeconds)
+      ? Math.round(patch.autoplaySeconds)
+      : CAROUSEL_AUTOPLAY_SECONDS_DEFAULT;
+    next.autoplaySeconds = Math.max(
+      CAROUSEL_AUTOPLAY_SECONDS_MIN,
+      Math.min(CAROUSEL_AUTOPLAY_SECONDS_MAX, n),
+    );
+  }
+  return next;
 }
 
 // ---------------------------------------------------------------------------
@@ -876,6 +1055,22 @@ export function deepCloneContainerWidgetProps(
     const normalized = normalizeAccordionProps(props);
     const panels = normalized.panels.map(clonePanelWithNewIds) as AccordionPanel[];
     return { behavior: normalized.behavior, panels } satisfies AccordionWidgetProps;
+  }
+  if (type === "carousel") {
+    const normalized = normalizeCarouselProps(props);
+    const panels = normalized.panels.map(clonePanelWithNewIds);
+    return {
+      activePanelId: panels[0]?.id,
+      panels,
+      autoplay: normalized.autoplay,
+      autoplaySeconds: normalized.autoplaySeconds,
+      loop: normalized.loop,
+    } satisfies CarouselWidgetProps;
+  }
+  if (type === "frame") {
+    const normalized = normalizeFrameProps(props);
+    const panels = normalized.panels.map(clonePanelWithNewIds);
+    return { panels, variant: normalized.variant } satisfies FrameWidgetProps;
   }
   if (type === "cardsGrid") {
     return deepCloneCardsGridProps(props);

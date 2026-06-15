@@ -13,8 +13,9 @@ import {
   publishReusableComponent,
 } from "@/lib/cms/reusable-components";
 import { canPublishHeader } from "@/lib/grid-cms/header-lifecycle-rules";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 export async function POST(
   _request: Request,

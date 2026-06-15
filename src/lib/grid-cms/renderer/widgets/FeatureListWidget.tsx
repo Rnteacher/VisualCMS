@@ -17,7 +17,7 @@ import {
   normalizeFeatureListProps,
   type FeatureListAlign,
 } from "@/lib/grid-cms/feature-list-utils";
-import { getIconEntry } from "@/lib/grid-cms/icon-registry";
+import { IconSvg, getIconSvgChildren } from "../icon-svg";
 
 type Props = {
   props: { items: { id: string; title: string; text?: string; icon?: string }[]; layout: FeatureListLayout; columns: FeatureListColumns; iconStyle: FeatureListIconStyle; align: FeatureListAlign };
@@ -48,8 +48,6 @@ export function FeatureListWidget({ props }: Props) {
       ? "flex flex-col items-center gap-2 text-center"
       : "flex items-start gap-3 text-start";
 
-  const CheckIcon = getIconEntry("check").Icon;
-
   return (
     <ul data-widget="featureList" data-widget-type="featureList" className={containerClass}>
       {items.map((item, index) => {
@@ -61,14 +59,13 @@ export function FeatureListWidget({ props }: Props) {
         } else if (iconStyle === "check") {
           marker = (
             <span className={markerWrapClass}>
-              <CheckIcon width={18} height={18} aria-hidden />
+              <IconSvg markup={getIconSvgChildren("check")} size={18} />
             </span>
           );
         } else if (iconStyle === "icon" && item.icon) {
-          const Icon = getIconEntry(item.icon).Icon;
           marker = (
             <span className={markerWrapClass}>
-              <Icon width={18} height={18} aria-hidden />
+              <IconSvg markup={getIconSvgChildren(item.icon)} size={18} />
             </span>
           );
         }

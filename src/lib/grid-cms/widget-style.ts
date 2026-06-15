@@ -1,5 +1,9 @@
 import type { CSSProperties } from "react";
-import type { DesignColorValue, DesignStyle } from "./design-style";
+import type {
+  DesignColorValue,
+  DesignGradient,
+  DesignStyle,
+} from "./design-style";
 
 /**
  * Maps widget visual design tokens to Tailwind utility classes.
@@ -100,6 +104,11 @@ export function getWidgetStyleClassName(style?: DesignStyle): string {
     else if (lh === "relaxed") classes.push("leading-relaxed");
   }
 
+  // 10. B1 — animated gradient (CSS background-position pan; reduced-motion-safe).
+  if (style.background?.gradient?.animated) {
+    classes.push("vc-gradient-animated");
+  }
+
   return classes.join(" ");
 }
 
@@ -121,6 +130,12 @@ export function getWidgetInlineStyle(style?: DesignStyle): CSSProperties | undef
   if (backgroundColor) {
     inline.backgroundColor = backgroundColor;
     inline["--cms-widget-background-color"] = backgroundColor;
+  }
+
+  // B1: a gradient renders as a background-image layer over the solid color.
+  const gradientCss = buildGradientCss(style.background?.gradient);
+  if (gradientCss) {
+    inline.backgroundImage = gradientCss;
   }
 
   const textColor = resolveDesignColor(style.color?.text, style.color?.textToken);
@@ -179,6 +194,43 @@ function resolveDesignColor(
   if (value?.kind === "custom") return value.hex;
   const token = value?.kind === "token" ? value.token : legacyToken;
   return token ? `var(--cms-color-${token})` : undefined;
+}
+
+/**
+ * Builds a sanitized `linear-gradient(...)` CSS string from a normalized
+ * `DesignGradient`, or `undefined` when it cannot render (fewer than two
+ * resolvable stops). Each stop colour goes through `resolveDesignColor`, so only
+ * custom hex or theme-token CSS variables ever reach the output — no raw input.
+ * Pure; exported for the renderer + assertions.
+ */
+export function buildGradientCss(
+  gradient?: DesignGradient,
+): string | undefined {
+  if (!gradient || (gradient.type !== "linear" && gradient.type !== "radial")) {
+    return undefined;
+  }
+  if (!Array.isArray(gradient.stops) || gradient.stops.length < 2) {
+    return undefined;
+  }
+
+  const parts: string[] = [];
+  for (const stop of gradient.stops) {
+    const color = resolveDesignColor(stop.color);
+    if (!color) continue;
+    parts.push(
+      typeof stop.position === "number"
+        ? `${color} ${stop.position}%`
+        : color,
+    );
+  }
+  if (parts.length < 2) return undefined;
+
+  // Radial ignores the angle (centred circle); linear uses the bounded angle.
+  if (gradient.type === "radial") {
+    return `radial-gradient(circle, ${parts.join(", ")})`;
+  }
+  const angle = Number.isFinite(gradient.angle) ? gradient.angle : 180;
+  return `linear-gradient(${angle}deg, ${parts.join(", ")})`;
 }
 
 function getBorderInlineStyle(style: DesignStyle): CSSProperties | undefined {

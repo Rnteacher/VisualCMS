@@ -351,7 +351,7 @@ function sectionWithButton(): GridSection {
   // Card-source widgets, publishes, and never returns layout_json.
   const route = read("src/app/admin/components/create-card-source/route.ts");
   check("H4. create-card-source forces category card", route.includes('category: "card"'));
-  check("H4b. create-card-source fixes site server-side", route.includes('SITE_SLUG = "local-site"') && !route.includes("searchParams.get(\"site"));
+  check("H4b. create-card-source fixes site server-side", route.includes("getActiveProjectSlug()") && !route.includes("searchParams.get(\"site"));
   check("H4c. create-card-source rejects disallowed Card-source widgets", route.includes("findDisallowedCardSourceEdges"));
   check("H4d. create-card-source publishes the new source", route.includes("publishReusableComponent"));
   check("H4e. create-card-source returns only safe metadata (no layout_json)", route.includes("componentId: created.component.id") && !route.includes("layout_json:"));

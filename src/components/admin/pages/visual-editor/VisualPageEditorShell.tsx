@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
+import type { GridDocument } from "@/lib/grid-cms/document-model";
 import type { MediaAssetMap } from "@/lib/media/media-assets";
 import type {
   ReusableComponent,
@@ -41,6 +42,8 @@ import type {
 type Props = {
   pageId: string;
   initialLayout: GridPageLayout;
+  /** M1b: the full multi-canvas document to edit (the active canvas == initialLayout). */
+  initialDocument?: GridDocument;
   title: string;
   slug: string;
   status: "draft" | "published" | "archived";
@@ -59,6 +62,7 @@ const t = he.admin.pages.detail.fullScreenEditor;
 export function VisualPageEditorShell({
   pageId,
   initialLayout,
+  initialDocument,
   title,
   slug,
   status,
@@ -213,6 +217,7 @@ export function VisualPageEditorShell({
       status={status}
       backLabel={t.backToSettings}
       initialLayout={initialLayout}
+      initialDocument={initialDocument}
       mediaAssets={mediaAssets}
       reusableComponents={reusableComponents}
       siteLayoutSlots={siteLayoutSlots}

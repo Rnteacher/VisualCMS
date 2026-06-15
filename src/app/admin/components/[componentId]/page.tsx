@@ -10,6 +10,7 @@ import {
 import { collectReusableComponentIds } from "@/lib/grid-cms/component-instance-ids";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 /**
  * Only allow internal admin return paths — no open redirects. Must start with
@@ -36,11 +37,12 @@ export default async function AdminComponentEditorPage({
   const query = searchParams ? await searchParams : {};
   const returnTo = sanitizeReturnTo(query.returnTo);
   const componentEditorT = he.admin.components.editor;
-  // Back navigation: edit-source returnTo (page editor) > site-layout > admin.
+  // Back navigation: edit-source returnTo (page editor) > site-layout context
+  // (now the retired site-layout page → design-units library) > admin.
   const backHref = returnTo
     ? returnTo
     : query.from === "site-layout"
-      ? "/admin/site-layout"
+      ? "/admin/design-units"
       : "/admin";
   const backLabel = returnTo
     ? componentEditorT.backToPage
@@ -48,7 +50,7 @@ export default async function AdminComponentEditorPage({
       ? componentEditorT.backToSiteLayout
       : componentEditorT.backToAdmin;
   const result = await getReusableComponentById({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     componentId,
   });
 

@@ -13,6 +13,7 @@
  */
 
 import type { GridPageLayout, WidgetType } from "@/lib/grid-cms/schema";
+import type { GridDocument } from "@/lib/grid-cms/document-model";
 
 export type DesignUnitEditorKind =
   | "page"
@@ -57,8 +58,12 @@ export type EditorUnitConfig = {
   backHref: string;
   /** POST target for a draft/layout save. */
   layoutSaveUrl: string;
-  /** Builds the JSON body for the layout save (pages send `{ layout }`, components `{ layout: sections }`). */
-  buildLayoutBody: (layout: GridPageLayout) => unknown;
+  /**
+   * Builds the JSON body for the layout save. Pages send `{ layout }` (which may
+   * be a v1 layout or a v2 multi-canvas document — M1b); components send
+   * `{ layout: sections }` (always single-canvas → a v1 layout).
+   */
+  buildLayoutBody: (layout: GridPageLayout | GridDocument) => unknown;
   /** Publish endpoint — pages only. Absent/null hides the publish button. */
   publishUrl?: string | null;
   /** Optional hook to read the save response JSON (e.g. component version bump). */

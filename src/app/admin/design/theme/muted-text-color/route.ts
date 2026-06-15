@@ -1,4 +1,5 @@
 import { updateSiteMutedTextColor } from "@/lib/cms/site-theme-actions";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 type MutedTextColorUpdateBody = {
   mutedTextColor?: unknown;
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateSiteMutedTextColor({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     mutedTextColor: body.mutedTextColor,
   });
 

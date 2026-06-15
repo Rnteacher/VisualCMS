@@ -23,6 +23,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { listMediaAssets } from "@/lib/cms/media-assets";
 import type { MediaAssetKind } from "@/lib/media/media-assets";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 const VALID_KINDS = new Set<string>([
   "image",
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
       ? (rawKind as MediaAssetKind)
       : undefined;
 
-  const result = await listMediaAssets("local-site", {
+  const result = await listMediaAssets(getActiveProjectSlug(), {
     kind,
     search: q,
     limit: 100,

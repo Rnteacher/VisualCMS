@@ -53,6 +53,7 @@ export const WIDGET_PALETTE_GROUPS: { id: string; widgetTypes: WidgetType[] }[] 
       "divider",
       "spacer",
       "icon",
+      "shape",
       "badge",
       "dynamicField",
     ],
@@ -62,30 +63,43 @@ export const WIDGET_PALETTE_GROUPS: { id: string; widgetTypes: WidgetType[] }[] 
     widgetTypes: [
       "list",
       "table",
+      "chart",
       "featureList",
       "timeline",
       "faq",
       "anchorMenu",
       "nav",
+      "alert",
+      "form",
+      "listing",
     ],
   },
   {
     id: "media",
-    widgetTypes: ["video", "embed", "gallery", "map"],
+    widgetTypes: ["video", "gallery", "map", "imageCompare"],
   },
   {
     id: "marketing",
-    widgetTypes: ["stats", "socialLinks", "logoStrip", "testimonial"],
+    widgetTypes: ["stats", "socialLinks", "logoStrip", "testimonial", "countdown", "pricing", "progress", "rating"],
   },
   {
     id: "interactive",
-    widgetTypes: ["tabs", "accordion", "cardsGrid"],
+    widgetTypes: ["tabs", "accordion", "cardsGrid", "carousel", "frame", "flipCard"],
   },
   {
     id: "legacy",
-    widgetTypes: ["cards", "hero", "cta"],
+    widgetTypes: ["embed"],
   },
 ];
+
+/**
+ * W1 "freeze": legacy widgets that are still REGISTERED (so existing saved
+ * layouts keep rendering + editing) but are NO LONGER INSERTABLE — they are
+ * absent from `WIDGET_PALETTE_GROUPS`, so authors can't add new ones. They
+ * duplicate composable widgets (hero/cta ≈ heading+text+button; cards ≈
+ * cardsGrid). Data migration + full removal remain a later, owner-approved step.
+ */
+export const FROZEN_WIDGET_TYPES: WidgetType[] = ["hero", "cta", "cards"];
 
 /**
  * Widget type entries with inline SVG icons and Hebrew names.
@@ -298,6 +312,27 @@ export const WIDGET_ENTRIES: {
     ),
   },
   {
+    type: "carousel",
+    label: widgetLabels.carousel,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="6" y="6" width="12" height="12" rx="2" />
+        <path d="M3 9v6" />
+        <path d="M21 9v6" />
+      </svg>
+    ),
+  },
+  {
+    type: "frame",
+    label: widgetLabels.frame,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="4" y="4" width="16" height="16" rx="2" />
+        <rect x="8" y="8" width="8" height="8" rx="1" />
+      </svg>
+    ),
+  },
+  {
     type: "socialLinks",
     label: widgetLabels.socialLinks,
     icon: (
@@ -420,6 +455,123 @@ export const WIDGET_ENTRIES: {
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M5 7h14M5 12h14M5 17h10" />
         <path d="m15 16 2 2 4-4" />
+      </svg>
+    ),
+  },
+  {
+    type: "shape",
+    label: widgetLabels.shape,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M12 3c3-1 7 1 8 5s-1 8-5 9-9-1-10-5 4-8 7-9z" />
+      </svg>
+    ),
+  },
+  {
+    type: "chart",
+    label: widgetLabels.chart,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M3 3v18h18" />
+        <rect x="7" y="11" width="3" height="6" rx="0.5" />
+        <rect x="12" y="7" width="3" height="10" rx="0.5" />
+        <rect x="17" y="13" width="3" height="4" rx="0.5" />
+      </svg>
+    ),
+  },
+  {
+    type: "countdown",
+    label: widgetLabels.countdown,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2.5 2.5M9 2h6" />
+      </svg>
+    ),
+  },
+  {
+    type: "alert",
+    label: widgetLabels.alert,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        <path d="M12 9v4M12 17h.01" />
+      </svg>
+    ),
+  },
+  {
+    type: "pricing",
+    label: widgetLabels.pricing,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="3" y="4" width="5" height="16" rx="1" />
+        <rect x="10" y="2" width="5" height="18" rx="1" />
+        <rect x="17" y="6" width="4" height="14" rx="1" />
+      </svg>
+    ),
+  },
+  {
+    type: "form",
+    label: widgetLabels.form,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="3" y="4" width="18" height="4" rx="1" />
+        <rect x="3" y="11" width="18" height="4" rx="1" />
+        <rect x="3" y="18" width="9" height="3" rx="1" />
+      </svg>
+    ),
+  },
+  {
+    type: "listing",
+    label: widgetLabels.listing,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="3" y="3" width="7" height="8" rx="1" />
+        <rect x="14" y="3" width="7" height="8" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <rect x="14" y="14" width="7" height="7" rx="1" />
+      </svg>
+    ),
+  },
+  {
+    type: "progress",
+    label: widgetLabels.progress,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="3" y="6" width="18" height="4" rx="2" />
+        <rect x="3" y="6" width="11" height="4" rx="2" fill="currentColor" stroke="none" />
+        <rect x="3" y="14" width="18" height="4" rx="2" />
+        <rect x="3" y="14" width="7" height="4" rx="2" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
+    type: "rating",
+    label: widgetLabels.rating,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden>
+        <path d="M12 2l2.9 6.26L21.6 9.27l-4.8 4.68 1.13 6.6L12 17.5 6.07 20.55l1.13-6.6-4.8-4.68 6.7-1.01L12 2z" />
+      </svg>
+    ),
+  },
+  {
+    type: "imageCompare",
+    label: widgetLabels.imageCompare,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M12 4v16" />
+        <path d="M8 10l-2 2 2 2M16 10l2 2-2 2" />
+      </svg>
+    ),
+  },
+  {
+    type: "flipCard",
+    label: widgetLabels.flipCard,
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="4" y="5" width="16" height="14" rx="2" />
+        <path d="M9 9l-2 3 2 3M15 9l2 3-2 3" />
       </svg>
     ),
   },
@@ -806,7 +958,7 @@ export function EditorLeftSidebar({
               className="flex w-full items-center justify-between px-4 py-2.5 text-left"
             >
               <span className="text-[12.5px] font-semibold text-slate-700">
-                {t.linkedComponent.panelTitle}
+                {t.linkedComponent.myElementsTitle}
               </span>
               <svg
                 width="13"
@@ -826,10 +978,11 @@ export function EditorLeftSidebar({
             {linkedOpen && (
               <div className="px-4 pb-4">
                 <p className="mb-2 text-[11px] leading-5 text-slate-400">
-                  {t.linkedComponent.panelDescription}
+                  {t.linkedComponent.myElementsDescription}
                 </p>
                 <InsertLinkedComponentPanel
                   onInsertComponent={onInsertComponent}
+                  onInsertSections={onInsertSections}
                 />
               </div>
             )}

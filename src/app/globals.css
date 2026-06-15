@@ -32,6 +32,403 @@ body {
    Falls back to filled appearance when the wrapper attribute is absent.
    ================================================================ */
 
+/* Phase H1 — auto-hide header slot. The slot is `position: sticky` (inline);
+   runtime/header.js toggles `vc-header-hidden` on scroll. Pure CSS transform. */
+.vc-header-autohide {
+  transition: transform 280ms ease;
+  will-change: transform;
+}
+.vc-header-autohide.vc-header-hidden {
+  transform: translateY(-100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-header-autohide {
+    transition: none;
+  }
+  .vc-header-autohide.vc-header-hidden {
+    transform: none;
+  }
+}
+
+/* Phase M1b/M2 — multi-canvas documents + page flow modes.
+   SSR markup is always a vertical stack (JS-off readable). Vertical multi-canvas
+   uses pure-CSS scroll-snap; horizontal/split are layered on by
+   runtime/scroll-modes.js (which sets data-flow-active when it engages). */
+.grid-cms-canvas {
+  position: relative;
+}
+.grid-cms-flow-vertical[data-multi-canvas="true"] {
+  scroll-snap-type: y proximity;
+}
+.grid-cms-flow-vertical[data-multi-canvas="true"] > .grid-cms-canvas {
+  scroll-snap-align: start;
+}
+/* Horizontal: the runtime lays canvases in a row and maps vertical wheel to
+   horizontal scroll. Until then (and with JS off) they remain a vertical stack. */
+.grid-cms-flow-horizontal[data-flow-active] {
+  display: flex;
+  flex-wrap: nowrap;
+  height: 100vh;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+}
+.grid-cms-flow-horizontal[data-flow-active] > .grid-cms-canvas {
+  flex: 0 0 100vw;
+  height: 100vh;
+  overflow-y: auto;
+  scroll-snap-align: start;
+}
+/* Per-canvas entrance animations (M2). Load trigger: pure CSS, plays on render.
+   Viewport trigger: the canvas is visible at rest and runtime/animations.js adds
+   these classes on scroll-in (same classes, JS-applied). Reduced-motion disables
+   the keyframe either way. */
+@keyframes vc-canvas-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vc-canvas-slide-up { from { opacity: 0; transform: translateY(2rem); } to { opacity: 1; transform: none; } }
+@keyframes vc-canvas-slide-down { from { opacity: 0; transform: translateY(-2rem); } to { opacity: 1; transform: none; } }
+@keyframes vc-canvas-zoom { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+.vc-canvas-enter { animation-duration: 0.6s; animation-fill-mode: both; }
+.vc-canvas-enter-fade { animation-name: vc-canvas-fade; }
+.vc-canvas-enter-slideUp { animation-name: vc-canvas-slide-up; }
+.vc-canvas-enter-slideDown { animation-name: vc-canvas-slide-down; }
+.vc-canvas-enter-zoom { animation-name: vc-canvas-zoom; }
+@media (prefers-reduced-motion: reduce) {
+  .vc-canvas-enter { animation: none; }
+}
+
+/* Canvas background crossfade (M2) — a fixed two-layer stage behind the content.
+   The stage exists in the DOM only when the document opts in, but it stays INERT
+   until runtime/bg-crossfade.js sets `data-bg-crossfade-active`. Until then (and
+   with JS off / reduced-motion) the per-canvas inline backgrounds show exactly as
+   before, so this is purely additive. */
+.grid-cms-bg-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.grid-cms-bg-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 600ms ease;
+  will-change: opacity;
+}
+/* Activated by the runtime: transparent-out the per-canvas (inline) backgrounds
+   so the fixed stage shows through, and lift the canvas CONTENT above the stage. */
+.grid-cms-document[data-bg-crossfade-active] > .grid-cms-canvas {
+  background-color: transparent !important;
+  background-image: none !important;
+  position: relative;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .grid-cms-bg-layer { transition: none !important; }
+}
+
+/* Multi-canvas page indicators — fixed dots on the side, one per canvas. Pure
+   anchor links (native scroll); hidden on small screens. */
+.grid-cms-canvas-indicators {
+  position: fixed;
+  top: 50%;
+  inset-inline-end: 0.75rem;
+  transform: translateY(-50%);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.grid-cms-canvas-dot {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--cms-color-border, #d1d5db);
+  background: var(--cms-color-surface, #ffffff);
+  color: var(--cms-color-muted-text, #64748b);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+.grid-cms-canvas-dot:hover {
+  background: var(--cms-color-primary, #2563eb);
+  color: #ffffff;
+}
+@media (max-width: 640px) {
+  .grid-cms-canvas-indicators {
+    display: none;
+  }
+}
+
+/* Split-parallel: two side-by-side columns (canvases flow left→right by source
+   order). The runtime sets data-flow-active; JS-off keeps the vertical stack.
+   The runtime also gives the right column a small clamped independent scroll
+   rate (bounded transform); reduced-motion / JS-off ⇒ the columns scroll in
+   sync. */
+.grid-cms-flow-splitParallel[data-flow-active] {
+  display: grid;
+  grid-template-columns: var(--cms-split-cols, 1fr 1fr);
+  align-items: start;
+}
+.grid-cms-flow-splitParallel[data-flow-active] > .grid-cms-canvas {
+  will-change: transform;
+}
+@media (max-width: 640px) {
+  .grid-cms-flow-splitParallel[data-flow-active] {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grid-cms-flow-vertical[data-multi-canvas="true"] {
+    scroll-snap-type: none;
+  }
+}
+
+/* Phase W2 — flip card. Two faces; flips on hover/focus via a CSS 3D transform.
+   Zero JS; reduced-motion = instant flip. */
+.vc-flip {
+  perspective: 1000px;
+  cursor: pointer;
+  outline: none;
+}
+.vc-flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.5s;
+  transform-style: preserve-3d;
+}
+.vc-flip:hover .vc-flip-inner,
+.vc-flip:focus .vc-flip-inner,
+.vc-flip:focus-within .vc-flip-inner {
+  transform: rotateY(180deg);
+}
+.vc-flip-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--cms-color-border, #e5e7eb);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  overflow: hidden;
+}
+.vc-flip-front {
+  background: var(--cms-color-surface, #ffffff);
+}
+.vc-flip-back {
+  transform: rotateY(180deg);
+  background: var(--cms-color-primary, #2563eb);
+  color: #ffffff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-flip-inner {
+    transition: none;
+  }
+}
+
+/* Phase W2 — image comparison slider. Before image clipped to --vc-pos; the
+   divider handle sits at the same position. runtime/compare.js drags it (JS-off
+   = static split at the authored start position). */
+.vc-compare {
+  touch-action: none;
+}
+.vc-compare-before {
+  clip-path: inset(0 calc(100% - var(--vc-pos, 50%)) 0 0);
+}
+.vc-compare-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--vc-pos, 50%);
+  width: 2px;
+  transform: translateX(-50%);
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  cursor: ew-resize;
+}
+.vc-compare-grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.75rem;
+  height: 1.75rem;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+/* Vertical orientation: clip the before image from the bottom; horizontal handle. */
+.vc-compare-vertical .vc-compare-before {
+  clip-path: inset(0 0 calc(100% - var(--vc-pos, 50%)) 0);
+}
+.vc-compare-vertical .vc-compare-handle {
+  top: var(--vc-pos, 50%);
+  left: 0;
+  right: 0;
+  bottom: auto;
+  width: auto;
+  height: 2px;
+  transform: translateY(-50%);
+  cursor: ns-resize;
+}
+
+/* Phase W2 — alert / callout widget. Semantic variant skins, pure CSS. */
+.vc-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid;
+  border-radius: 0.5rem;
+  line-height: 1.5;
+}
+.vc-alert-icon {
+  flex-shrink: 0;
+  margin-top: 0.0625rem;
+}
+.vc-alert-title {
+  font-weight: 600;
+}
+.vc-alert-info {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e3a8a;
+}
+.vc-alert-success {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #14532d;
+}
+.vc-alert-warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #78350f;
+}
+.vc-alert-error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #7f1d1d;
+}
+
+/* Phase H2 — nav dropdowns / mega-menu. Native <details> disclosure, zero JS.
+   The chevron rotates when the dropdown is open. */
+.vc-nav-dropdown[open] > summary .vc-nav-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-nav-chevron {
+    transition: none;
+  }
+}
+
+/* Phase P2 — server-safe Tabs. Active-tab styling is driven by the aria state
+   the runtime maintains, so the default tab is styled correctly even before/
+   without JS (when all panels are stacked and visible). */
+.vc-tab {
+  border-color: transparent;
+  color: var(--cms-color-muted-text, #64748b);
+}
+.vc-tab:hover {
+  color: var(--cms-color-text, #0f172a);
+}
+.vc-tab[aria-selected="true"] {
+  border-color: var(--cms-color-primary, #2563eb);
+  color: var(--cms-color-primary, #2563eb);
+}
+
+/* Phase B1 — full-bleed section background video. Native autoplay (muted/loop),
+   covers the section behind its content. Reduced-motion hides it (the poster /
+   section background shows instead). Content sits above via stacking context. */
+.vc-section-video,
+.vc-section-video-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+.vc-section-video {
+  object-fit: cover;
+}
+.vc-section-video-overlay {
+  z-index: 1;
+}
+/* The content wrapper of a video section sits above the video/overlay layers. */
+.vc-section-content {
+  position: relative;
+  z-index: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-section-video {
+    display: none;
+  }
+}
+
+/* Phase B1 — animated gradient. Pans a larger gradient via background-position
+   (zero-JS). The gradient itself is the inline background-image. */
+.vc-gradient-animated {
+  background-size: 200% 200%;
+  animation: vc-gradient-pan 8s ease infinite;
+}
+@keyframes vc-gradient-pan {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-gradient-animated {
+    animation: none;
+    background-size: auto;
+  }
+}
+
+/* Phase M3 — Ken Burns: a slow drift of a section's background IMAGE. Pure CSS,
+   zero-JS. SAFE BY CONSTRUCTION: the section keeps its inline `background-size:
+   cover`, so the image always fully covers — the keyframe only animates
+   `background-position` (panning within the cover overflow), which can never
+   reveal a gap at any position. `alternate` eases it back and forth with no jump.
+   The pixel travel is proportional to the cover overflow, so it auto-subtles for
+   images whose aspect matches the section. Reduced-motion restores the static
+   cover/center image. */
+.vc-section-kenburns {
+  animation: vc-kenburns 24s ease-in-out infinite alternate;
+}
+@keyframes vc-kenburns {
+  0% {
+    background-position: 50% 28%;
+  }
+  100% {
+    background-position: 50% 72%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-section-kenburns {
+    animation: none;
+  }
+}
+
+/* Phase W1 — wrapper link: a whole-widget clickable link that does not restyle
+   the wrapped content (color/decoration inherit; block so it fills the cell). */
+.cms-wrapper-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
 .cms-themed-button {
   /* Default / filled — applies when ThemeVariables wrapper is absent */
   background-color: var(--cms-widget-background-color, var(--cms-color-primary, #2563eb));
@@ -63,4 +460,244 @@ body {
   background-color: transparent;
   border: 1px solid transparent;
   color: var(--cms-widget-text-color, var(--cms-color-primary, #2563eb));
+}
+
+/* ================================================================
+   Creation Home / Admin shell — "Studio Soft" tokens (Phase E1)
+   Namespaced --vc-* so they never collide with public --cms-* theme
+   variables. Used only by the admin shell + home components.
+   ================================================================ */
+
+:root {
+  --vc-bg: #f4f1ea;
+  --vc-bg-alt: #eee8d8;
+  --vc-panel: #ffffff;
+  --vc-panel-alt: #faf7ee;
+  --vc-border: #e8e2d2;
+  --vc-border-hi: #d8d0bb;
+  --vc-ink: #1f1b16;
+  --vc-mute: #7a6e60;
+  --vc-dim: #a89e8a;
+  --vc-accent: #6366f1;
+  --vc-accent-soft: #eef2ff;
+  --vc-accent-text: #4338ca;
+  --vc-warm: #fbbf24;
+  --vc-radius: 14px;
+  --vc-radius-sm: 10px;
+  --vc-radius-xs: 8px;
+}
+
+.vc-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.vc-scroll::-webkit-scrollbar-thumb {
+  background: var(--vc-border); border-radius: 4px;
+}
+.vc-scroll::-webkit-scrollbar-thumb:hover { background: var(--vc-dim); }
+
+/* ---------------------------------------------------------------------------
+ * Phase B2a — load-triggered entrance animations (pure CSS, no JS).
+ * The resting state is the natural one (opacity 1, no transform), so content is
+ * always visible if the animation never runs. Only opacity/transform animate →
+ * no layout shift. prefers-reduced-motion disables them entirely.
+ * Applied by the public renderer via `vc-anim vc-anim-<presetId>` + inline
+ * duration/delay/easing.
+ * ------------------------------------------------------------------------- */
+.vc-anim {
+  animation-duration: 600ms;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+@keyframes vc-fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.vc-anim-fadeIn { animation-name: vc-fadeIn; }
+
+@keyframes vc-slideUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+.vc-anim-slideUp { animation-name: vc-slideUp; }
+
+@keyframes vc-slideDown {
+  from { opacity: 0; transform: translateY(-24px); }
+  to { opacity: 1; transform: none; }
+}
+.vc-anim-slideDown { animation-name: vc-slideDown; }
+
+@keyframes vc-slideLeft {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+.vc-anim-slideLeft { animation-name: vc-slideLeft; }
+
+@keyframes vc-slideRight {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: none; }
+}
+.vc-anim-slideRight { animation-name: vc-slideRight; }
+
+@keyframes vc-zoomIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+.vc-anim-zoomIn { animation-name: vc-zoomIn; }
+
+@keyframes vc-blurIn {
+  from { opacity: 0; filter: blur(8px); }
+  to { opacity: 1; filter: blur(0); }
+}
+.vc-anim-blurIn { animation-name: vc-blurIn; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-anim {
+    animation: none !important;
+  }
+}
+
+/* Phase B2 — exit animations: the entrance keyframes played IN REVERSE
+   (visible → hidden) on viewport-leave, held at the hidden state. Added by
+   runtime/animations.js as `vc-anim-out vc-anim-out-<preset>`. */
+.vc-anim-out {
+  animation-duration: 600ms;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+  animation-direction: reverse;
+}
+.vc-anim-out-fadeIn { animation-name: vc-fadeIn; }
+.vc-anim-out-slideUp { animation-name: vc-slideUp; }
+.vc-anim-out-slideDown { animation-name: vc-slideDown; }
+.vc-anim-out-slideLeft { animation-name: vc-slideLeft; }
+.vc-anim-out-slideRight { animation-name: vc-slideRight; }
+.vc-anim-out-zoomIn { animation-name: vc-zoomIn; }
+.vc-anim-out-blurIn { animation-name: vc-blurIn; }
+@media (prefers-reduced-motion: reduce) {
+  .vc-anim-out {
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Phase B2c — pure-CSS hover effects (no JS, no keyframes).
+ * A `:hover` transition on transform/box-shadow/filter; the resting state is the
+ * natural one, so this is purely additive and degrades to nothing.
+ * Applied by the public renderer via `vc-hover vc-hover-<id>`.
+ * ------------------------------------------------------------------------- */
+.vc-hover {
+  transition: transform 200ms ease, box-shadow 200ms ease, filter 200ms ease;
+}
+.vc-hover-grow:hover { transform: scale(1.04); }
+.vc-hover-lift:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+}
+.vc-hover-glow:hover {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vc-accent, #6366f1) 55%, transparent);
+}
+.vc-hover-tilt:hover { transform: rotate(-2deg) scale(1.02); }
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-hover {
+    transition: none !important;
+  }
+  .vc-hover-grow:hover,
+  .vc-hover-lift:hover,
+  .vc-hover-glow:hover,
+  .vc-hover-tilt:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Phase M3 — mouse-parallax (runtime/mousefx.js).
+ * The runtime sets --mfx-x/--mfx-y on pointer move; this consumes them via the
+ * INDEPENDENT CSS `translate` property, so it composes with — and never fights —
+ * an entrance keyframe's `transform`. At rest the vars fall back to 0 (no shift).
+ * Reduced-motion neutralises it even if the runtime engaged.
+ * ------------------------------------------------------------------------- */
+.vc-mousefx {
+  translate: var(--mfx-x, 0) var(--mfx-y, 0);
+  transition: translate 120ms ease-out;
+  will-change: translate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-mousefx {
+    translate: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Phase W1 — Frame widget skins (curated, theme-token aware, no JS, no
+ * arbitrary CSS). Applied by the public renderer via `vc-frame vc-frame-<id>`.
+ * ------------------------------------------------------------------------- */
+.vc-frame {
+  border-radius: 12px;
+  padding: 1.25rem;
+  height: 100%;
+  box-sizing: border-box;
+}
+.vc-frame-subtle {
+  background: color-mix(in srgb, var(--vc-fg, #0f172a) 4%, transparent);
+  border: 1px solid var(--vc-border, #e5e7eb);
+}
+.vc-frame-elevated {
+  background: var(--vc-surface, #ffffff);
+  border: 1px solid var(--vc-border, #e5e7eb);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+}
+.vc-frame-outline {
+  background: transparent;
+  border: 2px solid var(--vc-accent, #6366f1);
+}
+.vc-frame-brutalist {
+  background: var(--vc-surface, #ffffff);
+  border: 2px solid var(--vc-fg, #0f172a);
+  border-radius: 2px;
+  box-shadow: 6px 6px 0 0 var(--vc-fg, #0f172a);
+}
+.vc-frame-glass {
+  background: color-mix(in srgb, var(--vc-surface, #ffffff) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--vc-fg, #0f172a) 12%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* ---------------------------------------------------------------------------
+ * Phase W3 — curated widget preset skins (the "can't build by hand" presets).
+ * Platform CSS classes applied by the public renderer via `vc-preset-<id>`;
+ * theme-token aware, no arbitrary CSS, no JS.
+ * ------------------------------------------------------------------------- */
+.vc-preset-underline {
+  display: inline-block;
+  padding-bottom: 0.15em;
+  border-bottom: 3px solid var(--vc-accent, #6366f1);
+}
+.vc-preset-quote {
+  padding-inline-start: 1rem;
+  border-inline-start: 4px solid var(--vc-accent, #6366f1);
+  font-style: italic;
+}
+.vc-preset-polaroid {
+  background: #ffffff;
+  padding: 0.5rem 0.5rem 1.75rem;
+  border: 1px solid var(--vc-border, #e5e7eb);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+  transform: rotate(-1.5deg);
+}
+
+/* ---------------------------------------------------------------------------
+ * Phase W1 — Heading v2 rotating "type" caret (runtime/textfx.js).
+ * ------------------------------------------------------------------------- */
+.vc-textfx-caret {
+  margin-inline-start: 0.05em;
+  font-weight: 400;
+  animation: vc-textfx-blink 1s steps(1) infinite;
+}
+@keyframes vc-textfx-blink {
+  50% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-textfx-caret { animation: none; }
 }

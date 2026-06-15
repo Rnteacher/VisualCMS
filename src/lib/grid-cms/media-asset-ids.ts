@@ -103,7 +103,12 @@ export function collectMediaAssetIdsFromSections(
       // Container Widgets (X7L-B/C): descend into nested panel sections so
       // nested image assets resolve in both the public preview and the editor
       // proxy. Tabs and Accordion share the same panel/section structure.
-      if (widget.type === "tabs" || widget.type === "accordion") {
+      if (
+        widget.type === "tabs" ||
+        widget.type === "accordion" ||
+        widget.type === "carousel" ||
+        widget.type === "frame"
+      ) {
         const props = widget.props as TabsWidgetProps | AccordionWidgetProps;
         for (const panel of (props.panels ?? []) as ContainerPanel[]) {
           for (const nestedId of collectMediaAssetIdsFromSections(

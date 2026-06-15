@@ -17,8 +17,9 @@ import {
   listSiteLayoutAssignments,
 } from "@/lib/cms/site-layout-assignments";
 import { getReusableComponentById } from "@/lib/cms/reusable-components";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
-const SITE_SLUG = "local-site";
+const SITE_SLUG = getActiveProjectSlug();
 
 // ---------------------------------------------------------------------------
 // GET /admin/site-layout/assignments

@@ -1,4 +1,5 @@
 import { updateSiteButtonTokens } from "@/lib/cms/site-theme-actions";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 type ButtonTokensUpdateBody = {
   buttonStyle?: unknown;
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateSiteButtonTokens({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     buttonStyle: body.buttonStyle,
     buttonRadius: body.buttonRadius,
   });

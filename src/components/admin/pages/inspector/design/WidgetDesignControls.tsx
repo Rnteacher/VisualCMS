@@ -16,6 +16,7 @@ import {
   DESIGN_BOX_SHADOW_SPREAD_MAX,
   DESIGN_BOX_SHADOW_SPREAD_MIN,
   DESIGN_COLOR_TOKENS,
+  DESIGN_GRADIENT_TYPES,
   DESIGN_FONT_SIZE_PX_MAX,
   DESIGN_FONT_SIZE_PX_MIN,
   DESIGN_FONT_TOKENS,
@@ -41,6 +42,7 @@ import {
   type DesignColorToken,
   type DesignColorValue,
   type DesignFontToken,
+  type DesignGradientType,
   type DesignHorizontalAlignToken,
   type DesignLineHeightToken,
   type DesignRadiusToken,
@@ -50,6 +52,7 @@ import {
   type DesignTypographySizeToken,
 } from "@/lib/grid-cms/design-style";
 import type { WidgetInstance, WidgetType } from "@/lib/grid-cms/schema";
+import { getWidgetPresets } from "@/lib/grid-cms/widget-presets";
 import { he } from "@/lib/i18n/he";
 
 const t = he.admin.pages.detail.structuredEditor.widgetDesignSettings;
@@ -146,6 +149,8 @@ export function getWidgetDesignControlAvailability(
 type Props = {
   widget: WidgetInstance;
   onStyleChange: (next: Partial<DesignStyle> | undefined) => void;
+  /** Phase W3 — sets the widget's visual preset id (undefined clears it). */
+  onPresetChange?: (nextPresetId: string | undefined) => void;
 };
 
 type OptionToken = string;
@@ -196,9 +201,11 @@ function clampFloat(value: number, min: number, max: number, decimals = 2): numb
   return Math.max(min, Math.min(max, Math.round(value * factor) / factor));
 }
 
-export function WidgetDesignControls({ widget, onStyleChange }: Props) {
+export function WidgetDesignControls({ widget, onStyleChange, onPresetChange }: Props) {
   const style = widget.style;
   const availability = getWidgetDesignControlAvailability(widget.type);
+  const presets = getWidgetPresets(widget.type);
+  const presetLabels = he.admin.pages.detail.structuredEditor.widgetPresetLabels;
 
   if (!availability.colors && !availability.box && !availability.horizontal) {
     return (
@@ -210,8 +217,93 @@ export function WidgetDesignControls({ widget, onStyleChange }: Props) {
     );
   }
 
+  function commitBackgroundPatch(
+    next: Partial<NonNullable<DesignStyle["background"]>>,
+  ) {
+    onStyleChange({
+      background: emptyToUndefined({ ...(style?.background ?? {}), ...next }),
+    });
+  }
+
   function commitBackground(color: DesignColorValue | undefined) {
-    onStyleChange({ background: color ? { color } : undefined });
+    // Preserve any gradient; replacing the solid color must not drop it.
+    commitBackgroundPatch({ color, colorToken: undefined });
+  }
+
+  const gradient = style?.background?.gradient;
+
+  function handleToggleGradient(on: boolean) {
+    commitBackgroundPatch({
+      gradient: on
+        ? {
+            type: "linear",
+            angle: 135,
+            stops: [
+              { color: { kind: "custom", hex: "#6366f1" } },
+              { color: { kind: "custom", hex: "#a855f7" } },
+            ],
+          }
+        : undefined,
+    });
+  }
+
+  function handleGradientAngle(raw: string) {
+    if (!gradient) return;
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) return;
+    const angle = Math.max(0, Math.min(360, parsed));
+    commitBackgroundPatch({ gradient: { ...gradient, angle } });
+  }
+
+  // B1 — gradient geometry: linear (angle) or radial (centred). The model/emitter
+  // already support both; this exposes it in the widget UI.
+  function handleGradientType(value: string) {
+    if (!gradient) return;
+    const type: DesignGradientType = value === "radial" ? "radial" : "linear";
+    commitBackgroundPatch({ gradient: { ...gradient, type } });
+  }
+
+  function handleGradientStopColor(
+    index: number,
+    color: DesignColorValue | undefined,
+  ) {
+    if (!gradient || !color) return;
+    const stops = gradient.stops.map((s, i) =>
+      i === index ? { ...s, color } : s,
+    );
+    commitBackgroundPatch({ gradient: { ...gradient, stops } });
+  }
+
+  // B1 — optional per-stop position (0–100%). An empty value clears it, reverting
+  // that stop to the browser's even distribution. The model/emitter already
+  // support `stop.position`; this exposes it.
+  function handleGradientStopPosition(index: number, raw: string) {
+    if (!gradient) return;
+    const stops = gradient.stops.map((s, i) => {
+      if (i !== index) return s;
+      const trimmed = raw.trim();
+      if (trimmed === "") {
+        const { position: _omit, ...rest } = s;
+        return rest;
+      }
+      const parsed = Number.parseInt(trimmed, 10);
+      if (!Number.isFinite(parsed)) return s;
+      return { ...s, position: Math.max(0, Math.min(100, parsed)) };
+    });
+    commitBackgroundPatch({ gradient: { ...gradient, stops } });
+  }
+
+  // B1 — optional 3rd (middle) stop, inserted between start and end. The model
+  // already supports up to 3 stops; this exposes it in the UI.
+  function handleToggleMiddleStop(on: boolean) {
+    if (!gradient) return;
+    const start = gradient.stops[0];
+    const end = gradient.stops[gradient.stops.length - 1];
+    if (!start || !end) return;
+    const stops = on
+      ? [start, { color: { kind: "custom" as const, hex: "#ec4899" } }, end]
+      : [start, end];
+    commitBackgroundPatch({ gradient: { ...gradient, stops } });
   }
 
   function commitTextColor(colorValue: DesignColorValue | undefined) {
@@ -265,6 +357,38 @@ export function WidgetDesignControls({ widget, onStyleChange }: Props) {
 
   return (
     <div className="space-y-3">
+      {presets.length > 0 && onPresetChange ? (
+        <Group title={t.presetGroup}>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => onPresetChange(undefined)}
+              className={`rounded-md border px-2 py-1 text-[11.5px] font-medium transition-colors ${
+                !widget.presetId
+                  ? "border-indigo-400 bg-indigo-50 text-indigo-700"
+                  : "border-gray-200 bg-white text-slate-600 hover:border-gray-300"
+              }`}
+            >
+              {t.presetNone}
+            </button>
+            {presets.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => onPresetChange(preset.id)}
+                className={`rounded-md border px-2 py-1 text-[11.5px] font-medium transition-colors ${
+                  widget.presetId === preset.id
+                    ? "border-indigo-400 bg-indigo-50 text-indigo-700"
+                    : "border-gray-200 bg-white text-slate-600 hover:border-gray-300"
+                }`}
+              >
+                {presetLabels[preset.labelKey as keyof typeof presetLabels] ?? preset.labelKey}
+              </button>
+            ))}
+          </div>
+          <p className="text-[10.5px] leading-4 text-slate-400">{t.presetHint}</p>
+        </Group>
+      ) : null}
       {availability.colors ? (
         <Group title={t.colorsGroup}>
           {availability.box ? (
@@ -274,6 +398,109 @@ export function WidgetDesignControls({ widget, onStyleChange }: Props) {
               legacyToken={style?.background?.colorToken}
               onChange={commitBackground}
             />
+          ) : null}
+          {availability.box ? (
+            <div className="space-y-2 rounded-md border border-gray-150 bg-gray-50/60 p-2">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={!!gradient}
+                  onChange={(e) => handleToggleGradient(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-gray-300 text-indigo-600 accent-indigo-600"
+                />
+                <span className="text-[12px] font-medium text-slate-700">
+                  {t.gradientEnable}
+                </span>
+              </label>
+              {gradient ? (
+                <div className="space-y-2">
+                  <label className="flex items-center justify-between gap-2">
+                    <span className={labelClass}>{t.gradientType}</span>
+                    <select
+                      value={gradient.type === "radial" ? "radial" : "linear"}
+                      onChange={(e) => handleGradientType(e.target.value)}
+                      className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[12px] text-slate-900 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+                    >
+                      {DESIGN_GRADIENT_TYPES.map((ty) => (
+                        <option key={ty} value={ty}>
+                          {t.gradientTypes[ty]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <ColorControl
+                    label={t.gradientStartColor}
+                    value={gradient.stops[0]?.color}
+                    onChange={(c) => handleGradientStopColor(0, c)}
+                  />
+                  <StopPositionInput
+                    label={t.gradientStopPosition}
+                    value={gradient.stops[0]?.position}
+                    onChange={(raw) => handleGradientStopPosition(0, raw)}
+                  />
+                  {gradient.stops.length >= 3 ? (
+                    <>
+                      <ColorControl
+                        label={t.gradientMiddleColor}
+                        value={gradient.stops[1]?.color}
+                        onChange={(c) => handleGradientStopColor(1, c)}
+                      />
+                      <StopPositionInput
+                        label={t.gradientStopPosition}
+                        value={gradient.stops[1]?.position}
+                        onChange={(raw) => handleGradientStopPosition(1, raw)}
+                      />
+                    </>
+                  ) : null}
+                  <ColorControl
+                    label={t.gradientEndColor}
+                    value={gradient.stops[gradient.stops.length - 1]?.color}
+                    onChange={(c) => handleGradientStopColor(gradient.stops.length - 1, c)}
+                  />
+                  <StopPositionInput
+                    label={t.gradientStopPosition}
+                    value={gradient.stops[gradient.stops.length - 1]?.position}
+                    onChange={(raw) => handleGradientStopPosition(gradient.stops.length - 1, raw)}
+                  />
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={gradient.stops.length >= 3}
+                      onChange={(e) => handleToggleMiddleStop(e.target.checked)}
+                    />
+                    <span className={labelClass}>{t.gradientMiddleStop}</span>
+                  </label>
+                  {gradient.type !== "radial" ? (
+                    <label className="flex items-center justify-between gap-2">
+                      <span className={labelClass}>{t.gradientAngle}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={360}
+                        step={5}
+                        dir="ltr"
+                        value={gradient.angle}
+                        onChange={(e) => handleGradientAngle(e.target.value)}
+                        className="w-20 rounded-md border border-gray-200 bg-white px-2 py-1 text-[12px] text-slate-900 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+                      />
+                    </label>
+                  ) : null}
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={!!gradient.animated}
+                      onChange={(e) =>
+                        commitBackgroundPatch({ gradient: { ...gradient, animated: e.target.checked } })
+                      }
+                    />
+                    <span className={labelClass}>{t.gradientAnimated}</span>
+                  </label>
+                  <p className="text-[10.5px] leading-4 text-slate-400">
+                    {t.gradientHint}
+                  </p>
+                </div>
+              ) : null}
+            </div>
           ) : null}
           {availability.text ? (
             <ColorControl
@@ -821,6 +1048,34 @@ function TokenOrNumber<TToken extends string>({
         />
       ) : null}
     </div>
+  );
+}
+
+/** A small "position %" input for one gradient stop. Empty ⇒ auto (even). */
+function StopPositionInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number | undefined;
+  onChange: (raw: string) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-2">
+      <span className={labelClass}>{label}</span>
+      <input
+        type="number"
+        min={0}
+        max={100}
+        step={5}
+        dir="ltr"
+        value={value ?? ""}
+        placeholder="auto"
+        onChange={(e) => onChange(e.target.value)}
+        className="w-20 rounded-md border border-gray-200 bg-white px-2 py-1 text-[12px] text-slate-900 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+      />
+    </label>
   );
 }
 

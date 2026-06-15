@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  initHistory,
+  commitHistory,
+  undoHistory,
+  redoHistory,
+  type HistoryState,
+} from "@/lib/grid-cms/editor-history";
 import {
   addSection,
   addWidgetToTargetSection,
@@ -12,8 +19,11 @@ import {
   removeWidgetFromLayout,
   updateSectionSettings,
   updateWidgetAdvanced,
+  updateWidgetAnimation,
+  updateWidgetPreset,
   updateWidgetProps,
   updateWidgetStyle,
+  type WidgetDropCell,
   type WidgetPartialProps,
 } from "@/lib/grid-cms/editor-utils";
 import type {
@@ -23,7 +33,32 @@ import type {
   GridSectionSettings,
   WidgetType,
 } from "@/lib/grid-cms/schema";
+import {
+  activeLayout as envActiveLayout,
+  createEnvelope,
+  envAddCanvas,
+  envDuplicateActiveCanvas,
+  envMoveCanvas,
+  envRemoveCanvas,
+  envSetBackgroundTransition,
+  envSetFlowMode,
+  envSetSplitRatio,
+  envUpdateCanvasSettings,
+  serializeForSave,
+  setActiveCanvas,
+  type EditorDocumentEnvelope,
+} from "@/lib/grid-cms/editor-document";
+import {
+  getDocumentBackgroundTransition,
+  getDocumentFlowMode,
+  getSplitRatio,
+  type CanvasSettings,
+  type DocumentBackgroundTransition,
+  type FlowMode,
+  type GridDocument,
+} from "@/lib/grid-cms/document-model";
 import type { DesignAdvanced, DesignStyle } from "@/lib/grid-cms/design-style";
+import type { WidgetAnimation } from "@/lib/grid-cms/animation";
 import { cardsGridSaveErrorMessage } from "@/lib/grid-cms/cardsgrid-widgets";
 import type { EditorUnitConfig } from "./shell/design-unit-editor-context";
 
@@ -38,10 +73,71 @@ export type ConfirmMessages = {
   responsiveCopy: string;
 };
 
+/** A layout commit accepts either the next layout or an updater of the current. */
+type LayoutUpdater =
+  | GridPageLayout
+  | ((prev: GridPageLayout) => GridPageLayout);
+
+type HistoryAction =
+  | { type: "commit"; updater: LayoutUpdater; coalesceKey?: string }
+  | { type: "undo" }
+  | { type: "redo" }
+  | { type: "reset"; layout: GridPageLayout };
+
+/**
+ * Reducer over the layout history. `present` is the live layout. All layout
+ * mutations dispatch `commit`; undo/redo walk the stack; `reset` re-seeds it
+ * (e.g. after a fresh server load / publish refresh) so history never spans a
+ * reload.
+ */
+function layoutHistoryReducer(
+  state: HistoryState<GridPageLayout>,
+  action: HistoryAction,
+): HistoryState<GridPageLayout> {
+  switch (action.type) {
+    case "commit": {
+      const next =
+        typeof action.updater === "function"
+          ? action.updater(state.present)
+          : action.updater;
+      return commitHistory(state, next, { coalesceKey: action.coalesceKey });
+    }
+    case "undo":
+      return undoHistory(state);
+    case "redo":
+      return redoHistory(state);
+    case "reset":
+      return initHistory(action.layout);
+    default:
+      return state;
+  }
+}
+
+/** Whether keyboard undo/redo should defer to native text editing. */
+function isEditableTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    el.isContentEditable === true
+  );
+}
+
 type UsePageEditorStateInput = {
   /** Page id — used only to derive the default page `unit` when none is given. */
   pageId?: string;
+  /** The active canvas's layout (== first canvas for a freshly loaded document). */
   initialLayout: GridPageLayout;
+  /**
+   * M1b: the full multi-canvas document to load (pages). When given, the editor
+   * edits the ACTIVE canvas (`initialLayout`) while the other canvases + flow ride
+   * along in an envelope. Omitted (components) ⇒ a single-canvas envelope derived
+   * from `initialLayout`.
+   */
+  initialDocument?: GridDocument;
   confirmMessages: ConfirmMessages;
   /**
    * Context-specific save/publish/back behaviour (Phase X5.10). When omitted,
@@ -54,6 +150,7 @@ type UsePageEditorStateInput = {
 export function usePageEditorState({
   pageId,
   initialLayout,
+  initialDocument,
   confirmMessages,
   unit: inputUnit,
 }: UsePageEditorStateInput) {
@@ -68,7 +165,25 @@ export function usePageEditorState({
     publishUrl: `/admin/pages/${pageId ?? ""}/publish`,
   };
 
-  const [layout, setLayout] = useState<GridPageLayout>(initialLayout);
+  const [history, dispatch] = useReducer(
+    layoutHistoryReducer,
+    initialLayout,
+    initHistory,
+  );
+  const layout = history.present;
+
+  // M1b: the multi-canvas envelope. `history.present` (above) is always the
+  // ACTIVE canvas's layout — the entire existing editing machinery is untouched.
+  // The envelope carries the OTHER canvases + flow; its active canvas is synced
+  // from `layout` at every canvas op + at save time (see `serializeForSave`).
+  const [envelope, setEnvelope] = useState<EditorDocumentEnvelope>(() =>
+    createEnvelope(initialDocument ?? initialLayout),
+  );
+  // Live mirror so the global keyboard listener (registered once) can read the
+  // current undo/redo availability without re-subscribing each render.
+  const historyRef = useRef(history);
+  historyRef.current = history;
+
   const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null);
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
     unit.initialSelectFirstSection
@@ -95,7 +210,8 @@ export function usePageEditorState({
     : -1;
 
   useEffect(() => {
-    setLayout(initialLayout);
+    dispatch({ type: "reset", layout: initialLayout });
+    setEnvelope(createEnvelope(initialDocument ?? initialLayout));
     setSelectedWidgetId(null);
     setSelectedSectionId(
       unit.initialSelectFirstSection
@@ -105,7 +221,35 @@ export function usePageEditorState({
     setSaveStatus("idle");
     setIsDirty(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialLayout]);
+  }, [initialLayout, initialDocument]);
+
+  // Keyboard undo/redo (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y). Registered once;
+  // defers to native editing when focus is in an input/textarea/contenteditable.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const mod = event.ctrlKey || event.metaKey;
+      if (!mod) return;
+      const key = event.key.toLowerCase();
+      const isUndo = key === "z" && !event.shiftKey;
+      const isRedo = (key === "z" && event.shiftKey) || key === "y";
+      if (!isUndo && !isRedo) return;
+      if (isEditableTarget(event.target)) return;
+      event.preventDefault();
+      if (isRedo) {
+        if (historyRef.current.future.length > 0) {
+          dispatch({ type: "redo" });
+          setIsDirty(true);
+          setSaveStatus("idle");
+        }
+      } else if (historyRef.current.past.length > 0) {
+        dispatch({ type: "undo" });
+        setIsDirty(true);
+        setSaveStatus("idle");
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -124,8 +268,31 @@ export function usePageEditorState({
     setSaveStatus("idle");
   }
 
+  /**
+   * The single layout-write entry point: records history (with optional
+   * coalescing) and marks the editor dirty. Every mutation below goes through
+   * this so undo/redo covers them all.
+   */
+  function commitLayout(updater: LayoutUpdater, coalesceKey?: string) {
+    dispatch({ type: "commit", updater, coalesceKey });
+    markDirty();
+  }
+
+  /** Generic canvas layout change (RGL drag/resize/move, nested edits). Rapid
+   *  changes during one gesture coalesce into a single undo step. */
   function updateLayout(nextLayout: GridPageLayout) {
-    setLayout(nextLayout);
+    commitLayout(nextLayout, "canvas-layout");
+  }
+
+  function undo() {
+    if (historyRef.current.past.length === 0) return;
+    dispatch({ type: "undo" });
+    markDirty();
+  }
+
+  function redo() {
+    if (historyRef.current.future.length === 0) return;
+    dispatch({ type: "redo" });
     markDirty();
   }
 
@@ -145,23 +312,30 @@ export function usePageEditorState({
     setSelectedWidgetId(null);
   }
 
-  function addWidget(widgetType: WidgetType, targetSectionId = selectedSectionId) {
-    const result = addWidgetToTargetSection(layout, targetSectionId, widgetType);
+  function addWidget(
+    widgetType: WidgetType,
+    targetSectionId = selectedSectionId,
+    dropCell?: WidgetDropCell,
+  ) {
+    const result = addWidgetToTargetSection(
+      layout,
+      targetSectionId,
+      widgetType,
+      dropCell,
+    );
 
-    setLayout(result.layout);
+    commitLayout(result.layout);
     setSelectedSectionId(result.sectionId);
     setSelectedWidgetId(result.widgetId);
-    markDirty();
   }
 
   function appendSection() {
     const nextLayout = addSection(layout);
     const newSection = nextLayout.sections[nextLayout.sections.length - 1];
 
-    setLayout(nextLayout);
+    commitLayout(nextLayout);
     setSelectedSectionId(newSection?.id ?? null);
     setSelectedWidgetId(null);
-    markDirty();
   }
 
   /**
@@ -177,13 +351,12 @@ export function usePageEditorState({
       ...layout,
       sections: [...layout.sections, ...sections],
     };
-    setLayout(nextLayout);
+    commitLayout(nextLayout);
     const insertedSection = sections.at(0);
     if (insertedSection) {
       setSelectedSectionId(insertedSection.id);
       setSelectedWidgetId(null);
     }
-    markDirty();
   }
 
   /**
@@ -217,10 +390,9 @@ export function usePageEditorState({
       label: label.trim() || undefined,
     });
 
-    setLayout(withProps);
+    commitLayout(withProps);
     setSelectedSectionId(result.sectionId);
     setSelectedWidgetId(result.widgetId);
-    markDirty();
 
     return { sectionId: result.sectionId, widgetId: result.widgetId };
   }
@@ -229,11 +401,12 @@ export function usePageEditorState({
     nextSettings: Partial<GridSectionSettings>,
   ) {
     if (!selectedSectionId) return;
+    const sectionId = selectedSectionId;
 
-    setLayout((current) =>
-      updateSectionSettings(current, selectedSectionId, nextSettings),
+    commitLayout(
+      (current) => updateSectionSettings(current, sectionId, nextSettings),
+      `section:${sectionId}`,
     );
-    markDirty();
   }
 
   function removeSelectedSection() {
@@ -245,48 +418,71 @@ export function usePageEditorState({
     );
     const nextLayout = removeSection(layout, selectedSectionId);
 
-    setLayout(nextLayout);
+    commitLayout(nextLayout);
     setSelectedSectionId(remainingSections.at(0)?.id ?? null);
     setSelectedWidgetId(null);
-    markDirty();
   }
 
   function copyBreakpoint(from: BreakpointName, to: BreakpointName) {
     if (!window.confirm(confirmMessages.responsiveCopy)) return;
 
     const nextLayout = copyBreakpointLayout({ layout, from, to });
-    setLayout(nextLayout);
+    commitLayout(nextLayout);
     setActiveBreakpoint(to);
-    markDirty();
   }
 
   function updateSelectedWidgetProps(nextProps: WidgetPartialProps) {
     if (!selectedWidgetId) return;
+    const widgetId = selectedWidgetId;
 
-    setLayout((current) =>
-      updateWidgetProps(current, selectedWidgetId, nextProps),
+    commitLayout(
+      (current) => updateWidgetProps(current, widgetId, nextProps),
+      `props:${widgetId}`,
     );
-    markDirty();
   }
 
   function updateSelectedWidgetStyle(nextStyle: Partial<DesignStyle> | undefined) {
     if (!selectedWidgetId) return;
+    const widgetId = selectedWidgetId;
 
-    setLayout((current) =>
-      updateWidgetStyle(current, selectedWidgetId, nextStyle),
+    commitLayout(
+      (current) => updateWidgetStyle(current, widgetId, nextStyle),
+      `style:${widgetId}`,
     );
-    markDirty();
   }
 
   function updateSelectedWidgetAdvanced(
     nextAdvanced: Partial<DesignAdvanced> | undefined,
   ) {
     if (!selectedWidgetId) return;
+    const widgetId = selectedWidgetId;
 
-    setLayout((current) =>
-      updateWidgetAdvanced(current, selectedWidgetId, nextAdvanced),
+    commitLayout(
+      (current) => updateWidgetAdvanced(current, widgetId, nextAdvanced),
+      `advanced:${widgetId}`,
     );
-    markDirty();
+  }
+
+  function updateSelectedWidgetAnimation(
+    nextAnimation: WidgetAnimation | undefined,
+  ) {
+    if (!selectedWidgetId) return;
+    const widgetId = selectedWidgetId;
+
+    commitLayout(
+      (current) => updateWidgetAnimation(current, widgetId, nextAnimation),
+      `animation:${widgetId}`,
+    );
+  }
+
+  function updateSelectedWidgetPreset(nextPresetId: string | undefined) {
+    if (!selectedWidgetId) return;
+    const widgetId = selectedWidgetId;
+
+    commitLayout(
+      (current) => updateWidgetPreset(current, widgetId, nextPresetId),
+      `preset:${widgetId}`,
+    );
   }
 
   function duplicateSelectedWidget() {
@@ -295,10 +491,9 @@ export function usePageEditorState({
     const result = duplicateWidgetInLayout(layout, selectedWidgetId);
     if (!result) return;
 
-    setLayout(result.layout);
+    commitLayout(result.layout);
     setSelectedSectionId(result.sectionId);
     setSelectedWidgetId(result.widgetId);
-    markDirty();
   }
 
   function deleteSelectedWidget() {
@@ -310,10 +505,9 @@ export function usePageEditorState({
     }
     if (!window.confirm(confirmMessages.deleteWidget)) return;
 
-    setLayout(removeWidgetFromLayout(layout, selectedWidgetId));
+    commitLayout(removeWidgetFromLayout(layout, selectedWidgetId));
     setSelectedSectionId(match.sectionId);
     setSelectedWidgetId(null);
-    markDirty();
   }
 
   function backToSettings() {
@@ -329,7 +523,10 @@ export function usePageEditorState({
       const response = await fetch(unit.layoutSaveUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(unit.buildLayoutBody(layout)),
+        // M1b: serialize the whole document. Single-canvas + vertical flow yields
+        // a v1 `{version:1,sections}` (byte-identical to before); multi-canvas /
+        // non-vertical flow yields the v2 document.
+        body: JSON.stringify(unit.buildLayoutBody(serializeForSave(envelope, layout))),
       });
       const result = (await response.json()) as { ok?: boolean; error?: string };
 
@@ -399,11 +596,84 @@ export function usePageEditorState({
     }
   }
 
+  // ── Multi-canvas (M1b) ────────────────────────────────────────────────────
+  // Each op syncs the current active layout into the envelope first (via the
+  // env* helpers), then resets history to the new active canvas. Undo history is
+  // intentionally scoped to a single canvas (it does not span a canvas switch).
+  function loadCanvas(next: EditorDocumentEnvelope, markDirty: boolean) {
+    setEnvelope(next);
+    dispatch({ type: "reset", layout: envActiveLayout(next) });
+    setSelectedWidgetId(null);
+    setSelectedSectionId(null);
+    if (markDirty) setIsDirty(true);
+  }
+  function switchCanvas(index: number) {
+    if (index === envelope.activeIndex) return;
+    loadCanvas(setActiveCanvas(envelope, layout, index), false);
+  }
+  function addCanvas() {
+    loadCanvas(envAddCanvas(envelope, layout), true);
+  }
+  function duplicateActiveCanvas() {
+    loadCanvas(envDuplicateActiveCanvas(envelope, layout), true);
+  }
+  function removeCanvas(canvasId: string) {
+    loadCanvas(envRemoveCanvas(envelope, layout, canvasId), true);
+  }
+  function moveCanvas(index: number, delta: number) {
+    loadCanvas(envMoveCanvas(envelope, layout, index, delta), true);
+  }
+  // Settings / flow do not change the active layout, so they keep the current
+  // editing + history state (no reset) — just sync the envelope and mark dirty.
+  function updateActiveCanvasSettings(patch: Partial<CanvasSettings>) {
+    const id = envelope.document.canvases[envelope.activeIndex].id;
+    setEnvelope(envUpdateCanvasSettings(envelope, layout, id, patch));
+    setIsDirty(true);
+  }
+  function setFlowMode(mode: FlowMode) {
+    setEnvelope(envSetFlowMode(envelope, layout, mode));
+    setIsDirty(true);
+  }
+  function setBackgroundTransition(value: "none" | DocumentBackgroundTransition) {
+    setEnvelope(envSetBackgroundTransition(envelope, layout, value));
+    setIsDirty(true);
+  }
+  function setSplitRatio(ratio: number) {
+    setEnvelope(envSetSplitRatio(envelope, layout, ratio));
+    setIsDirty(true);
+  }
+
   return {
     activeBreakpoint,
     addSection: appendSection,
     addWidget,
     backToSettings,
+    // Multi-canvas (M1b)
+    canvases: envelope.document.canvases.map((c) => ({
+      id: c.id,
+      name: c.settings?.name,
+      heightMode: c.settings?.heightMode,
+      fixedPx: c.settings?.fixedPx,
+      background: c.settings?.background,
+      backgroundImage: c.settings?.backgroundImage,
+      entrance: c.settings?.entrance,
+      entranceTrigger: c.settings?.entranceTrigger,
+    })),
+    activeCanvasIndex: envelope.activeIndex,
+    flowMode: getDocumentFlowMode(envelope.document),
+    backgroundTransition: getDocumentBackgroundTransition(envelope.document),
+    splitRatio: getSplitRatio(envelope.document),
+    switchCanvas,
+    addCanvas,
+    duplicateActiveCanvas,
+    removeCanvas,
+    moveCanvas,
+    updateActiveCanvasSettings,
+    setFlowMode,
+    setBackgroundTransition,
+    setSplitRatio,
+    canRedo: history.future.length > 0,
+    canUndo: history.past.length > 0,
     clearSelection,
     copyBreakpointLayout: copyBreakpoint,
     deleteSelectedWidget,
@@ -414,6 +684,7 @@ export function usePageEditorState({
     layout,
     publishPage,
     publishStatus,
+    redo,
     removeSelectedSection,
     saveDraft,
     saveStatus,
@@ -427,9 +698,12 @@ export function usePageEditorState({
     selectWidget,
     setActiveBreakpoint,
     setZoom,
+    undo,
     updateLayout,
     updateSelectedSectionSettings,
     updateSelectedWidgetAdvanced,
+    updateSelectedWidgetAnimation,
+    updateSelectedWidgetPreset,
     updateSelectedWidgetProps,
     updateSelectedWidgetStyle,
     zoom,

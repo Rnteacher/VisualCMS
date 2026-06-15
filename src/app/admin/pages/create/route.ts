@@ -1,4 +1,5 @@
 import { createPage } from "@/lib/cms/admin-page-actions";
+import { getActiveProjectSlug } from "@/lib/cms/active-project";
 
 type CreatePageBody = {
   title?: unknown;
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   const result = await createPage({
-    siteSlug: "local-site",
+    siteSlug: getActiveProjectSlug(),
     title: body.title,
     slug: body.slug,
   });

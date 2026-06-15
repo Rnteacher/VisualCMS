@@ -19,6 +19,7 @@ import { useState } from "react";
 import type { MediaAssetMap } from "@/lib/media/media-assets";
 import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
+import { documentToSections } from "@/lib/grid-cms/document-model";
 import {
   getAllowedWidgetTypes,
   getDesignUnitProfile,
@@ -92,7 +93,10 @@ export function ComponentEditorShell({
     kind: designUnitKind,
     backHref,
     layoutSaveUrl: `/admin/components/${componentId}/layout`,
-    buildLayoutBody: (nextLayout) => ({ layout: nextLayout.sections }),
+    buildLayoutBody: (nextLayout) => ({
+      // Components are always single-canvas → a v1 layout; guard the union anyway.
+      layout: "sections" in nextLayout ? nextLayout.sections : documentToSections(nextLayout),
+    }),
     onSaveSuccessJson: (json) => {
       const nextVersion = (json as { component?: { version?: number } })
         .component?.version;

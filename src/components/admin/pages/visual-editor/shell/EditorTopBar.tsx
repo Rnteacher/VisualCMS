@@ -139,6 +139,11 @@ type Props = {
   onPreviewEntryChange?: (entryId: string | null) => void;
   // ── Component-only meta (e.g. category / version). ────────────────────────
   metaLabels?: Array<{ label: string; value: string }>;
+  // ── Undo / redo (Phase E2). ───────────────────────────────────────────────
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -169,6 +174,10 @@ export function EditorTopBar({
   selectedPreviewEntryId,
   onPreviewEntryChange,
   metaLabels,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
 }: Props) {
   const isPage = kind === "page";
   const isHeader = kind === "header";
@@ -314,14 +323,15 @@ export function EditorTopBar({
         </div>
       ) : null}
 
-      {/* Undo / Redo — disabled no-op placeholders */}
+      {/* Undo / Redo (Phase E2) */}
       <div className="flex shrink-0 items-center gap-0.5">
         <button
           type="button"
-          disabled
+          disabled={!canUndo}
+          onClick={onUndo}
           title={t.undoAction}
           aria-label={t.undoAction}
-          className="flex h-7 w-7 items-center justify-center rounded text-slate-400 opacity-40 disabled:cursor-not-allowed"
+          className="flex h-7 w-7 items-center justify-center rounded text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-400 disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <svg
             width="14"
@@ -340,10 +350,11 @@ export function EditorTopBar({
         </button>
         <button
           type="button"
-          disabled
+          disabled={!canRedo}
+          onClick={onRedo}
           title={t.redoAction}
           aria-label={t.redoAction}
-          className="flex h-7 w-7 items-center justify-center rounded text-slate-400 opacity-40 disabled:cursor-not-allowed"
+          className="flex h-7 w-7 items-center justify-center rounded text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-400 disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <svg
             width="14"

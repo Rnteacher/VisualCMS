@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { getDesignUnitsForSite } from "@/lib/cms/design-units";
+import { listDesignUnits } from "@/lib/cms/design-units";
 import { DesignUnitCreateActions } from "@/components/admin/design-units/DesignUnitCreateActions";
 import { DesignUnitsLibrary } from "@/components/admin/design-units/DesignUnitsLibrary";
 import { he } from "@/lib/i18n/he";
@@ -15,7 +15,7 @@ export default async function AdminDesignUnitsPage() {
   await connection();
 
   const t = he.admin.designUnits;
-  const items = await getDesignUnitsForSite("local-site");
+  const items = await listDesignUnits();
 
   return (
     <div dir="rtl" className="space-y-6">

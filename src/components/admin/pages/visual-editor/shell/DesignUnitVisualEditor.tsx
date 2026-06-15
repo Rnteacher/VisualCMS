@@ -25,18 +25,23 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type {
   AccordionWidgetProps,
   CardsGridWidgetProps,
+  CarouselWidgetProps,
   ContainerPanel,
+  FrameWidgetProps,
   GridPageLayout,
   GridSection,
   TabsWidgetProps,
   WidgetType,
 } from "@/lib/grid-cms/schema";
+import type { GridDocument } from "@/lib/grid-cms/document-model";
 import { findWidgetById, updateWidgetProps } from "@/lib/grid-cms/editor-utils";
 import {
   addNestedWidget,
   duplicateNestedWidget,
   getAllowedNestedWidgetTypes,
   normalizeAccordionProps,
+  normalizeCarouselProps,
+  normalizeFrameProps,
   normalizeTabsProps,
   removeNestedWidget,
   setPanelSection,
@@ -45,6 +50,7 @@ import {
   updateNestedWidgetStyle,
 } from "@/lib/grid-cms/container-widgets";
 import { normalizeCardsGridProps, updateCardsGridCardSection } from "@/lib/grid-cms/cardsgrid-widgets";
+import { resolveUnitDrop } from "@/lib/grid-cms/editor-unit-drop";
 import { he } from "@/lib/i18n/he";
 import type { MediaAssetMap } from "@/lib/media/media-assets";
 import type {
@@ -54,6 +60,7 @@ import type {
 import type { ActiveEntryContext } from "@/components/admin/pages/inspector/bindings/WidgetPropBindingPanel";
 import type { DesignUnitCanvasProfile } from "@/lib/grid-cms/design-unit-profiles";
 import { GridVisualEditor } from "../GridVisualEditor";
+import { PagesStrip } from "./PagesStrip";
 import {
   usePageEditorState,
   type ConfirmMessages,
@@ -107,6 +114,8 @@ type Props = {
 
   // Layout data.
   initialLayout: GridPageLayout;
+  /** M1b: full multi-canvas document to edit (active canvas == initialLayout). */
+  initialDocument?: GridDocument;
   mediaAssets?: MediaAssetMap;
   reusableComponents?: ReusableComponentMap;
   siteLayoutSlots?: {
@@ -138,6 +147,7 @@ export function DesignUnitVisualEditor({
   metaLabels,
   canvasProfile,
   initialLayout,
+  initialDocument,
   mediaAssets,
   reusableComponents,
   siteLayoutSlots,
@@ -180,6 +190,10 @@ export function DesignUnitVisualEditor({
     layout,
     publishPage: handlePublish,
     publishStatus,
+    undo: handleUndo,
+    redo: handleRedo,
+    canUndo,
+    canRedo,
     removeSelectedSection: handleRemoveSelectedSection,
     saveDraft: handleSave,
     saveStatus,
@@ -196,10 +210,27 @@ export function DesignUnitVisualEditor({
     updateLayout: handleLayoutChange,
     updateSelectedSectionSettings: handleSectionSettingsChange,
     updateSelectedWidgetAdvanced: handleWidgetAdvancedChange,
+    updateSelectedWidgetAnimation: handleWidgetAnimationChange,
+    updateSelectedWidgetPreset: handleWidgetPresetChange,
     updateSelectedWidgetProps: handleWidgetPropsChange,
     updateSelectedWidgetStyle: handleWidgetStyleChange,
     zoom,
-  } = usePageEditorState({ initialLayout, confirmMessages, unit: config });
+    // Multi-canvas (M1b)
+    canvases,
+    activeCanvasIndex,
+    flowMode,
+    backgroundTransition,
+    splitRatio,
+    switchCanvas,
+    addCanvas: handleAddCanvas,
+    duplicateActiveCanvas: handleDuplicateCanvas,
+    removeCanvas: handleRemoveCanvas,
+    moveCanvas: handleMoveCanvas,
+    setFlowMode: handleSetFlowMode,
+    setBackgroundTransition: handleSetBackgroundTransition,
+    setSplitRatio: handleSetSplitRatio,
+    updateActiveCanvasSettings: handleUpdateCanvasSettings,
+  } = usePageEditorState({ initialLayout, initialDocument, confirmMessages, unit: config });
 
   // Resolve a freshly referenced component for live editor preview.
   const resolveInsertedComponent = useCallback(
@@ -318,6 +349,40 @@ export function DesignUnitVisualEditor({
     [handleInsertComponentInstance, resolveInsertedComponent],
   );
 
+  // Phase L1 — Alt-drop a "My Elements" tile = insert an editable LOCAL COPY:
+  // resolve the component's source sections, clone them with fresh ids via the
+  // pure resolveUnitDrop, and append them (no sealed link). Silent on failure.
+  const handleDropComponentCopyIntoSection = useCallback(
+    async (componentId: string) => {
+      try {
+        const response = await fetch(`/admin/components/${componentId}/resolved`);
+        const result = (await response.json()) as {
+          ok?: boolean;
+          component?: { layoutJson?: GridSection[]; category?: string };
+        };
+        const sections = result?.component?.layoutJson;
+        if (!response.ok || !result.ok || !Array.isArray(sections)) return;
+
+        const dropped = resolveUnitDrop(
+          {
+            mode: "local",
+            source: "component",
+            category: result.component?.category,
+            documentSections: sections,
+          },
+          // A local copy is not a link, so the recursion graph is irrelevant.
+          { hostKind: "page", scope: "top-level", graph: {} },
+        );
+        if (dropped.ok && dropped.mode === "local") {
+          handleInsertSectionsFromPattern(dropped.sections);
+        }
+      } catch {
+        // Best-effort drop — ignore network/parse errors.
+      }
+    },
+    [handleInsertSectionsFromPattern],
+  );
+
   const canInsert = capabilities.canInsertLinkedComponents;
 
   // -------------------------------------------------------------------------
@@ -329,7 +394,9 @@ export function DesignUnitVisualEditor({
   type NestedContainerProps =
     | TabsWidgetProps
     | AccordionWidgetProps
-    | CardsGridWidgetProps;
+    | CardsGridWidgetProps
+    | CarouselWidgetProps
+    | FrameWidgetProps;
   const widgetEditorT = he.admin.pages.detail.structuredEditor.widgetEditor;
 
   const [nestedEdit, setNestedEdit] = useState<{
@@ -365,12 +432,20 @@ export function DesignUnitVisualEditor({
         ? normalizeAccordionProps(nestedContainerMatch!.widget.props)
         : nestedContainerType === "cardsGrid"
           ? normalizeCardsGridProps(nestedContainerMatch!.widget.props)
-          : null;
+          : nestedContainerType === "carousel"
+            ? normalizeCarouselProps(nestedContainerMatch!.widget.props)
+            : nestedContainerType === "frame"
+              ? normalizeFrameProps(nestedContainerMatch!.widget.props)
+              : null;
   const nestedBreadcrumbLabel =
     nestedContainerType === "cardsGrid"
       ? widgetEditorT.cardsGrid.breadcrumb
       : nestedContainerType === "accordion"
       ? widgetEditorT.accordion.breadcrumb
+      : nestedContainerType === "carousel"
+      ? widgetEditorT.carousel.breadcrumb
+      : nestedContainerType === "frame"
+      ? widgetEditorT.frame.breadcrumb
       : widgetEditorT.tabs.breadcrumbTabs;
 
   // Bail out of nested scope if the container vanished or is no longer a
@@ -392,7 +467,12 @@ export function DesignUnitVisualEditor({
             ...card,
             title: card.title ?? widgetEditorT.cardsGrid.cardTitlePrefix,
           }))
-      : ((nestedContainerProps as TabsWidgetProps | AccordionWidgetProps | null)
+      : ((nestedContainerProps as
+          | TabsWidgetProps
+          | AccordionWidgetProps
+          | CarouselWidgetProps
+          | FrameWidgetProps
+          | null)
           ?.panels ?? []);
   const editingPanel =
     nestedPanels.find((p) => p.id === nestedEdit?.panelId) ??
@@ -466,6 +546,10 @@ export function DesignUnitVisualEditor({
           onZoomChange={setZoom}
           onSave={handleSave}
           onBack={handleBack}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          canUndo={canUndo}
+          canRedo={canRedo}
           metaLabels={metaLabels}
           slug={capabilities.canPreviewPublic ? previewSlug : undefined}
           publishStatus={capabilities.canPublish ? publishStatus : undefined}
@@ -603,24 +687,52 @@ export function DesignUnitVisualEditor({
             mediaAssets={resolvedMediaAssets}
           />
         ) : (
-          <GridVisualEditor
-            initialLayout={initialLayout}
-            layout={layout}
-            onLayoutChange={handleLayoutChange}
-            selectedWidgetId={selectedWidgetId}
-            onSelectWidget={handleSelectWidget}
-            selectedSectionId={selectedSectionId}
-            onSelectSection={handleSelectSection}
-            activeBreakpoint={activeBreakpoint}
-            zoom={zoom}
-            variant="canvas"
-            canvasProfile={canvasProfile}
-            onAddWidget={handleAddWidget}
-            onDropComponent={canInsert ? handleDropComponentIntoSection : undefined}
-            mediaAssets={resolvedMediaAssets}
-            reusableComponents={resolvedReusableComponents}
-            siteLayoutSlots={siteLayoutSlots}
-          />
+          <div className="flex h-full min-h-0 flex-col">
+            <div className="min-h-0 flex-1">
+              <GridVisualEditor
+                initialLayout={initialLayout}
+                layout={layout}
+                onLayoutChange={handleLayoutChange}
+                selectedWidgetId={selectedWidgetId}
+                onSelectWidget={handleSelectWidget}
+                selectedSectionId={selectedSectionId}
+                onSelectSection={handleSelectSection}
+                activeBreakpoint={activeBreakpoint}
+                zoom={zoom}
+                variant="canvas"
+                canvasProfile={canvasProfile}
+                onAddWidget={handleAddWidget}
+                onDropComponent={canInsert ? handleDropComponentIntoSection : undefined}
+                onDropComponentCopy={
+                  canInsert ? handleDropComponentCopyIntoSection : undefined
+                }
+                mediaAssets={resolvedMediaAssets}
+                reusableComponents={resolvedReusableComponents}
+                siteLayoutSlots={siteLayoutSlots}
+              />
+            </div>
+            {/* M1b: the canvas-pages strip (pages only). */}
+            {config.kind === "page" ? (
+              <div className="shrink-0">
+                <PagesStrip
+                  canvases={canvases}
+                  activeIndex={activeCanvasIndex}
+                  flowMode={flowMode}
+                  backgroundTransition={backgroundTransition}
+                  onBackgroundTransition={handleSetBackgroundTransition}
+                  splitRatio={splitRatio}
+                  onSplitRatio={handleSetSplitRatio}
+                  onSelect={switchCanvas}
+                  onAdd={handleAddCanvas}
+                  onDuplicate={handleDuplicateCanvas}
+                  onRemove={handleRemoveCanvas}
+                  onMove={handleMoveCanvas}
+                  onFlowMode={handleSetFlowMode}
+                  onSettings={handleUpdateCanvasSettings}
+                />
+              </div>
+            ) : null}
+          </div>
         )
       }
       inspector={
@@ -761,6 +873,8 @@ export function DesignUnitVisualEditor({
             onWidgetPropsChange={handleWidgetPropsChange}
             onWidgetStyleChange={handleWidgetStyleChange}
             onWidgetAdvancedChange={handleWidgetAdvancedChange}
+            onWidgetAnimationChange={handleWidgetAnimationChange}
+            onWidgetPresetChange={handleWidgetPresetChange}
             onSectionSettingsChange={handleSectionSettingsChange}
             onDuplicateWidget={handleDuplicateSelectedWidget}
             onDeleteWidget={handleDeleteSelectedWidget}

@@ -1,6 +1,6 @@
 import type { IconWidgetProps } from "@/lib/grid-cms/schema";
 import { normalizeIconProps } from "@/lib/grid-cms/foundation-widgets";
-import { getIconEntry } from "@/lib/grid-cms/icon-registry";
+import { IconSvg, getIconSvgChildren } from "../icon-svg";
 import { he } from "@/lib/i18n/he";
 
 const sizePx: Record<string, number> = {
@@ -18,19 +18,18 @@ const toneColor: Record<string, string> = {
 };
 
 /**
- * Public Icon renderer (X7K-Fix).
+ * Public Icon renderer (X7K-Fix; D1/P2 server-safe).
  *
- * Renders the selected icon as a real component from the single installed icon
- * library (`lucide-react`), resolved through the curated registry. The id is
- * allowlisted and falls back safely to a default icon. There is no raw SVG/HTML
- * path here: the SVG is produced entirely by the library component. The icon
- * inherits `currentColor`; tone maps to theme CSS variables; size is
- * allowlisted; decorative icons are `aria-hidden`, non-decorative icons expose
+ * Renders the selected icon as a plain inline `<svg>` from the baked, allowlisted
+ * markup (`getIconSvgChildren` → `icon-svg-nodes.ts`) — NO client component / no
+ * `lucide-react` in the public output, so the page is fully server-renderable and
+ * statically exportable. The id is allowlisted and falls back safely to a default
+ * icon. The icon inherits `currentColor`; tone maps to theme CSS variables; size
+ * is allowlisted; decorative icons are `aria-hidden`, non-decorative icons expose
  * `role="img"` with an accessible label.
  */
 export function IconWidget({ props }: { props: IconWidgetProps }) {
   const normalized = normalizeIconProps(props);
-  const { Icon } = getIconEntry(normalized.icon);
   const label =
     normalized.label ||
     he.admin.pages.detail.structuredEditor.widgetEditor.icon.iconOptions[
@@ -44,14 +43,12 @@ export function IconWidget({ props }: { props: IconWidgetProps }) {
       className="inline-flex items-center justify-center"
       style={{ color: toneColor[normalized.tone] }}
     >
-      <Icon
-        width={iconSize}
-        height={iconSize}
+      <IconSvg
+        markup={getIconSvgChildren(normalized.icon)}
+        size={iconSize}
         strokeWidth={1.75}
-        color="currentColor"
-        aria-hidden={normalized.decorative ? true : undefined}
-        role={normalized.decorative ? undefined : "img"}
-        aria-label={normalized.decorative ? undefined : label}
+        decorative={normalized.decorative}
+        label={label}
       />
     </span>
   );
