@@ -17,9 +17,11 @@
 import {
   DESIGN_BOX_SPACING_MAX,
   DESIGN_BOX_SPACING_MIN,
+  DESIGN_STICKY_MODES,
   DESIGN_STICKY_OFFSETS,
   type DesignAdvanced,
   type DesignBoxSpacing,
+  type DesignStickyMode,
   type DesignStickyOffset,
   type DesignStyle,
 } from "@/lib/grid-cms/design-style";
@@ -39,12 +41,18 @@ import {
   type ParallaxDepth,
   type WidgetAnimation,
 } from "@/lib/grid-cms/animation";
-import type {
-  VisibilityCondition,
-  VisibilityConditionDateRange,
-  VisibilityConditionTimeOfDay,
+import type { WidgetTimeline } from "@/lib/grid-cms/animation-timeline";
+import { WidgetTimelineControl } from "./WidgetTimelineControl";
+import {
+  DAYS_OF_WEEK,
+  normalizeDaysOfWeek,
+  type VisibilityCondition,
+  type VisibilityConditionDateRange,
+  type VisibilityConditionTimeOfDay,
+  type VisibilityConditionDayOfWeek,
 } from "@/lib/grid-cms/conditions";
 import { isWrapperLinkEligible } from "@/lib/grid-cms/wrapper-link";
+import { TOOLTIP_PLACEMENTS, type TooltipPlacement } from "@/lib/grid-cms/tooltip";
 import { he } from "@/lib/i18n/he";
 
 const t = he.admin.pages.detail.structuredEditor.widgetAdvancedSettings;
@@ -98,8 +106,10 @@ export function WidgetAdvancedControls({
   // Default to linked mode (single input) when there is no saved padding yet.
   const isLinked = padding ? padding.linked === true : true;
   const sticky = widget.advanced?.sticky;
-  const isSticky = sticky?.mode === "section";
+  const isSticky = Boolean(sticky);
+  const stickyMode: DesignStickyMode = sticky?.mode ?? "section";
   const stickyOffset: DesignStickyOffset = sticky?.offset ?? "none";
+  const stickyUntilId = sticky?.untilId ?? "";
 
   // ----- Spacing (padding) -----
 
@@ -231,9 +241,26 @@ export function WidgetAdvancedControls({
     );
   }
 
+  // Build the sticky object for a mode (until carries the sentinel id; section
+  // and page carry only mode + offset).
+  function buildSticky(mode: DesignStickyMode, offset: DesignStickyOffset) {
+    return mode === "until"
+      ? { mode, offset, untilId: stickyUntilId }
+      : { mode, offset };
+  }
+
+  function handleStickyMode(mode: DesignStickyMode) {
+    if (!isSticky) return;
+    commitSticky(buildSticky(mode, stickyOffset));
+  }
+
   function handleStickyOffset(offset: DesignStickyOffset) {
     if (!isSticky) return;
-    commitSticky({ mode: "section", offset });
+    commitSticky(buildSticky(stickyMode, offset));
+  }
+
+  function handleStickyUntilId(value: string) {
+    commitSticky({ mode: "until", offset: stickyOffset, untilId: value });
   }
 
   function stickyOffsetLabel(offset: DesignStickyOffset): string {
@@ -249,13 +276,19 @@ export function WidgetAdvancedControls({
   const hover = widget.animation?.hover;
   const exit = widget.animation?.exit;
   const parallax = widget.animation?.parallax;
+  const timeline = widget.animation?.timeline;
 
   /** Emits a new animation object, dropping it entirely when empty. */
   function emitAnimation(next: WidgetAnimation) {
     if (!onAnimationChange) return;
     onAnimationChange(
-      next.entrance || next.hover || next.exit || next.parallax ? next : undefined,
+      next.entrance || next.hover || next.exit || next.parallax || next.timeline ? next : undefined,
     );
+  }
+
+  /** M6 #22 — set/clear the keyframe timeline (sibling to entrance/exit/hover). */
+  function handleTimelineChange(next: WidgetTimeline | undefined) {
+    emitAnimation({ entrance, hover, exit, parallax, ...(next ? { timeline: next } : {}) });
   }
 
   function handleAnimationPreset(raw: string) {
@@ -333,6 +366,9 @@ export function WidgetAdvancedControls({
   const timeOfDay = conditions?.find(
     (c): c is VisibilityConditionTimeOfDay => c.type === "timeOfDay",
   );
+  const dayOfWeek = conditions?.find(
+    (c): c is VisibilityConditionDayOfWeek => c.type === "dayOfWeek",
+  );
 
   function commitConditions(next: VisibilityCondition[] | undefined) {
     commitAdvancedPatch({ conditions: next });
@@ -347,17 +383,31 @@ export function WidgetAdvancedControls({
     onAdvancedChange(hasAny ? nextAdvanced : undefined);
   }
 
-  /** Rebuilds the AND-list from its independent parts (date + time). */
+  /** Rebuilds the AND-list from its independent parts (date + time + weekday). */
   function setConditionParts(next: {
     dateRange?: VisibilityConditionDateRange | undefined;
     timeOfDay?: VisibilityConditionTimeOfDay | undefined;
+    dayOfWeek?: VisibilityConditionDayOfWeek | undefined;
   }) {
     const dr = "dateRange" in next ? next.dateRange : dateRange;
     const tod = "timeOfDay" in next ? next.timeOfDay : timeOfDay;
+    const dow = "dayOfWeek" in next ? next.dayOfWeek : dayOfWeek;
     const list: VisibilityCondition[] = [];
     if (dr) list.push(dr);
     if (tod) list.push(tod);
+    if (dow && dow.days.length > 0) list.push(dow);
     commitConditions(list.length > 0 ? list : undefined);
+  }
+
+  /** Toggle one weekday (0–6) in the dayOfWeek condition. */
+  function handleToggleDay(day: number) {
+    const current = dayOfWeek ? normalizeDaysOfWeek(dayOfWeek.days) : [];
+    const nextDays = current.includes(day)
+      ? current.filter((d) => d !== day)
+      : normalizeDaysOfWeek([...current, day]);
+    setConditionParts({
+      dayOfWeek: nextDays.length > 0 ? { type: "dayOfWeek", days: nextDays } : undefined,
+    });
   }
 
   function handleToggleCondition(on: boolean) {
@@ -408,6 +458,24 @@ export function WidgetAdvancedControls({
     commitAdvancedPatch({
       wrapperLink: { href: wrapperLink.href, ...(on ? { newTab: true } : {}) },
     });
+  }
+
+  // ----- Tooltip (M1) -----
+  const tooltip = widget.advanced?.tooltip;
+
+  function handleTooltipText(value: string) {
+    const text = value.trim();
+    commitAdvancedPatch({
+      tooltip: text ? { text, placement: tooltip?.placement ?? "top" } : undefined,
+    });
+  }
+
+  function handleTooltipPlacement(value: string) {
+    if (!tooltip) return;
+    const placement: TooltipPlacement = (TOOLTIP_PLACEMENTS as readonly string[]).includes(value)
+      ? (value as TooltipPlacement)
+      : "top";
+    commitAdvancedPatch({ tooltip: { text: tooltip.text, placement } });
   }
 
   return (
@@ -549,6 +617,39 @@ export function WidgetAdvancedControls({
         </label>
 
         {isSticky && (
+          <>
+          {/* M1 — sticky mode: section (CSS, bounded) or until (runtime, sentinel id). */}
+          <label className="flex flex-col gap-1">
+            <span className="text-[11.5px] font-medium text-slate-500">
+              {t.stickyModeLabel}
+            </span>
+            <select
+              value={stickyMode}
+              onChange={(e) => handleStickyMode(e.target.value as DesignStickyMode)}
+              className="w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-[12.5px] text-slate-900 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+            >
+              {DESIGN_STICKY_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {t.stickyModes[m]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {stickyMode === "until" ? (
+            <label className="flex flex-col gap-1">
+              <span className="text-[11.5px] font-medium text-slate-500">
+                {t.stickyUntilIdLabel}
+              </span>
+              <input
+                type="text"
+                dir="ltr"
+                value={stickyUntilId}
+                onChange={(e) => handleStickyUntilId(e.target.value)}
+                placeholder="footer"
+                className="w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-[12.5px] text-slate-900 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+              />
+            </label>
+          ) : null}
           <div className="space-y-1.5">
             <span className="text-[11.5px] font-medium text-slate-500">
               {t.stickyOffsetLabel}
@@ -573,6 +674,7 @@ export function WidgetAdvancedControls({
               })}
             </div>
           </div>
+          </>
         )}
 
         <p className="text-[10.5px] leading-4 text-slate-400">{t.stickyHint}</p>
@@ -774,6 +876,43 @@ export function WidgetAdvancedControls({
         </div>
       ) : null}
 
+      {/* Tooltip Group — M1 (pure-CSS hover/focus tooltip, any widget) */}
+      <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+        <p className="text-[12px] font-bold text-slate-800 pb-1 border-b border-gray-150">
+          {t.tooltipGroupTitle}
+        </p>
+        <label className="flex flex-col gap-1">
+          <span className="text-[11.5px] font-medium text-slate-500">
+            {t.tooltipTextLabel}
+          </span>
+          <input
+            type="text"
+            value={tooltip?.text ?? ""}
+            onChange={(e) => handleTooltipText(e.target.value)}
+            className="w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-[12.5px] text-slate-900 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+          />
+        </label>
+        {tooltip ? (
+          <label className="flex flex-col gap-1">
+            <span className="text-[11.5px] font-medium text-slate-500">
+              {t.tooltipPlacementLabel}
+            </span>
+            <select
+              value={tooltip.placement}
+              onChange={(e) => handleTooltipPlacement(e.target.value)}
+              className="w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-[12.5px] text-slate-900 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+            >
+              {TOOLTIP_PLACEMENTS.map((p) => (
+                <option key={p} value={p}>
+                  {t.tooltipPlacements[p]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <p className="text-[10.5px] leading-4 text-slate-400">{t.tooltipHint}</p>
+      </div>
+
       {/* Visibility conditions Group — B3 */}
       <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
         <p className="text-[12px] font-bold text-slate-800 pb-1 border-b border-gray-150">
@@ -862,6 +1001,30 @@ export function WidgetAdvancedControls({
           </div>
         ) : null}
 
+        {/* M1.5 — day-of-week condition: visible only on the chosen weekdays. */}
+        <div className="border-t border-gray-150 pt-3">
+          <span className="text-[12.5px] text-slate-700">{t.conditionDaysLabel}</span>
+          <div className="mt-1.5 grid grid-cols-7 gap-1">
+            {DAYS_OF_WEEK.map((day) => {
+              const active = !!dayOfWeek && normalizeDaysOfWeek(dayOfWeek.days).includes(day);
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => handleToggleDay(day)}
+                  className={`rounded-md border px-1 py-1.5 text-[11px] transition-colors ${
+                    active
+                      ? "border-indigo-400 bg-indigo-50 font-medium text-indigo-700"
+                      : "border-gray-200 bg-white text-slate-600 hover:border-gray-300"
+                  }`}
+                >
+                  {t.conditionDayShort[day]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <p className="text-[10.5px] leading-4 text-slate-400">
           {t.conditionHint}
         </p>
@@ -871,6 +1034,30 @@ export function WidgetAdvancedControls({
           </p>
         ) : null}
       </div>
+
+      {/* D6 (M5 #17) — scoped custom CSS. Allowlisted declarations only; stored
+          canonical (the normaliser drops anything unsafe). Commit on blur. */}
+      <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
+        <p className="text-[12px] font-bold text-slate-800 pb-1 border-b border-gray-150">
+          {t.customCssLabel}
+        </p>
+        <textarea
+          key={widget.id}
+          dir="ltr"
+          rows={3}
+          defaultValue={widget.advanced?.customCss ?? ""}
+          onBlur={(e) => commitAdvancedPatch({ customCss: e.target.value })}
+          placeholder={t.customCssPlaceholder}
+          spellCheck={false}
+          className="w-full rounded-md border border-gray-200 bg-white px-2.5 py-1.5 font-mono text-[12px] text-slate-900 outline-none transition-colors focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+        />
+        <p className="text-[10.5px] leading-4 text-slate-400">{t.customCssHint}</p>
+      </div>
+
+      {/* M6 #22 — keyframe timeline authoring (only when the widget can animate). */}
+      {onAnimationChange ? (
+        <WidgetTimelineControl timeline={timeline} onChange={handleTimelineChange} />
+      ) : null}
     </div>
   );
 }

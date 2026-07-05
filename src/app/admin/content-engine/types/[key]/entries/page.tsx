@@ -6,9 +6,7 @@ import {
 import { getContentTypeByKey } from "@/lib/cms/content-engine";
 import { CreateEntryForm } from "@/components/admin/content-engine/CreateEntryForm";
 import { he } from "@/lib/i18n/he";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 function statusLabel(status: string) {
   if (status === "published") return he.admin.contentEngine.statusPublished;
@@ -43,6 +41,7 @@ export default async function EntriesListPage({
   params: Promise<{ key: string }>;
 }) {
   const { key } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   const input: ListContentEntriesInput = {
     siteSlug: SITE_SLUG,

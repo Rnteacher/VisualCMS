@@ -13,9 +13,7 @@ import {
   resolveMediaAssetsByIds,
 } from "@/lib/cms/media-resolve";
 import { validateReusableComponentLayoutJson } from "@/lib/content-engine/reusable-component-helpers";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 export async function GET(
   _request: Request,
@@ -26,6 +24,7 @@ export async function GET(
   },
 ) {
   const { componentId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const result = await getReusableComponentById({
     siteSlug: SITE_SLUG,
     componentId,

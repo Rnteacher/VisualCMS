@@ -8,9 +8,7 @@ import type {
   BindingFallbackPolicy,
   ContentFieldBinding,
 } from "@/lib/content-engine/types";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type CreatePageBindingBody = {
   widgetId?: unknown;
@@ -85,6 +83,7 @@ export async function GET(
   { params }: { params: Promise<{ pageId: string }> },
 ) {
   const { pageId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   // Use the enriched helper so the response includes contentTypeKey/fieldKey
   // and label strings for display in the inspector UI.
@@ -111,6 +110,7 @@ export async function POST(
   { params }: { params: Promise<{ pageId: string }> },
 ) {
   const { pageId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   let body: CreatePageBindingBody;
 
   try {

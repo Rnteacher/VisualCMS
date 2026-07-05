@@ -103,6 +103,18 @@ type Props = {
   onDuplicateWidget: () => void;
   onDeleteWidget: () => void;
   onRemoveSection: () => void;
+  /**
+   * A counter bumped by the canvas toolbar's "Advanced" action. On each change
+   * the inspector switches to its Advanced tab (index 2). Undefined/0 = no-op.
+   */
+  openAdvancedSignal?: number;
+  /**
+   * True when the selected widget has the canvas floating design toolbar (top-
+   * level widgets). The Design tab then trims the controls the toolbar already
+   * offers, keeping only advanced/precise ones. Nested widgets (no toolbar) omit
+   * this so the Design tab stays their full design surface.
+   */
+  designCompact?: boolean;
   /** Optional page-level active entry context. See WidgetPropBindingPanel. */
   activeEntryContext?: ActiveEntryContext;
   reusableComponents?: ReusableComponentMap;
@@ -146,6 +158,8 @@ export function EditorRightInspector({
   onDuplicateWidget,
   onDeleteWidget,
   onRemoveSection,
+  openAdvancedSignal,
+  designCompact,
   activeEntryContext,
   reusableComponents,
   unitSettingsPanel,
@@ -156,6 +170,13 @@ export function EditorRightInspector({
   const [activeTab, setActiveTab] = useState(0);
 
   const tabs = [tabsT.content, tabsT.design, tabsT.advanced];
+
+  // The canvas "Advanced" toolbar action bumps `openAdvancedSignal`; jump to the
+  // Advanced tab (index 2) each time it changes. Skip the initial mount (0).
+  useEffect(() => {
+    if (!openAdvancedSignal) return;
+    setActiveTab(2);
+  }, [openAdvancedSignal]);
 
   return (
     <aside className="flex w-[300px] shrink-0 flex-col overflow-hidden border-s border-gray-200 bg-white">
@@ -315,6 +336,7 @@ export function EditorRightInspector({
             onAdvancedChange={onWidgetAdvancedChange}
             onAnimationChange={onWidgetAnimationChange}
             onPresetChange={onWidgetPresetChange}
+            designCompact={designCompact}
             activeTab={activeTab}
             tabsT={tabsT}
             activeEntryContext={activeEntryContext}
@@ -354,6 +376,7 @@ function WidgetInspector({
   onAdvancedChange,
   onAnimationChange,
   onPresetChange,
+  designCompact,
   activeTab,
   tabsT,
   activeEntryContext,
@@ -370,6 +393,7 @@ function WidgetInspector({
   onAdvancedChange: (nextAdvanced: Partial<DesignAdvanced> | undefined) => void;
   onAnimationChange?: (nextAnimation: WidgetAnimation | undefined) => void;
   onPresetChange?: (nextPresetId: string | undefined) => void;
+  designCompact?: boolean;
   activeTab: number;
   tabsT: typeof he.admin.pages.detail.fullScreenEditor.inspectorTabs;
   activeEntryContext?: ActiveEntryContext;
@@ -387,6 +411,8 @@ function WidgetInspector({
         widget={match.widget}
         onStyleChange={onStyleChange}
         onPresetChange={onPresetChange}
+        onPropsChange={onChange}
+        compact={designCompact}
       />
     );
   }
@@ -627,6 +653,32 @@ function SectionInspector({
               {sectionSettingsT.anchorIdHint}
             </p>
           </div>
+
+          {/* #14 — render this section as a page-level overlay (modal / drawer). */}
+          <label className="flex flex-col gap-1">
+            <span className="text-[11.5px] font-medium text-slate-500">
+              {sectionSettingsT.overlayLabel}
+            </span>
+            <select
+              value={section.settings.overlay ?? ""}
+              onChange={(e) =>
+                onChange({
+                  overlay:
+                    e.target.value === ""
+                      ? undefined
+                      : (e.target.value as GridSectionSettings["overlay"]),
+                })
+              }
+              className={selectClass}
+            >
+              <option value="">{sectionSettingsT.overlayNone}</option>
+              <option value="modal">{sectionSettingsT.overlayModal}</option>
+              <option value="offCanvas">{sectionSettingsT.overlayOffCanvas}</option>
+            </select>
+            <p className="text-[10.5px] leading-4 text-slate-400">
+              {sectionSettingsT.overlayHint}
+            </p>
+          </label>
         </div>
       </div>
     );

@@ -91,7 +91,6 @@ const blocked: WidgetType[] = [
   "cardsGrid",
   "tabs",
   "accordion",
-  "cards",
   "dynamicField",
 ];
 check(
@@ -176,8 +175,8 @@ check(
     !NESTED_PANEL_ALLOWED_WIDGET_TYPES.includes("card" as WidgetType),
 );
 check(
-  "legacy cards widget remains registered",
-  "cards" in widgetRegistry && "cardsGrid" in widgetRegistry,
+  "cardsGrid widget is registered (legacy `cards` removed in M5 #16)",
+  "cardsGrid" in widgetRegistry,
 );
 
 if (failures > 0) {

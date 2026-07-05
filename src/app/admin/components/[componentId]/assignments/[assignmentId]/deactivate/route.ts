@@ -8,9 +8,7 @@ import {
   listSiteLayoutAssignments,
 } from "@/lib/cms/site-layout-assignments";
 import { getReusableComponentById } from "@/lib/cms/reusable-components";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type RouteContext = {
   params: Promise<{ componentId: string; assignmentId: string }>;
@@ -18,6 +16,7 @@ type RouteContext = {
 
 export async function POST(_request: Request, { params }: RouteContext) {
   const { componentId, assignmentId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const trimmedComponentId = componentId.trim();
   const trimmedAssignmentId = assignmentId.trim();
 

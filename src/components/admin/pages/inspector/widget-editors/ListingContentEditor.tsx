@@ -11,6 +11,7 @@ import {
 import { he } from "@/lib/i18n/he";
 import { Field } from "../Field";
 import { inputClass } from "../field-styles";
+import { InlineCreateContentType } from "./InlineCreateContentType";
 
 const t = he.admin.pages.detail.structuredEditor.widgetEditor.listing;
 
@@ -37,6 +38,11 @@ export function ListingContentEditor({ props, onChange }: Props) {
         />
       </Field>
       <p className="text-[10.5px] leading-4 text-zinc-400">{t.contentTypeKeyHint}</p>
+
+      {/* L1 — create a content type inline and bind to it immediately (#21). */}
+      <InlineCreateContentType
+        onCreated={(key) => onChange(setListingOption(n, { contentTypeKey: key }))}
+      />
 
       <div className="grid gap-2 md:grid-cols-3">
         <Field label={t.limitLabel}>

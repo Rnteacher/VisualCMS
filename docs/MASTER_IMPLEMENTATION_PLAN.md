@@ -7,6 +7,8 @@
 
 This plan takes the application from its current state (a working but scaffolding-UI, single-site, single-user grid CMS) to the full product vision: a Canva/Elementor/Wix-inspired visual website builder with two work arenas, a unified design-unit model, local/global insertion, direct manipulation editing, animations, conditions, dynamic content, forms, projects, and sharing — while preserving every existing architectural invariant.
 
+> **➡ Remaining work, consolidated:** for a single sorted view of *everything in this plan that hasn't landed* — grouped by what unblocks it (code-only · migration/decision-gated · 2nd-account/infra · package-gated) with the minimum-change approach and the exact two package-requiring features — see **[`REMAINING_WORK_PLAN.md`](REMAINING_WORK_PLAN.md)** (2026-06-15).
+
 ---
 
 ## Part 1 — Current State Analysis

@@ -82,14 +82,6 @@ const widgetRendererSrc = readFileSync(
   "utf8",
 );
 const globalCss = readFileSync("src/app/globals.css", "utf8");
-const ctaWidgetSrc = readFileSync(
-  "src/lib/grid-cms/renderer/widgets/CtaWidget.tsx",
-  "utf8",
-);
-const cardsWidgetSrc = readFileSync(
-  "src/lib/grid-cms/renderer/widgets/CardsWidget.tsx",
-  "utf8",
-);
 const faqWidgetSrc = readFileSync(
   "src/lib/grid-cms/renderer/widgets/FaqWidget.tsx",
   "utf8",
@@ -296,7 +288,15 @@ for (const forbidden of [
 check("selected color value is displayed", designSrc.includes("selectedValue"));
 check("clear/reset action exists", designSrc.includes("t.clear"));
 check("design controls write through style callback", designSrc.includes("onStyleChange({"));
-check("design controls do not inspect or write widget props", !designSrc.includes("widget.props"));
+// Phase D2 — the design surface may now edit widget.props, but ONLY through the
+// curated allowlist registry + the undoable props channel. It must not write raw
+// CSS/className (those forbidden tokens are asserted separately above).
+check("widget-specific props go through the curated registry",
+  designSrc.includes("getWidgetDesignProps") &&
+  designSrc.includes("buildSelectPropPatch") &&
+  designSrc.includes("buildTogglePropPatch"));
+check("widget-specific props write through the props callback",
+  designSrc.includes("onPropsChange(") && designSrc.includes("onPropsChange?:"));
 
 // 6. Gating exposes meaningful controls.
 {
@@ -315,8 +315,33 @@ check("design controls do not inspect or write widget props", !designSrc.include
   const spacer = getWidgetDesignControlAvailability("spacer");
   check("spacer exposes no meaningless controls", !spacer.colors && !spacer.box && !spacer.horizontal);
 
-  const embed = getWidgetDesignControlAvailability("embed");
-  check("embed exposes no meaningless controls", !embed.colors && !embed.box && !embed.horizontal);
+  // Phase D — legacy `form` stays uncovered (superseded by Form v2).
+  const form = getWidgetDesignControlAvailability("form");
+  check("legacy form stays uncovered (Form v2 replaces it)", !form.colors && !form.box && !form.horizontal);
+
+  // Phase D — media/interactive widgets now expose generic box style (bg/border/
+  // radius/shadow) but NOT text style (they paint their own text colours).
+  for (const type of [
+    "video",
+    "embed",
+    "map",
+    "shape",
+    "chart",
+    "countdown",
+    "alert",
+    "pricing",
+    "listing",
+    "progress",
+    "rating",
+    "imageCompare",
+    "flipCard",
+    "carousel",
+    "frame",
+  ] as const) {
+    const a = getWidgetDesignControlAvailability(type);
+    check(`${type} now exposes generic box style`, a.box && a.colors);
+    check(`${type} does not expose text style`, !a.text);
+  }
 
   const tabs = getWidgetDesignControlAvailability("tabs");
   check("container host exposes box controls", tabs.box && !tabs.text);
@@ -362,33 +387,6 @@ check("design controls do not inspect or write widget props", !designSrc.include
   check("button public HTML includes border", buttonHtml.includes("border-width:2px") && buttonHtml.includes("border-color:#abcdef"));
   check("button public HTML includes box shadow", buttonHtml.includes("box-shadow:2px 4px 12px 0px rgba(0, 0, 0, 0.3)"));
 
-  const cta: WidgetInstance = {
-    id: "cta-qa",
-    type: "cta",
-    props: { heading: "CTA", body: "Body", buttonLabel: "Go", buttonHref: "#", align: "center" },
-    style: { color: { text: { kind: "custom", hex: "#225577" } } },
-  };
-  const ctaHtml = renderToStaticMarkup(
-    React.createElement(WidgetRenderer, { widget: cta }),
-  );
-  check("cta public text inherits widget color variable", ctaHtml.includes("var(--cms-widget-text-color"));
-
-  const cards: WidgetInstance = {
-    id: "cards-qa",
-    type: "cards",
-    props: {
-      title: "Cards",
-      intro: "Intro",
-      columns: 3,
-      items: [{ title: "Card title", text: "Card text", linkLabel: "Read" }],
-    },
-    style: { color: { text: { kind: "custom", hex: "#225577" } } },
-  };
-  const cardsHtml = renderToStaticMarkup(
-    React.createElement(WidgetRenderer, { widget: cards }),
-  );
-  check("cards public text inherits widget color variable", cardsHtml.includes("var(--cms-widget-text-color"));
-
   const faq: WidgetInstance = {
     id: "faq-qa",
     type: "faq",
@@ -403,6 +401,29 @@ check("design controls do not inspect or write widget props", !designSrc.include
     React.createElement(WidgetRenderer, { widget: faq }),
   );
   check("faq public text inherits widget color variable", faqHtml.includes("cms-widget-text-color"));
+
+  // Phase D — box style reaches the newly-covered media/interactive widgets. The
+  // wrapper is applied uniformly by WidgetRenderer, so a video (which had NO design
+  // controls before) now renders a bordered/rounded wrapper around its element.
+  for (const type of ["video", "embed", "alert", "pricing", "map", "frame"] as const) {
+    const styled: WidgetInstance = {
+      ...createDefaultWidget(type),
+      style: {
+        background: { color: { kind: "custom", hex: "#101820" } },
+        border: { width: 2, style: "solid", color: { kind: "custom", hex: "#33ccff" }, radius: 16 },
+        shadow: { enabled: true, offsetX: 0, offsetY: 6, blur: 18, spread: 0, opacity: 30, color: { kind: "custom", hex: "#000000" } },
+      },
+    };
+    const html = renderToStaticMarkup(
+      React.createElement(WidgetRenderer, { widget: styled }),
+    );
+    check(
+      `${type} box style reaches its wrapper`,
+      html.includes("--cms-widget-background-color:#101820") &&
+        html.includes("border-color:#33ccff") &&
+        html.includes("border-radius:16px"),
+    );
+  }
 
   const legacy: WidgetInstance = {
     id: "legacy-qa",
@@ -433,8 +454,6 @@ check("public renderer still uses style class helper", widgetRendererSrc.include
 check("public renderer overlays the preset under widget style", widgetRendererSrc.includes("mergePresetStyle(preset?.style, widget.style)"));
 check("themed button reads widget background variable", globalCss.includes("--cms-widget-background-color"));
 check("themed button reads widget text variable", globalCss.includes("--cms-widget-text-color"));
-check("cta inner text uses widget text variable", ctaWidgetSrc.includes("--cms-widget-text-color"));
-check("cards inner text uses widget text variable", cardsWidgetSrc.includes("--cms-widget-text-color"));
 check("faq inner text uses widget text variable", faqWidgetSrc.includes("--cms-widget-text-color"));
 check("nav inner text uses widget text variable", navWidgetSrc.includes("--cms-widget-text-color"));
 check("anchor menu inner text uses widget text variable", anchorMenuWidgetSrc.includes("--cms-widget-text-color"));

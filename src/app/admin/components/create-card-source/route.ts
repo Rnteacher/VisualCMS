@@ -38,9 +38,7 @@ import { createDefaultCardSections } from "@/lib/grid-cms/defaults";
 import { findDisallowedCardSourceEdges } from "@/lib/grid-cms/containment-policy";
 import { he } from "@/lib/i18n/he";
 import type { GridSection } from "@/lib/grid-cms/schema";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type CreateCardSourceBody = {
   /** Optional layout for Part G conversion; omitted for Part F default create. */
@@ -50,6 +48,7 @@ type CreateCardSourceBody = {
 };
 
 export async function POST(request: Request) {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   let body: CreateCardSourceBody = {};
   if (request.headers.get("content-type")?.includes("application/json")) {
     try {

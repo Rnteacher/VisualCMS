@@ -214,20 +214,11 @@ function simulateSidebarPalette({
   check("hero has legacy hint", typeof widgetLegacyHints.hero === "string" && widgetLegacyHints.hero.length > 0);
   check("cta has legacy hint", typeof widgetLegacyHints.cta === "string" && widgetLegacyHints.cta.length > 0);
   check("legacy badge text exists", typeof widgetPaletteBadges.legacy === "string" && widgetPaletteBadges.legacy.length > 0);
-  check("legacy badge is rendered from the compact badge map", sidebarSrc.includes("(widgetPaletteBadges as Record<string, string>).legacy"));
+  // Legacy widgets (hero/cta/cards) fully removed (M5 #16) — no per-tile legacy badge is rendered.
   check("non-legacy category badges are not rendered on every tile", !sidebarSrc.includes("? \"legacy\" : group.id"));
 }
 
-// 14. cardsGrid is not confused with legacy cards
-{
-  const cardsDesc = widgetDescriptions.cards;
-  const cardsGridDesc = widgetDescriptions.cardsGrid;
-  check("cards description is distinct from cardsGrid description", (cardsDesc as string) !== (cardsGridDesc as string));
-  
-  const legacyKeyword = widgetSearchKeywords.cards.find(k => k.includes("\u05d9\u05e9\u05d2")) || "\u05d9\u05e9\u05df";
-  const { filteredWidgets: searchLegacy } = simulateSidebarPalette({ search: legacyKeyword });
-  check("searching for legacy keyword matches legacy cards but not cardsGrid", searchLegacy.some(w => w.type === "cards") && !searchLegacy.some(w => w.type === "cardsGrid"));
-}
+// 14. (removed) legacy `cards` widget fully removed in M5 #16.
 
 // 15. componentInstance is not in the normal widget palette
 {
@@ -244,19 +235,20 @@ function simulateSidebarPalette({
 // 17. Widget count guard (W1: shape → 33; W2: chart → 34, countdown → 35, carousel → 36; W1: frame → 37; W2: alert → 38, pricing → 39; F1: form → 40; H3: listing → 41; W2: progress → 42, rating → 43, imageCompare → 44, flipCard → 45).
 {
   const registryKeysCount = Object.keys(widgetRegistry).length;
-  check("widgetRegistry contains exactly 45 widgets", registryKeysCount === 45);
+  // M5 #16 removed 3 legacy widgets (hero/cta/cards): 45 → 42.
+  check("widgetRegistry contains exactly 42 widgets", registryKeysCount === 42);
 }
 
 // 18. No schema changes
 {
   const schemaSrc = readFileSync("src/lib/grid-cms/schema.ts", "utf8");
-  check("schema.ts defines 32 widgets in union", schemaSrc.includes('| "hero"') && schemaSrc.includes('| "anchorMenu"'));
+  check("schema.ts defines the widget-type union", schemaSrc.includes('| "richText"') && schemaSrc.includes('| "anchorMenu"'));
 }
 
 // 19. No public renderer changes
 {
   const rendererSrc = readFileSync("src/lib/grid-cms/renderer/WidgetRenderer.tsx", "utf8");
-  check("WidgetRenderer handles all 32 widgets without changes", rendererSrc.includes('case "hero":') && rendererSrc.includes('case "anchorMenu":'));
+  check("WidgetRenderer dispatches the widget union", rendererSrc.includes('case "richText":') && rendererSrc.includes('case "anchorMenu":'));
 }
 
 // 20. No package/migration changes

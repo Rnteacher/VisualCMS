@@ -28,9 +28,54 @@ export type WidgetPreset = {
 };
 
 /**
- * Curated presets per widget type. Only widgets whose visual reads through the
- * wrapper box (heading/text/image) carry presets in this foundation pass; more
- * widgets (and propPatch-style decorative presets) are a later W3 pass.
+ * Shared wrapper-box presets (token-only — no skin class, no new CSS, no new
+ * he labels). Every preset reads through the widget wrapper, so the SAME curated
+ * box treatment is safe across any widget type; the W3 rollout applies these to
+ * the remaining widgets whose visual benefits from a card/boxed/framed surface.
+ */
+const CARD_PRESET: WidgetPreset = {
+  id: "card",
+  labelKey: "card",
+  style: {
+    background: { colorToken: "surface" },
+    spacing: { padding: "md" },
+    border: { radius: "lg" },
+    shadow: "sm",
+  },
+};
+const BOXED_PRESET: WidgetPreset = {
+  id: "boxed",
+  labelKey: "boxed",
+  style: {
+    background: { colorToken: "surface" },
+    spacing: { padding: "md" },
+    border: { radius: "md" },
+  },
+};
+const SHADOW_PRESET: WidgetPreset = {
+  id: "shadow",
+  labelKey: "shadow",
+  style: { shadow: "lg", border: { radius: "md" } },
+};
+const FRAMED_PRESET: WidgetPreset = {
+  id: "framed",
+  labelKey: "framed",
+  style: {
+    border: { width: "md", style: "solid", colorToken: "border", radius: "md" },
+    spacing: { padding: "sm" },
+    background: { colorToken: "surface" },
+  },
+};
+const ROUNDED_PRESET: WidgetPreset = {
+  id: "rounded",
+  labelKey: "rounded",
+  style: { border: { radius: "lg" } },
+};
+
+/**
+ * Curated presets per widget type. The foundation pass covered heading/text/
+ * image (+ richText/icon/stats); the W3 rollout below extends token-only wrapper
+ * presets to the remaining wrapper-box widgets, reusing the same labelKeys.
  */
 export const WIDGET_PRESETS: Partial<Record<WidgetType, readonly WidgetPreset[]>> = {
   heading: [
@@ -112,6 +157,22 @@ export const WIDGET_PRESETS: Partial<Record<WidgetType, readonly WidgetPreset[]>
       style: { background: { colorToken: "surface" }, spacing: { padding: "md" }, border: { radius: "md" } },
     },
   ],
+
+  // W3 rollout — token-only wrapper presets on the remaining wrapper-box widgets.
+  video: [ROUNDED_PRESET, SHADOW_PRESET, FRAMED_PRESET],
+  embed: [CARD_PRESET, FRAMED_PRESET],
+  gallery: [ROUNDED_PRESET, SHADOW_PRESET],
+  table: [CARD_PRESET, BOXED_PRESET],
+  list: [CARD_PRESET, BOXED_PRESET],
+  testimonial: [CARD_PRESET, FRAMED_PRESET],
+  pricing: [CARD_PRESET, SHADOW_PRESET, FRAMED_PRESET],
+  map: [ROUNDED_PRESET, FRAMED_PRESET, SHADOW_PRESET],
+  socialLinks: [BOXED_PRESET],
+  logoStrip: [CARD_PRESET, BOXED_PRESET],
+  featureList: [CARD_PRESET, BOXED_PRESET],
+  faq: [CARD_PRESET, BOXED_PRESET],
+  countdown: [CARD_PRESET, BOXED_PRESET],
+  timeline: [CARD_PRESET],
 };
 
 /** All presets declared for a widget type (possibly empty). */

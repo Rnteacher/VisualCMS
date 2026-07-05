@@ -23,7 +23,7 @@ import {
   listContentFieldValuesForEntry,
 } from "@/lib/cms/content-entries";
 import { resolveMediaAssetsByIds } from "@/lib/cms/media-resolve";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActivePublicSiteSlug } from "@/lib/cms/active-public-project";
 import type { MediaAsset } from "@/lib/media/media-assets";
 import {
   applyListingDataToLayout,
@@ -91,7 +91,7 @@ export async function resolveListingDataForLayout(
   const ids = collectListingWidgetIds(layout);
   if (ids.length === 0) return layout;
 
-  const siteSlug = getActiveProjectSlug();
+  const siteSlug = await getActivePublicSiteSlug();
   const dataByWidgetId: Record<string, ListingWidgetData> = {};
 
   for (const widgetId of ids) {

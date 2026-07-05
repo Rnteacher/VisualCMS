@@ -1,5 +1,5 @@
 import { updateSiteHeaderBehavior } from "@/lib/cms/site-theme-actions";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type HeaderBehaviorUpdateBody = {
   headerBehavior?: unknown;
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateSiteHeaderBehavior({
-    siteSlug: getActiveProjectSlug(),
+    siteSlug: (await getActiveAdminSiteSlug()),
     headerBehavior: body.headerBehavior,
   });
 

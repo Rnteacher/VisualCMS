@@ -7,11 +7,10 @@
  */
 
 import { he } from "@/lib/i18n/he";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 import { getActiveSiteBySlug } from "@/lib/cms/site";
 import { listFormSubmissionsForSite } from "@/lib/cms/form-submissions";
 
-const SITE_SLUG = getActiveProjectSlug();
 const t = he.admin.formSubmissions;
 
 function formatDate(iso: string): string {
@@ -26,6 +25,7 @@ function formatDate(iso: string): string {
 }
 
 export default async function FormSubmissionsPage() {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const site = await getActiveSiteBySlug(SITE_SLUG);
   const result = site
     ? await listFormSubmissionsForSite(site.id)
@@ -37,7 +37,25 @@ export default async function FormSubmissionsPage() {
       <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
         {he.admin.nav.content}
       </p>
-      <h1 className="mt-1 text-2xl font-bold text-zinc-900">{t.title}</h1>
+      <div className="mt-1 flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-zinc-900">{t.title}</h1>
+        <div className="flex shrink-0 items-center gap-2">
+          <a
+            href="/admin/forms/notify-rules"
+            className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+          >
+            {t.manageRules}
+          </a>
+          {submissions.length > 0 ? (
+            <a
+              href="/admin/forms/submissions/export"
+              className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              {t.exportCsv}
+            </a>
+          ) : null}
+        </div>
+      </div>
       <p className="mt-2 text-sm text-zinc-500">{t.description}</p>
 
       {submissions.length === 0 ? (
@@ -55,7 +73,15 @@ export default async function FormSubmissionsPage() {
                   <span className="text-sm font-semibold text-zinc-800">
                     {s.submitter_name || s.submitter_email || t.anonymous}
                   </span>
-                  <time className="text-xs text-zinc-400">{formatDate(s.created_at)}</time>
+                  <div className="flex items-center gap-3">
+                    <a
+                      href={`/admin/forms/submissions/${s.id}/pdf`}
+                      className="rounded border border-zinc-300 px-2 py-0.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-50"
+                    >
+                      {t.exportPdf}
+                    </a>
+                    <time className="text-xs text-zinc-400">{formatDate(s.created_at)}</time>
+                  </div>
                 </div>
 
                 <dl className="mt-3 grid gap-1.5">

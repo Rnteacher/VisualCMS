@@ -9,14 +9,14 @@
 import type { MetadataRoute } from "next";
 import { getSiteBaseUrl } from "@/lib/site/site-url";
 import { buildSitemapEntries } from "@/lib/site/sitemap-builder";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActivePublicSiteSlug } from "@/lib/cms/active-public-project";
 import { listPublicContentPaths, listPublicPagePaths } from "@/lib/cms/sitemap-data";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = getSiteBaseUrl();
-  const siteSlug = getActiveProjectSlug();
+  const siteSlug = await getActivePublicSiteSlug();
   const [pagePaths, contentPaths] = await Promise.all([
     listPublicPagePaths(siteSlug),
     listPublicContentPaths(siteSlug),

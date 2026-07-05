@@ -62,24 +62,20 @@ function gType(g: DesignGradient | undefined): DesignGradientType {
 }
 
 const WIDGET_TYPES: WidgetType[] = [
-  "hero",
   "richText",
   "image",
   "video",
   "embed",
-  "cta",
   "divider",
   "spacer",
   "icon",
 ];
 
 const WIDGET_LABELS: Record<WidgetType, string> = {
-  hero: he.admin.pages.detail.structuredEditor.widgetLabels.hero,
   richText: he.admin.pages.detail.structuredEditor.widgetLabels.richText,
   image: he.admin.pages.detail.structuredEditor.widgetLabels.image,
   video: he.admin.pages.detail.structuredEditor.widgetLabels.video,
   embed: he.admin.pages.detail.structuredEditor.widgetLabels.embed,
-  cta: he.admin.pages.detail.structuredEditor.widgetLabels.cta,
   heading: he.admin.pages.detail.structuredEditor.widgetLabels.heading,
   text: he.admin.pages.detail.structuredEditor.widgetLabels.text,
   button: he.admin.pages.detail.structuredEditor.widgetLabels.button,
@@ -88,7 +84,6 @@ const WIDGET_LABELS: Record<WidgetType, string> = {
   icon: he.admin.pages.detail.structuredEditor.widgetLabels.icon,
   dynamicField: he.admin.pages.detail.structuredEditor.widgetLabels.dynamicField,
   nav: he.admin.pages.detail.structuredEditor.widgetLabels.nav,
-  cards: he.admin.pages.detail.structuredEditor.widgetLabels.cards,
   cardsGrid: he.admin.pages.detail.structuredEditor.widgetLabels.cardsGrid,
   componentInstance: he.admin.pages.detail.structuredEditor.widgetLabels.componentInstance,
   tabs: he.admin.pages.detail.structuredEditor.widgetLabels.tabs,
@@ -119,6 +114,8 @@ const WIDGET_LABELS: Record<WidgetType, string> = {
   flipCard: he.admin.pages.detail.structuredEditor.widgetLabels.flipCard,
   carousel: he.admin.pages.detail.structuredEditor.widgetLabels.carousel,
   frame: he.admin.pages.detail.structuredEditor.widgetLabels.frame,
+  formContainer: he.admin.pages.detail.structuredEditor.widgetLabels.formContainer,
+  formField: he.admin.pages.detail.structuredEditor.widgetLabels.formField,
 };
 
 const MAX_WIDTH_OPTIONS: GridSectionSettings["maxWidth"][] = [

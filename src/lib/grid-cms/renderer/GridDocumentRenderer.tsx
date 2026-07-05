@@ -37,6 +37,7 @@ import {
 } from "@/lib/grid-cms/document-model";
 import { GridPageRenderer } from "./GridPageRenderer";
 import { RuntimeScripts } from "./RuntimeScripts";
+import { getGridDensity } from "../grid-density";
 
 export function GridDocumentRenderer({
   document,
@@ -59,6 +60,8 @@ export function GridDocumentRenderer({
   // M2: a non-default splitParallel ratio drives the grid columns via a CSS var
   // (inert until the runtime activates the 2-column layout; CSS falls back to 1fr 1fr).
   const splitCols = getSplitColumnsValue(doc);
+  // C1b (#18): the document's grid density (12 base / 24 dense) for the top-level grid.
+  const density = getGridDensity(doc);
 
   if (allSections.length === 0) return null;
 
@@ -97,6 +100,7 @@ export function GridDocumentRenderer({
             reusableComponents={reusableComponents}
             suppressRuntimeScripts
             pageId={pageId}
+            density={density}
           />
         </section>
       ))}

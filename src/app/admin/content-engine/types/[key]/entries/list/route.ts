@@ -15,9 +15,7 @@
 
 import { listContentEntries } from "@/lib/cms/content-entries";
 import type { ContentEntry } from "@/lib/content-engine/types";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 function toSafeEntry(entry: ContentEntry) {
   return {
@@ -33,6 +31,7 @@ export async function GET(
   { params }: { params: Promise<{ key: string }> },
 ) {
   const { key } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   const result = await listContentEntries({
     siteSlug: SITE_SLUG,

@@ -20,15 +20,14 @@ import {
   listSectionPatterns,
 } from "@/lib/cms/section-patterns";
 import type { GridSection } from "@/lib/grid-cms/schema";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 // ---------------------------------------------------------------------------
 // POST /admin/section-patterns
 // ---------------------------------------------------------------------------
 
 export async function POST(request: NextRequest) {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   let body: unknown;
   try {
     body = await request.json();
@@ -94,6 +93,7 @@ export async function POST(request: NextRequest) {
 // ---------------------------------------------------------------------------
 
 export async function GET(request: NextRequest) {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const { searchParams } = new URL(request.url);
   const category = searchParams.get("category") ?? undefined;
 

@@ -105,7 +105,6 @@ console.log("cardsgrid-widgets assertions");
 // --- Schema / registry / defaults -----------------------------------------
 {
   check("cardsGrid exists in widgetRegistry", "cardsGrid" in widgetRegistry);
-  check("legacy cards still exists in widgetRegistry", "cards" in widgetRegistry);
   check("container helper recognizes cardsGrid", isContainerWidgetType("cardsGrid"));
   check("policy recognizes cardsGrid as a container", isPolicyContainerWidgetType("cardsGrid"));
 
@@ -339,9 +338,7 @@ console.log("cardsgrid-widgets assertions");
   check("cta profile excludes CardsGrid", !cta.allowedWidgetTypes.includes("cardsGrid"));
   check("header profile excludes CardsGrid", !header.allowedWidgetTypes.includes("cardsGrid"));
   check("footer profile excludes CardsGrid", !footer.allowedWidgetTypes.includes("cardsGrid"));
-  check("legacy cards widget remains registered", "cards" in widgetRegistry);
-  const legacyCardsSrc = readFileSync("src/lib/grid-cms/renderer/widgets/CardsWidget.tsx", "utf8");
-  check("legacy CardsWidget source does not become CardsGrid renderer", !legacyCardsSrc.includes("cardsGrid"));
+  // Legacy `cards` widget fully removed (M5 #16).
 }
 
 // --- Containment extraction ------------------------------------------------

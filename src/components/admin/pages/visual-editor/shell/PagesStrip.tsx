@@ -9,8 +9,9 @@
  * a single-canvas page shows just the add button + one chip.
  */
 
-import { CANVAS_ENTRANCES, DOCUMENT_BACKGROUND_TRANSITIONS, FLOW_MODES, SPLIT_RATIOS, type CanvasEntrance, type CanvasEntranceTrigger, type CanvasSettings, type DocumentBackgroundTransition, type FlowMode } from "@/lib/grid-cms/document-model";
+import { CANVAS_ENTRANCES, DOCUMENT_BACKGROUND_TRANSITIONS, FLOW_MODES, type CanvasEntrance, type CanvasEntranceTrigger, type CanvasSettings, type DocumentBackgroundTransition, type FlowMode } from "@/lib/grid-cms/document-model";
 import { he } from "@/lib/i18n/he";
+import { SplitRatioControl } from "./SplitRatioControl";
 
 type CanvasChip = {
   id: string;
@@ -37,6 +38,9 @@ type Props = {
   onBackgroundTransition: (value: "none" | DocumentBackgroundTransition) => void;
   splitRatio: number;
   onSplitRatio: (ratio: number) => void;
+  /** C1b (#18): the document grid density (12 base / 24 dense) + its toggle. */
+  gridDensity: 12 | 24;
+  onGridDensity: (target: 12 | 24) => void;
   onSettings: (patch: Partial<CanvasSettings>) => void;
 };
 
@@ -56,6 +60,8 @@ export function PagesStrip({
   onBackgroundTransition,
   splitRatio,
   onSplitRatio,
+  gridDensity,
+  onGridDensity,
   onSettings,
 }: Props) {
   const multi = canvases.length > 1;
@@ -300,21 +306,23 @@ export function PagesStrip({
           </label>
           {/* M2 — split ratio (left:right column %), only for splitParallel. */}
           {flowMode === "splitParallel" ? (
-            <label className="flex items-center gap-1.5 text-[11px] text-zinc-600">
-              {t.splitRatio}
-              <select
-                value={String(splitRatio)}
-                onChange={(e) => onSplitRatio(Number(e.target.value))}
-                className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] text-zinc-800"
-              >
-                {SPLIT_RATIOS.map((r) => (
-                  <option key={r} value={r}>
-                    {`${r}:${100 - r}`}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="flex items-center gap-1.5 text-[11px] text-zinc-600">
+              <span>{t.splitRatio}</span>
+              <SplitRatioControl value={splitRatio} onChange={onSplitRatio} />
+            </div>
           ) : null}
+          {/* C1b (#18) — grid density toggle (12 base / 24 fine). */}
+          <label className="flex items-center gap-1.5 text-[11px] text-zinc-600">
+            {t.gridDensity}
+            <select
+              value={String(gridDensity)}
+              onChange={(e) => onGridDensity(e.target.value === "24" ? 24 : 12)}
+              className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] text-zinc-800"
+            >
+              <option value="12">{t.gridDensity12}</option>
+              <option value="24">{t.gridDensity24}</option>
+            </select>
+          </label>
         </div>
       ) : null}
     </div>

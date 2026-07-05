@@ -24,6 +24,29 @@ import type {
 } from "@/lib/grid-cms/schema";
 import { WidgetRenderer } from "@/lib/grid-cms/renderer/WidgetRenderer";
 import {
+  applyInlineTextToSection,
+  getInlineTextField,
+  getInlineTextPresentation,
+  getInlineTextValue,
+  isInlineTextEditable,
+} from "@/lib/grid-cms/editor-inline-text";
+import { InlineTextEditable } from "./InlineTextEditable";
+import {
+  duplicateWidgetInSection,
+  getWidgetToolbarActions,
+  removeWidgetFromSection,
+} from "@/lib/grid-cms/editor-widget-ops";
+import { WidgetFloatingToolbar } from "./WidgetFloatingToolbar";
+import { WidgetContextMenu } from "./WidgetContextMenu";
+import type { ContextMenuAction } from "@/lib/grid-cms/editor-context-menu";
+import {
+  isWidgetOverlay,
+  setWidgetOverlay,
+  nudgeWidgetZIndexInSection,
+} from "@/lib/grid-cms/editor-overlay-ops";
+import { insertImageWidgetIntoSection, pickImageFile } from "@/lib/grid-cms/editor-image-drop";
+import { colsForBreakpoint } from "@/lib/grid-cms/grid-density";
+import {
   getWidgetInlineStyle,
   getWidgetSpacingStyle,
   getWidgetStyleClassName,
@@ -51,18 +74,15 @@ import {
 import { isWidgetHiddenOnBreakpoint } from "@/lib/grid-cms/widget-advanced";
 import { widgetRegistry } from "@/lib/grid-cms/widgets";
 import { pointToGridCell } from "@/lib/grid-cms/editor-drop";
-import type { WidgetDropCell } from "@/lib/grid-cms/editor-utils";
+import type { WidgetDropCell, WidgetPartialProps } from "@/lib/grid-cms/editor-utils";
+import type { DesignStyle } from "@/lib/grid-cms/design-style";
+import { MediaAssetPickerModal } from "@/components/admin/media/MediaAssetPickerModal";
 import { he } from "@/lib/i18n/he";
 
 // ---------------------------------------------------------------------------
 // Breakpoint constants
 // ---------------------------------------------------------------------------
 
-const BREAKPOINT_COLS: Record<BreakpointName, number> = {
-  desktop: 12,
-  tablet: 8,
-  mobile: 4,
-};
 
 /** Device frame width per breakpoint; null = no device frame, fill available width. */
 const BREAKPOINT_MAX_WIDTH_PX: Record<BreakpointName, number | null> = {
@@ -137,11 +157,6 @@ function buildEditorMediaAssetsForWidget(
   const props = widget.props;
   const mediaAssets: MediaAssetMap = {};
 
-  if (widget.type === "hero" && "backgroundMediaAssetId" in props) {
-    const assetId = props.backgroundMediaAssetId;
-    if (assetId) mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
-  }
-
   if (widget.type === "image" && "mediaAssetId" in props) {
     const assetId = props.mediaAssetId;
     if (assetId) mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
@@ -150,16 +165,6 @@ function buildEditorMediaAssetsForWidget(
   if (widget.type === "video" && "posterMediaAssetId" in props) {
     const assetId = props.posterMediaAssetId;
     if (assetId) mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
-  }
-
-  if (widget.type === "cards" && "items" in props && Array.isArray(props.items)) {
-    for (const item of props.items) {
-      if (!item || typeof item !== "object") continue;
-      const assetId = (item as { mediaAssetId?: unknown }).mediaAssetId;
-      if (typeof assetId === "string" && assetId) {
-        mediaAssets[assetId] = buildEditorThumbnailAsset(assetId);
-      }
-    }
   }
 
   if (widget.type === "gallery" && "items" in props && Array.isArray(props.items)) {
@@ -265,25 +270,6 @@ function resolveEditorLayouts(section: GridSection): {
 function getEditorPlaceholderType(widget: WidgetInstance) {
   const props = widget.props;
 
-  if (widget.type === "hero") {
-    if (
-      !("heading" in props) ||
-      !("subheading" in props) ||
-      !("ctaLabel" in props) ||
-      !("backgroundImageUrl" in props)
-    ) {
-      return null;
-    }
-
-    return props.heading.trim() ||
-      props.subheading.trim() ||
-      props.ctaLabel.trim() ||
-      props.backgroundImageUrl ||
-      props.backgroundMediaAssetId
-      ? null
-      : widget.type;
-  }
-
   if (widget.type === "richText") {
     // v2: structured blocks OR legacy html counts as content.
     const hasBlocks = Array.isArray((props as { blocks?: unknown[] }).blocks) && (props as { blocks?: unknown[] }).blocks!.length > 0;
@@ -294,22 +280,6 @@ function getEditorPlaceholderType(widget: WidgetInstance) {
   if (widget.type === "image") {
     const imageProps = props as ImageWidgetProps;
     return imageProps.src.trim() || imageProps.mediaAssetId ? null : widget.type;
-  }
-
-  if (widget.type === "cta") {
-    if (
-      !("heading" in props) ||
-      !("body" in props) ||
-      !("buttonLabel" in props)
-    ) {
-      return null;
-    }
-
-    return props.heading.trim() ||
-      props.body.trim() ||
-      props.buttonLabel.trim()
-      ? null
-      : widget.type;
   }
 
   if (widget.type === "heading") {
@@ -393,6 +363,8 @@ type Props = {
   section: GridSection;
   sectionIndex: number;
   activeBreakpoint: BreakpointName;
+  /** C1b (#18): the page grid density (12 base / 24 dense). Default 12. */
+  density?: 12 | 24;
   /**
    * X7C — editor canvas frame overrides resolved from the design-unit profile.
    * When omitted, the section editor falls back to its internal per-breakpoint
@@ -403,6 +375,21 @@ type Props = {
   frameMinHeightPx?: number;
   selectedWidgetId?: string | null;
   onSelectWidget?: (widgetId: string) => void;
+  /**
+   * Discrete, undoable duplicate/delete of a specific widget (canvas toolbar /
+   * context menu). Preferred over the local section-transform path: these are
+   * their OWN undo steps (not coalesced with drags) and set selection correctly.
+   * Falls back to the section-local transform when not provided.
+   */
+  onDuplicateWidget?: (widgetId: string) => void;
+  onDeleteWidget?: (widgetId: string) => void;
+  /** Opens the right inspector on the Advanced tab for a widget (toolbar action). */
+  onOpenAdvanced?: (widgetId: string) => void;
+  /** Discrete, undoable props update for a specific widget (on-canvas editing). */
+  onUpdateWidgetProps?: (widgetId: string, props: WidgetPartialProps) => void;
+  /** Discrete, undoable style / preset updates (contextual design toolbar). */
+  onUpdateWidgetStyle?: (widgetId: string, style: Partial<DesignStyle> | undefined) => void;
+  onUpdateWidgetPreset?: (widgetId: string, presetId: string | undefined) => void;
   selectedSectionId?: string | null;
   onSelectSection?: (sectionId: string) => void;
   onSectionChange: (nextSection: GridSection) => void;
@@ -424,11 +411,18 @@ export function GridVisualSectionEditor({
   section,
   sectionIndex,
   activeBreakpoint,
+  density = 12,
   frameMaxWidthPx,
   showDeviceFrame: showDeviceFrameProp,
   frameMinHeightPx,
   selectedWidgetId,
   onSelectWidget,
+  onDuplicateWidget,
+  onDeleteWidget,
+  onOpenAdvanced,
+  onUpdateWidgetProps,
+  onUpdateWidgetStyle,
+  onUpdateWidgetPreset,
   selectedSectionId,
   onSelectSection,
   onSectionChange,
@@ -444,12 +438,98 @@ export function GridVisualSectionEditor({
   const [renderedRglWidth, setRenderedRglWidth] = useState<number | null>(null);
   const [debugEnabled, setDebugEnabled] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  // E5 — id of the widget currently being inline-text-edited on the canvas.
+  const [inlineEditWidgetId, setInlineEditWidgetId] = useState<string | null>(null);
+  // Phase B — id of the image widget whose media is being (re)picked on-canvas.
+  const [mediaPickWidgetId, setMediaPickWidgetId] = useState<string | null>(null);
+
+  // Commit an on-canvas inline text edit: sanitise + apply via the pure core,
+  // emitting a section change only when the value actually changed.
+  const commitInlineText = (widgetId: string, raw: string) => {
+    setInlineEditWidgetId(null);
+    const next = applyInlineTextToSection(section, widgetId, raw);
+    if (next !== section) onSectionChange(next);
+  };
+
+  // Floating-toolbar / context-menu actions. Prefer the DISCRETE, page-level
+  // callbacks (own undo step, correct selection, immediate delete). Only when a
+  // caller does not supply them do we fall back to the section-local transform
+  // (which coalesces into the canvas-layout history and can't select the copy).
+  const duplicateWidget = (widgetId: string) => {
+    if (onDuplicateWidget) {
+      onDuplicateWidget(widgetId);
+      return;
+    }
+    const res = duplicateWidgetInSection(section, widgetId);
+    if (!res) return;
+    onSectionChange(res.section);
+    onSelectWidget?.(res.newWidgetId);
+  };
+  const deleteWidget = (widgetId: string) => {
+    if (onDeleteWidget) {
+      onDeleteWidget(widgetId);
+      return;
+    }
+    const next = removeWidgetFromSection(section, widgetId);
+    if (next !== section) onSectionChange(next);
+  };
+
+  // E5 image drop — upload status feedback.
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState(false);
+
+  // E5 canvas context menu — open at the cursor for a right-clicked widget.
+  const [contextMenu, setContextMenu] = useState<{
+    widgetId: string;
+    widgetType: string;
+    isOverlay: boolean;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  // C2 overlay authoring + z-order, applied section-locally via onSectionChange.
+  const toggleOverlay = (widgetId: string, overlay: boolean) => {
+    const next = setWidgetOverlay(section, widgetId, overlay);
+    if (next !== section) onSectionChange(next);
+  };
+  const nudgeZ = (widgetId: string, delta: number) => {
+    const next = nudgeWidgetZIndexInSection(section, widgetId, delta);
+    if (next !== section) onSectionChange(next);
+  };
+
+  // Dispatch one context-menu action to the matching section transform.
+  const runContextAction = (widgetId: string, action: ContextMenuAction) => {
+    setContextMenu(null);
+    switch (action) {
+      case "editText":
+        setInlineEditWidgetId(widgetId);
+        break;
+      case "duplicate":
+        duplicateWidget(widgetId);
+        break;
+      case "delete":
+        deleteWidget(widgetId);
+        break;
+      case "makeOverlay":
+        toggleOverlay(widgetId, true);
+        break;
+      case "detachOverlay":
+        toggleOverlay(widgetId, false);
+        break;
+      case "bringForward":
+        nudgeZ(widgetId, 1);
+        break;
+      case "sendBackward":
+        nudgeZ(widgetId, -1);
+        break;
+    }
+  };
 
   const t = he.admin.pages.detail.visualEditor;
   const fullT = he.admin.pages.detail.fullScreenEditor;
   const widgetLabels = he.admin.pages.detail.structuredEditor.widgetLabels;
 
-  const cols = BREAKPOINT_COLS[activeBreakpoint];
+  const cols = colsForBreakpoint(activeBreakpoint, density);
   // X7C — the canvas frame cap comes from the design-unit profile when provided
   // (GridVisualEditor → resolveEditorCanvasFrame); otherwise fall back to the
   // internal per-breakpoint device cap (legacy behavior for other callers).
@@ -488,6 +568,21 @@ export function GridVisualSectionEditor({
       new URLSearchParams(window.location.search).has("debugCanvas"),
     );
   }, []);
+
+  // Phase A: when a widget in THIS section becomes selected (e.g. the fresh copy
+  // right after Duplicate), bring it into view. `block:"nearest"` is a no-op when
+  // it is already visible, so it never fights the user's scroll — it only rescues
+  // a copy that landed below the fold (which otherwise reads as "duplicate did
+  // nothing"). Guarded to this section so sibling editors don't scroll-hijack.
+  useEffect(() => {
+    if (typeof document === "undefined" || !selectedWidgetId) return;
+    if (!section.widgets.some((w) => w.id === selectedWidgetId)) return;
+    const node = document.querySelector(
+      `[data-widget-id="${CSS.escape(selectedWidgetId)}"]`,
+    );
+    node?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedWidgetId]);
 
   useEffect(() => {
     if (hasValidLayouts) return;
@@ -594,23 +689,22 @@ export function GridVisualSectionEditor({
   // Drag-and-drop handlers (for widget palette → section drop)
   // ---------------------------------------------------------------------------
 
+  // Accept palette widget drags, linked-component tile drags, and image FILE
+  // drags (E5 image drop) — but not RGL internal reorder drags.
+  const acceptsExternalDrag = (e: React.DragEvent) =>
+    e.dataTransfer.types.includes(DND_WIDGET_TYPE_KEY) ||
+    e.dataTransfer.types.includes(DND_LINKED_COMPONENT_KEY) ||
+    e.dataTransfer.types.includes("Files");
+
   const handleDragOver = useCallback((e: React.DragEvent) => {
-    // Accept palette widget drags and linked-component tile drags, but not RGL
-    // internal reorder drags.
-    if (
-      e.dataTransfer.types.includes(DND_WIDGET_TYPE_KEY) ||
-      e.dataTransfer.types.includes(DND_LINKED_COMPONENT_KEY)
-    ) {
+    if (acceptsExternalDrag(e)) {
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
     }
   }, []);
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
-    if (
-      e.dataTransfer.types.includes(DND_WIDGET_TYPE_KEY) ||
-      e.dataTransfer.types.includes(DND_LINKED_COMPONENT_KEY)
-    ) {
+    if (acceptsExternalDrag(e)) {
       e.preventDefault();
       setIsDragOver(true);
     }
@@ -624,9 +718,55 @@ export function GridVisualSectionEditor({
     }
   }, []);
 
+  // E5 image drop — upload the file via the existing owner-gated media route,
+  // then insert an `image` widget referencing the registered asset. Best-effort:
+  // a failure surfaces a transient error and never throws.
+  const uploadAndInsertImage = useCallback(
+    async (file: File) => {
+      setImageUploadError(false);
+      setImageUploading(true);
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/admin/media/upload", { method: "POST", body: fd });
+        const data = (await res.json().catch(() => null)) as
+          | { ok?: boolean; asset?: { id?: string; name?: string } }
+          | null;
+        if (!res.ok || !data?.ok || !data.asset?.id) {
+          setImageUploadError(true);
+          return;
+        }
+        const { section: nextSection } = insertImageWidgetIntoSection(section, {
+          mediaAssetId: data.asset.id,
+          alt: typeof data.asset.name === "string" ? data.asset.name : "",
+        });
+        onSectionChange(nextSection);
+      } catch {
+        setImageUploadError(true);
+      } finally {
+        setImageUploading(false);
+      }
+    },
+    [section, onSectionChange],
+  );
+
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
       setIsDragOver(false);
+
+      // 0. Image FILE drop → upload + insert an image widget (E5). A file drop
+      //    never falls through to palette/component logic.
+      const files = e.dataTransfer.files;
+      if (files && files.length > 0) {
+        const image = pickImageFile(Array.from(files));
+        if (image) {
+          e.preventDefault();
+          e.stopPropagation();
+          onSelectSection?.(section.id);
+          void uploadAndInsertImage(image);
+        }
+        return;
+      }
 
       // 1. "My Elements" tile → insert the reusable component. Default = sealed
       //    link (global); holding Alt = an editable local copy (Phase L1).
@@ -700,6 +840,7 @@ export function GridVisualSectionEditor({
       activeBreakpoint,
       canvasWidth,
       cols,
+      uploadAndInsertImage,
     ],
   );
 
@@ -847,7 +988,16 @@ export function GridVisualSectionEditor({
                   ...getEditorGridMetrics(activeBreakpoint, canvasWidth),
                   containerPadding: [0, 0],
                 }}
-                dragConfig={{ enabled: true }}
+                // Phase A: `cancel` stops RGL/react-draggable from starting a
+                // drag when the pointer goes down on interactive editor chrome
+                // (floating toolbar, context menu, inline text editor — all
+                // tagged `data-no-drag`). Without this, mousedown begins drag
+                // tracking and the browser SUPPRESSES the following `click`, so
+                // the chrome's onClick never fires (duplicate/edit/advanced/
+                // delete silently no-op). react-draggable matches the selector
+                // against the target and its parents up to the grid item, so
+                // tagging each chrome root covers its buttons.
+                dragConfig={{ enabled: true, cancel: "[data-no-drag]" }}
                 resizeConfig={{
                   enabled: true,
                   // All eight resize axes: four corners + four sides.
@@ -868,6 +1018,7 @@ export function GridVisualSectionEditor({
                   return (
                     <div
                       key={item.i}
+                      data-widget-id={item.i}
                       dir="rtl"
                       onClickCapture={(event) => {
                         const target = event.target;
@@ -883,6 +1034,40 @@ export function GridVisualSectionEditor({
                         onSelectSection?.(section.id);
                         onSelectWidget?.(item.i);
                       }}
+                      onDoubleClick={(event) => {
+                        // On-canvas editing entry by double-click:
+                        //  • text-bearing widget → inline text editor (E5)
+                        //  • image widget → media picker (Phase B), when the
+                        //    canvas supports discrete props updates.
+                        if (isInlineTextEditable(widget.type)) {
+                          event.stopPropagation();
+                          onSelectSection?.(section.id);
+                          onSelectWidget?.(item.i);
+                          setInlineEditWidgetId(item.i);
+                          return;
+                        }
+                        if (widget.type === "image" && onUpdateWidgetProps) {
+                          event.stopPropagation();
+                          onSelectSection?.(section.id);
+                          onSelectWidget?.(item.i);
+                          setMediaPickWidgetId(item.i);
+                          return;
+                        }
+                      }}
+                      onContextMenu={(event) => {
+                        // E5 — right-click opens the canvas context menu.
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onSelectSection?.(section.id);
+                        onSelectWidget?.(item.i);
+                        setContextMenu({
+                          widgetId: item.i,
+                          widgetType: widget.type,
+                          isOverlay: isWidgetOverlay(section, item.i),
+                          x: event.clientX,
+                          y: event.clientY,
+                        });
+                      }}
                       className={`relative cursor-pointer overflow-hidden rounded-md border shadow-sm ${
                         selectedWidgetId === item.i
                           ? "border-sky-500 ring-2 ring-sky-400"
@@ -891,11 +1076,60 @@ export function GridVisualSectionEditor({
                             : "border-zinc-200 bg-white"
                       } ${isHiddenOnBreakpoint ? "opacity-60" : ""}`}
                     >
+                      {/* E5 — floating contextual toolbar for the selected
+                          widget (hidden while inline-editing its text). */}
+                      {selectedWidgetId === item.i &&
+                      inlineEditWidgetId !== item.i ? (
+                        <WidgetFloatingToolbar
+                          widget={widget}
+                          actions={getWidgetToolbarActions(widget.type)}
+                          onEditText={() => {
+                            if (isInlineTextEditable(widget.type)) {
+                              setInlineEditWidgetId(item.i);
+                            }
+                          }}
+                          onAdvanced={() => onOpenAdvanced?.(item.i)}
+                          onDuplicate={() => duplicateWidget(item.i)}
+                          onDelete={() => deleteWidget(item.i)}
+                          onStyleChange={
+                            onUpdateWidgetStyle
+                              ? (style) => onUpdateWidgetStyle(item.i, style)
+                              : undefined
+                          }
+                          onPresetChange={
+                            onUpdateWidgetPreset
+                              ? (presetId) => onUpdateWidgetPreset(item.i, presetId)
+                              : undefined
+                          }
+                          onPropsChange={
+                            onUpdateWidgetProps
+                              ? (patch) => onUpdateWidgetProps(item.i, patch)
+                              : undefined
+                          }
+                        />
+                      ) : null}
                       {/* overflow-hidden: clip content that is taller than the
                           grid item rather than showing a scrollbar. The user
                           can resize the widget taller if needed. */}
                       <div className="h-full overflow-hidden">
-                        {widget.type === "componentInstance" ? (
+                        {inlineEditWidgetId === item.i &&
+                        isInlineTextEditable(widget.type) ? (
+                          // Inline edit inside the widget's own style wrapper +
+                          // presentation, so typography/color/background are
+                          // preserved while editing (not a plain textbox).
+                          <EditorWidgetStyleFrame widget={widget}>
+                            <InlineTextEditable
+                              value={getInlineTextValue(widget)}
+                              multiline={getInlineTextField(widget.type)?.multiline ?? true}
+                              presentationClassName={getInlineTextPresentation(widget).className}
+                              presentationStyle={
+                                getInlineTextPresentation(widget).style as CSSProperties
+                              }
+                              onCommit={(raw) => commitInlineText(item.i, raw)}
+                              onCancel={() => setInlineEditWidgetId(null)}
+                            />
+                          </EditorWidgetStyleFrame>
+                        ) : widget.type === "componentInstance" ? (
                           <EditorWidgetStyleFrame widget={widget}>
                             <EditorComponentInstanceFrame
                               widget={widget}
@@ -984,6 +1218,45 @@ export function GridVisualSectionEditor({
           ) : null}
         </div>
       </div>
+
+      {imageUploading || imageUploadError ? (
+        <div
+          className={`mt-2 rounded-md px-3 py-1.5 text-xs font-medium ${
+            imageUploadError
+              ? "bg-red-50 text-red-600"
+              : "bg-zinc-100 text-zinc-600"
+          }`}
+        >
+          {imageUploadError
+            ? he.admin.pages.detail.visualEditor.imageDrop.uploadFailed
+            : he.admin.pages.detail.visualEditor.imageDrop.uploading}
+        </div>
+      ) : null}
+
+      {contextMenu ? (
+        <WidgetContextMenu
+          widgetType={contextMenu.widgetType}
+          isOverlay={contextMenu.isOverlay}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onAction={(action) => runContextAction(contextMenu.widgetId, action)}
+          onClose={() => setContextMenu(null)}
+        />
+      ) : null}
+
+      {/* Phase B: on-canvas image (re)pick. Double-clicking an image widget opens
+          the shared media picker; the choice is written as a discrete, undoable
+          props update — same data path as the inspector picker. */}
+      {mediaPickWidgetId ? (
+        <MediaAssetPickerModal
+          kind="image"
+          onSelect={(asset) => {
+            onUpdateWidgetProps?.(mediaPickWidgetId, { mediaAssetId: asset.id });
+            setMediaPickWidgetId(null);
+          }}
+          onClose={() => setMediaPickWidgetId(null)}
+        />
+      ) : null}
 
       {debugEnabled ? (
         <div

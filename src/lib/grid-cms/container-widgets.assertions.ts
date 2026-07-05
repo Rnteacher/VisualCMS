@@ -43,6 +43,11 @@ import { TabsWidget } from "./renderer/widgets/TabsWidget";
 import { CarouselWidget } from "./renderer/widgets/CarouselWidget";
 import { FrameWidget } from "./renderer/widgets/FrameWidget";
 import { collectContainmentEdgesFromSections } from "./containment-policy";
+import {
+  createDefaultFormContainerProps,
+  isFormContainerType,
+  type FormContainerWidgetProps,
+} from "./form-v2";
 import type {
   CarouselWidgetProps,
   ContainerPanel,
@@ -382,8 +387,6 @@ console.log("container-widgets (Tabs) assertions");
   check("divider still registered", "divider" in widgetRegistry);
   check("spacer still registered", "spacer" in widgetRegistry);
   check("icon still registered", "icon" in widgetRegistry);
-  check("legacy hero widget remains registered", "hero" in widgetRegistry);
-  check("legacy cta widget remains registered", "cta" in widgetRegistry);
 }
 
 // --- W2: Carousel container widget ---------------------------------------
@@ -503,6 +506,41 @@ console.log("container-widgets (Tabs) assertions");
   // frame skin CSS is present in globals.css
   const css = readFileSync("src/app/globals.css", "utf8");
   check("globals.css defines every frame skin", FRAME_VARIANTS.every((v) => css.includes(`.vc-frame-${v}`)));
+}
+
+// ── Form v2 (formContainer) authoring wiring ─────────────────────────────────
+{
+  check("formContainer is a container type", isContainerWidgetType("formContainer"));
+  check("CONTAINER_WIDGET_TYPES includes formContainer", (CONTAINER_WIDGET_TYPES as readonly string[]).includes("formContainer"));
+
+  // Its nested palette = the leaf set PLUS formField (and ONLY there).
+  const formAllowed = getAllowedNestedWidgetTypes("formContainer");
+  check("formContainer nested palette includes formField", formAllowed.includes("formField" as never));
+  check("formContainer nested palette keeps the leaf widgets", formAllowed.includes("heading" as never) && formAllowed.includes("text" as never));
+  check("other containers do NOT allow formField", !getAllowedNestedWidgetTypes("tabs").includes("formField" as never));
+
+  const def = createDefaultFormContainerProps();
+  const panelId = def.panels[0].id;
+  const sectionId = def.panels[0].sections[0].id;
+
+  // addNestedWidget is container-aware: formField allowed in a form, denied in tabs.
+  const withField = addNestedWidget(def, panelId, sectionId, "formField" as never, "formContainer");
+  check("addNestedWidget adds a formField inside a form container", collectNestedWidgetIds(withField.panels).length === 1);
+  const tabsProps = createDefaultTabsProps();
+  const tPanel = tabsProps.panels[0];
+  const before = collectNestedWidgetIds(tabsProps.panels).length;
+  const tabsBlocked = addNestedWidget(tabsProps, tPanel.id, tPanel.sections[0].id, "formField" as never, "tabs");
+  check("addNestedWidget blocks a formField inside tabs", collectNestedWidgetIds(tabsBlocked.panels).length === before);
+  // A leaf widget still works inside a form container.
+  const withLeaf = addNestedWidget(def, panelId, sectionId, "heading", "formContainer");
+  check("addNestedWidget still adds leaf widgets in a form container", collectNestedWidgetIds(withLeaf.panels).length === 1);
+
+  // Deep clone must MINT A NEW formId (a duplicated form is a distinct form).
+  const clone = deepCloneContainerWidgetProps("formContainer", def) as FormContainerWidgetProps;
+  check("formContainer deep clone regenerates the formId", clone.formId !== def.formId && clone.formId.length > 0);
+  const origIds = new Set(collectNestedWidgetIds(def.panels).concat(def.panels.map((p) => p.id)));
+  const cloneIds = collectNestedWidgetIds(clone.panels).concat(clone.panels.map((p) => p.id));
+  check("formContainer deep clone shares no panel/widget ids", cloneIds.every((id) => !origIds.has(id)));
 }
 
 if (failures > 0) {

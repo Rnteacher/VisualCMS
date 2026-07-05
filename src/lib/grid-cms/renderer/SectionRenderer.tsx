@@ -31,6 +31,8 @@ import { getSpacerMinHeightPx } from "@/lib/grid-cms/foundation-widgets";
 import { resolveWidgetZIndex } from "@/lib/grid-cms/overlay-placement";
 import {
   resolveStickyStyle,
+  getStickyUntilDataAttributes,
+  getStickyPageDataAttributes,
   STICKY_BASE_Z_INDEX,
 } from "@/lib/grid-cms/sticky-position";
 import {
@@ -100,6 +102,8 @@ function ResponsiveWidgetPlacement({
       dir="rtl"
       className={className}
       style={placement ? getPlacementStyle(placement, widget) : undefined}
+      {...getStickyUntilDataAttributes(widget.advanced)}
+      {...getStickyPageDataAttributes(widget.advanced)}
     >
       <WidgetRenderer
         widget={widget}
@@ -119,6 +123,7 @@ export function SectionRenderer({
   reusableComponents,
   depth = 0,
   pageId,
+  density = 12,
 }: {
   section: GridSection;
   mediaAssets?: MediaAssetMap;
@@ -126,6 +131,12 @@ export function SectionRenderer({
   depth?: number;
   /** F4: page id threaded to first-party form widgets (see WidgetRenderer). */
   pageId?: string;
+  /**
+   * C1b (#18): the page grid's column density (12 = base 4/8/12, 24 = dense
+   * 8/16/24). Only the TOP-LEVEL page grid is dense; nested container grids keep
+   * the default 12 — so this prop is passed only by `GridPageRenderer`.
+   */
+  density?: 12 | 24;
 }) {
   // Normalize defensively — the stored value is already normalized by the
   // inspector, but we guard here in case of direct DB edits or old layouts.
@@ -177,7 +188,7 @@ export function SectionRenderer({
       >
         <div
           dir="ltr"
-          className="grid grid-cols-4 md:grid-cols-8 lg:grid-cols-12"
+          className={`grid ${density === 24 ? "vc-grid-dense" : "grid-cols-4 md:grid-cols-8 lg:grid-cols-12"}`}
           style={{ gap: "var(--cms-grid-gap, 1rem)" }}
         >
           {section.widgets.map((widget, widgetIndex) => {

@@ -99,7 +99,8 @@ export const WIDGET_PALETTE_GROUPS: { id: string; widgetTypes: WidgetType[] }[] 
  * duplicate composable widgets (hero/cta ≈ heading+text+button; cards ≈
  * cardsGrid). Data migration + full removal remain a later, owner-approved step.
  */
-export const FROZEN_WIDGET_TYPES: WidgetType[] = ["hero", "cta", "cards"];
+/** Legacy widget types are fully removed (M5 #16) — none remain to freeze. */
+export const FROZEN_WIDGET_TYPES: WidgetType[] = [];
 
 /**
  * Widget type entries with inline SVG icons and Hebrew names.
@@ -109,17 +110,6 @@ export const WIDGET_ENTRIES: {
   icon: ReactNode;
   label: string;
 }[] = [
-  {
-    type: "hero",
-    label: widgetLabels.hero,
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <rect x="2" y="3" width="20" height="14" rx="2" />
-        <path d="M8 21h8M12 17v4" />
-        <path d="M7 8h2m4 0h4M7 11h6" />
-      </svg>
-    ),
-  },
   {
     type: "richText",
     label: widgetLabels.richText,
@@ -232,15 +222,6 @@ export const WIDGET_ENTRIES: {
     ),
   },
   {
-    type: "cta",
-    label: widgetLabels.cta,
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M3 11l19-9-9 19-2-8-8-2z" />
-      </svg>
-    ),
-  },
-  {
     type: "dynamicField",
     label: widgetLabels.dynamicField,
     icon: (
@@ -261,18 +242,6 @@ export const WIDGET_ENTRIES: {
         <line x1="3" y1="6" x2="21" y2="6" />
         <line x1="3" y1="12" x2="21" y2="12" />
         <line x1="3" y1="18" x2="15" y2="18" />
-      </svg>
-    ),
-  },
-  {
-    type: "cards",
-    label: widgetLabels.cards,
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <rect x="2" y="2" width="9" height="9" rx="1.5" />
-        <rect x="13" y="2" width="9" height="9" rx="1.5" />
-        <rect x="2" y="13" width="9" height="9" rx="1.5" />
-        <rect x="13" y="13" width="9" height="9" rx="1.5" />
       </svg>
     ),
   },
@@ -775,10 +744,8 @@ export function EditorLeftSidebar({
                       {group.widgets.map(({ type, icon, label }) => {
                         const description = (widgetDescriptions as Record<string, string>)[type] || label;
                         const legacyHint = (widgetLegacyHints as Record<string, string>)[type];
-                        const isLegacy = type === "cards" || type === "hero" || type === "cta";
-                        const badgeText = isLegacy
-                          ? (widgetPaletteBadges as Record<string, string>).legacy
-                          : "";
+                        // Legacy widgets (hero/cta/cards) were fully removed (M5 #16).
+                        const badgeText = "";
 
                         return (
                           <div

@@ -16,6 +16,8 @@ import "server-only";
 
 import { createServerClient } from "@/lib/supabase/server";
 import { getActiveSiteBySlug } from "@/lib/cms/site";
+import { getCurrentUser } from "@/lib/cms/ownership";
+import { isOwnedBy } from "@/lib/cms/ownership-rules";
 import {
   type MediaAsset,
   type MediaAssetKind,
@@ -25,6 +27,29 @@ import {
   normalizeMediaAssetMimeType,
   normalizeMediaAssetName,
 } from "@/lib/media/media-assets";
+
+/**
+ * Owner-gating (M7): true when the current user owns the asset's site (legacy
+ * unowned sites stay accessible). Used by id-keyed routes (delete, thumbnail)
+ * which otherwise have no site scope — preventing cross-tenant access.
+ */
+export async function currentUserOwnsMediaAsset(assetId: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (!user) return false;
+  const supabase = createServerClient();
+  const { data: asset } = await supabase
+    .from("media_assets")
+    .select("site_id")
+    .eq("id", assetId)
+    .maybeSingle();
+  if (!asset) return false;
+  const { data: site } = await supabase
+    .from("sites")
+    .select("owner_id")
+    .eq("id", asset.site_id as string)
+    .maybeSingle();
+  return isOwnedBy((site?.owner_id as string | null) ?? null, user.id);
+}
 
 // ---------------------------------------------------------------------------
 // Input / result types

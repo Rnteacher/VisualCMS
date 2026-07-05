@@ -52,6 +52,16 @@ import {
   type DesignTypographySizeToken,
 } from "@/lib/grid-cms/design-style";
 import type { WidgetInstance, WidgetType } from "@/lib/grid-cms/schema";
+import type { WidgetPartialProps } from "@/lib/grid-cms/editor-utils";
+import {
+  buildNumberPropPatch,
+  buildSelectPropPatch,
+  buildTogglePropPatch,
+  getWidgetDesignProps,
+  readNumberPropValue,
+  readSelectPropValue,
+  readTogglePropValue,
+} from "@/lib/grid-cms/widget-design-props";
 import { getWidgetPresets } from "@/lib/grid-cms/widget-presets";
 import { he } from "@/lib/i18n/he";
 
@@ -66,15 +76,12 @@ const miniButtonClass =
   "rounded border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-gray-100";
 
 const TEXT_STYLE_WIDGET_TYPES = new Set<WidgetType>([
-  "hero",
-  "cta",
   "heading",
   "text",
   "richText",
   "button",
   "dynamicField",
   "nav",
-  "cards",
   "socialLinks",
   "stats",
   "testimonial",
@@ -88,11 +95,9 @@ const TEXT_STYLE_WIDGET_TYPES = new Set<WidgetType>([
 ]);
 
 const BOX_STYLE_WIDGET_TYPES = new Set<WidgetType>([
-  "hero",
   "richText",
   "image",
   "gallery",
-  "cta",
   "heading",
   "text",
   "button",
@@ -100,7 +105,6 @@ const BOX_STYLE_WIDGET_TYPES = new Set<WidgetType>([
   "icon",
   "dynamicField",
   "nav",
-  "cards",
   "socialLinks",
   "stats",
   "logoStrip",
@@ -116,6 +120,28 @@ const BOX_STYLE_WIDGET_TYPES = new Set<WidgetType>([
   "accordion",
   "cardsGrid",
   "componentInstance",
+  // Phase D — generic wrapper box style (bg/gradient/border/radius/shadow) for the
+  // media/interactive widgets that previously exposed NO design controls. The public
+  // renderer already wraps every widget uniformly (WidgetRenderer), so box style
+  // applies to the wrapper without touching the widget's own markup. Text style is
+  // intentionally NOT added here: these widgets paint their own text colours and do
+  // not read `--cms-widget-text-color`, so a text control would be a no-op. `spacer`
+  // (frame-size-driven) and `form` (superseded by Form v2) stay excluded.
+  "video",
+  "embed",
+  "map",
+  "shape",
+  "chart",
+  "countdown",
+  "alert",
+  "pricing",
+  "listing",
+  "progress",
+  "rating",
+  "imageCompare",
+  "flipCard",
+  "carousel",
+  "frame",
 ]);
 
 const HORIZONTAL_ALIGN_WIDGET_TYPES = new Set<WidgetType>([
@@ -151,6 +177,22 @@ type Props = {
   onStyleChange: (next: Partial<DesignStyle> | undefined) => void;
   /** Phase W3 — sets the widget's visual preset id (undefined clears it). */
   onPresetChange?: (nextPresetId: string | undefined) => void;
+  /**
+   * Phase D2: writes a single curated widget-specific *visual* prop (e.g. image
+   * fit/ratio, button style, badge tone) back to `widget.props`. Only the
+   * allowlisted enum/number/boolean fields in `widget-design-props` are ever
+   * written — never arbitrary props. Absent ⇒ the widget-specific group is hidden.
+   */
+  onPropsChange?: (patch: WidgetPartialProps) => void;
+  /**
+   * Phase C: when the canvas floating toolbar already offers the common design
+   * controls for this widget (top-level widgets), the Design tab drops the exact
+   * duplicates (preset, solid colors, text-align, shadow token) and keeps only
+   * the advanced/precise controls (gradient, custom shadows, line-height/letter-
+   * spacing, block align). Nested widgets have NO design toolbar, so they pass
+   * `compact={false}` and keep the full set as their only design surface.
+   */
+  compact?: boolean;
 };
 
 type OptionToken = string;
@@ -201,13 +243,16 @@ function clampFloat(value: number, min: number, max: number, decimals = 2): numb
   return Math.max(min, Math.min(max, Math.round(value * factor) / factor));
 }
 
-export function WidgetDesignControls({ widget, onStyleChange, onPresetChange }: Props) {
+export function WidgetDesignControls({ widget, onStyleChange, onPresetChange, onPropsChange, compact = false }: Props) {
   const style = widget.style;
   const availability = getWidgetDesignControlAvailability(widget.type);
   const presets = getWidgetPresets(widget.type);
   const presetLabels = he.admin.pages.detail.structuredEditor.widgetPresetLabels;
+  // Phase D2 — curated widget-specific visual props (edit widget.props via the
+  // allowlist). Shown even in compact mode: they are NOT duplicated by the toolbar.
+  const designProps = onPropsChange ? getWidgetDesignProps(widget.type) : [];
 
-  if (!availability.colors && !availability.box && !availability.horizontal) {
+  if (!availability.colors && !availability.box && !availability.horizontal && designProps.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-3 text-center">
         <p className="text-[12.5px] font-semibold text-slate-700">
@@ -357,7 +402,75 @@ export function WidgetDesignControls({ widget, onStyleChange, onPresetChange }: 
 
   return (
     <div className="space-y-3">
-      {presets.length > 0 && onPresetChange ? (
+      {compact ? (
+        <p className="rounded-md border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-[11px] leading-5 text-indigo-700">
+          {t.toolbarHint}
+        </p>
+      ) : null}
+      {designProps.length > 0 && onPropsChange ? (
+        <Group title={t.widgetSpecific.group}>
+          <p className="text-[10.5px] leading-4 text-slate-400">{t.widgetSpecific.hint}</p>
+          {designProps.map((control) => {
+            const props = widget.props as Record<string, unknown>;
+            const label =
+              t.widgetSpecific.controls[
+                control.id as keyof typeof t.widgetSpecific.controls
+              ];
+            if (control.kind === "select") {
+              return (
+                <TokenSelect
+                  key={control.id}
+                  label={label}
+                  value={readSelectPropValue(control, props)}
+                  tokens={control.options}
+                  labels={{
+                    default: t.widgetSpecific.default,
+                    ...(t.widgetSpecific.options[
+                      control.id as keyof typeof t.widgetSpecific.options
+                    ] as Record<string, string>),
+                  }}
+                  onChange={(raw) => {
+                    const patch = buildSelectPropPatch(control, raw);
+                    if (patch) onPropsChange(patch as WidgetPartialProps);
+                  }}
+                />
+              );
+            }
+            if (control.kind === "number") {
+              return (
+                <RangeControl
+                  key={control.id}
+                  label={label}
+                  value={readNumberPropValue(control, props)}
+                  min={control.min}
+                  max={control.max}
+                  step={control.step ?? 1}
+                  unit={control.unit}
+                  onChange={(v) =>
+                    onPropsChange(buildNumberPropPatch(control, v) as WidgetPartialProps)
+                  }
+                  onClear={() =>
+                    onPropsChange(
+                      buildNumberPropPatch(control, undefined) as WidgetPartialProps,
+                    )
+                  }
+                />
+              );
+            }
+            return (
+              <ToggleControl
+                key={control.id}
+                label={label}
+                checked={readTogglePropValue(control, props)}
+                onChange={(checked) =>
+                  onPropsChange(buildTogglePropPatch(control, checked) as WidgetPartialProps)
+                }
+              />
+            );
+          })}
+        </Group>
+      ) : null}
+      {!compact && presets.length > 0 && onPresetChange ? (
         <Group title={t.presetGroup}>
           <div className="flex flex-wrap gap-1.5">
             <button
@@ -389,9 +502,9 @@ export function WidgetDesignControls({ widget, onStyleChange, onPresetChange }: 
           <p className="text-[10.5px] leading-4 text-slate-400">{t.presetHint}</p>
         </Group>
       ) : null}
-      {availability.colors ? (
+      {availability.colors && (!compact || availability.box) ? (
         <Group title={t.colorsGroup}>
-          {availability.box ? (
+          {availability.box && !compact ? (
             <ColorControl
               label={t.bgColor}
               value={style?.background?.color}
@@ -502,7 +615,7 @@ export function WidgetDesignControls({ widget, onStyleChange, onPresetChange }: 
               ) : null}
             </div>
           ) : null}
-          {availability.text ? (
+          {availability.text && !compact ? (
             <ColorControl
               label={t.textColor}
               value={style?.color?.text}
@@ -601,17 +714,19 @@ export function WidgetDesignControls({ widget, onStyleChange, onPresetChange }: 
             onChange={(value) => patchTypography({ letterSpacing: value })}
             onClear={() => patchTypography({ letterSpacing: undefined })}
           />
-          <TokenSelect
-            label={t.textAlign}
-            value={style?.typography?.textAlign ?? ""}
-            tokens={DESIGN_TEXT_ALIGN_TOKENS}
-            labels={t.textAlignOptions}
-            onChange={(raw) =>
-              patchTypography({
-                textAlign: (raw as DesignTextAlignToken | "") || undefined,
-              })
-            }
-          />
+          {!compact ? (
+            <TokenSelect
+              label={t.textAlign}
+              value={style?.typography?.textAlign ?? ""}
+              tokens={DESIGN_TEXT_ALIGN_TOKENS}
+              labels={t.textAlignOptions}
+              onChange={(raw) =>
+                patchTypography({
+                  textAlign: (raw as DesignTextAlignToken | "") || undefined,
+                })
+              }
+            />
+          ) : null}
         </Group>
       ) : null}
 
@@ -664,13 +779,15 @@ export function WidgetDesignControls({ widget, onStyleChange, onPresetChange }: 
 
       {availability.box ? (
         <Group title={t.shadowGroup}>
-          <TokenSelect
-            label={t.shadow}
-            value={typeof style?.shadow === "string" ? style.shadow : ""}
-            tokens={DESIGN_SHADOW_TOKENS}
-            labels={t.shadowOptions}
-            onChange={commitShadowToken}
-          />
+          {!compact ? (
+            <TokenSelect
+              label={t.shadow}
+              value={typeof style?.shadow === "string" ? style.shadow : ""}
+              tokens={DESIGN_SHADOW_TOKENS}
+              labels={t.shadowOptions}
+              onChange={commitShadowToken}
+            />
+          ) : null}
           <ToggleControl
             label={t.customBoxShadow}
             checked={customShadow?.enabled === true}

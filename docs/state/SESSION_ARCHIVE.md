@@ -5,6 +5,373 @@ Current state lives in [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ---
 
+## 2026-07-03 — Phase F (authoring UI): Form v2 canvas authoring wired
+
+Enabled building a v2 form in the editor. Flipped the palette (FORM_V2_PALETTE_EXCLUDED now just
+["formField"]) so formContainer is an insertable tile; formField stays form-only. Registered formContainer
+as a real container: CONTAINER_WIDGET_TYPES (container-widgets) + CONTAINER_WIDGET_TYPES_POLICY +
+RECURSIVE_WIDGET_TYPES (containment-policy). getAllowedNestedWidgetTypes("formContainer") = leaf + formField.
+Made addNestedWidget container-aware via an optional containerType param (allowed set from
+getAllowedNestedWidgetTypes) — existing callers unchanged (default = shared leaf set); DesignUnitVisualEditor
+passes nestedContainerType so formField is insertable in a form and blocked in tabs. deepCloneContainerWidgetProps
+gained a formContainer branch that regenerates formId (duplicated form = distinct form). New content editors
+FormContainerContentEditor (formId + edit-content button → onEnterNestedPanelEdit) + FormFieldContentEditor
+(kind/key/label/placeholder/required/helpText/options; emits full normalized props so switching kinds clears
+stale options), dispatched from WidgetPropsEditor (was default:null before). DesignUnitVisualEditor: added
+formContainer to NestedContainerProps union + nestedContainerProps normalize branch + nestedPanels cast +
+breadcrumb + palette-context labels. i18n widgetEditor.formContainer/.formField added. Checked that containment
+enforcement (findDisallowedContainmentEdges) is CardsGrid-only (componentInstance/cardsGrid) so formFields are
+never stripped, and there's no save-time container normalization that would drop them.
+
+Verified: container-widgets assertions extended (container type, nested palette incl formField, container-aware
+add allowed-in-form/blocked-in-tabs, deep-clone new formId), form-f palette assertions flipped (container in /
+field out), tsc + build + all suites green (incl Hebrew scan → new editors use `t`, no stray literals). Gates
+before owner E2E: apply migration + mouse-QA the canvas flow (real-pointer). Legacy form untouched.
+
+---
+
+## 2026-07-03 — Phase F (persistence): Form v2 submit route + DB + viewer data
+
+Wired v2 submissions to persist. Migration 20260703120000_form_submissions_v2_form_key.sql adds a NEW
+additive nullable `form_key` text column (the existing `form_id` is a UUID FK to the legacy `forms`
+table, unusable for the v2 text identity) + index; local-first/idempotent, RLS unchanged, owner-applies.
+Route /api/forms/submit gained a v2 branch before legacy: findFormContainerPropsById(sections, widget_id)
+→ assembleFormV2Submission (authoritative schema) → insertFormV2Submission (page/widget + form_key) →
+best-effort email notify (multi-value fields joined for the flat notification/rule map). Data layer:
+insertFormV2Submission added, form_key on FormSubmissionRow, shared SUBMISSION_COLUMNS select so both
+list+get return it; v2 submissions carry page_id so they already surface in the existing viewer. Pure
+finder findFormContainerPropsById added + asserted (found/missing/wrong-type). tsc + build + assertions
+green. Route DB I/O + publish→submit E2E await migration-applied + a buildable form (needs authoring UI).
+Remaining Phase F: canvas authoring UI + palette enablement + containment gating (real-pointer QA).
+
+---
+
+## 2026-07-03 — Phase F (core): Form v2 field/container renderers + submit logic
+
+Registered `formContainer` + `formField` live: global WidgetType union + WidgetPropsByType (type-only
+import of the prop shapes from form-v2.ts — no runtime cycle), widgetRegistry entries (satisfies),
+createDefaultWidget branches (fresh formId/panel + option ids), WidgetRenderer cases (formContainer =
+container w/ depth guard, formField = leaf), and both widget-type label maps (he.ts widgetLabels +
+SectionEditorPanel WIDGET_LABELS — tsc surfaced these exhaustive Record<WidgetType,string> maps).
+Palette-gated OFF via FORM_V2_PALETTE_EXCLUDED in design-unit-profiles.ts (STANDARD_PALETTE_WIDGETS is
+Object.keys(widgetRegistry) filtered, so registration alone would have made them insertable — the filter
+prevents that until authoring UI exists).
+
+Renderers: FormContainerWidget emits one native `<form method=post action=/api/forms/submit>` with hidden
+form_id/page_id/widget_id (public only), renders panel sections via the shared SectionRenderer (depth 1),
+and adds a fallback submit only when no submit field is present (hasSubmitControl scans widgets, marked by
+`self-start` so tests can distinguish it). FormFieldWidget renders all 11 kinds as native accessible
+JS-off inputs, name=key, label via htmlFor, options for select/radio/checkbox (group vs single). Removed a
+stray Hebrew literal ("שלח") in favor of he.ts defaultSubmitLabel.
+
+Submit core form-submit-v2.ts: assembleFormV2Submission enumerates the authoritative schema, validates
+required/email/number/date/option-membership, checkbox groups keep only real option values, strips unknown
+request keys, submit/hidden handled, returns clean data or per-field errors. Pure — no DB/route.
+
+Verified: form-f-render.assertions.ts (~40 checks) + build + tsc + regression suites all green. Scope:
+DB migration (form_submissions.form_id), route persistence, submissions viewer, and canvas authoring UI +
+palette enablement are the Phase F remainder (route+DB+viewer are pure server/DB; authoring needs
+real-pointer QA). Legacy form untouched and remains the only end-to-end path.
+
+---
+
+## 2026-07-03 — Phase E: Form v2 architecture foundation (pure model)
+
+Delivered the Form v2 foundation as three standalone pure modules, ZERO edits to existing files (legacy
+`form` + editor untouched; rollback = delete the modules). `form-v2.ts`: `formContainer`/`formField`
+type constants (NOT yet in the global WidgetType union), `FormFieldKind` (11 MVP kinds),
+`FormContainerWidgetProps` (formId + one ContainerPanel, mirrors frame), `FormFieldWidgetProps`
+(fieldType/key/label/required/options); pure normalization (slugged bounded field keys via
+`normalizeFieldKey`, option value/id coercion, single-panel + guaranteed formId), defaults, and the
+field-containment policy (`isFormFieldAllowedInAncestry`, `canInsertInFormContainer`,
+`canInsertFormWidgetInContext`) — fields only under a formContainer ancestor; form nested palette = leaf
+widgets + formField, excluding containers/componentInstance/nested form. `form-enumeration-v2.ts`:
+schema-only subtree walk → `{ formId, fields[], droppedDuplicateKeys[] }`; ordered by widget array,
+submit excluded (non-data), duplicate keys kept-first + reported, descends into nested layout containers
+(panels/cards) capped at depth 8. `form-v2.assertions.ts`: 49 assertions all green.
+
+Scope decision: full wiring (register the 2 types into WidgetType/widgetRegistry/WidgetRenderer/
+normalization dispatch/deepClone/media traversal, editor palette gating, and the canvas nested-authoring
+UI, plus field renderers + `<form>` + submit) is Phase-F-sized, touches many exhaustive switches, and
+needs real-pointer canvas QA — so it's bundled with Phase F. tsc clean, `next build` ok, no migrations,
+no new packages. Acceptance met: model exists, legacy intact.
+
+---
+
+## 2026-07-02 — Phase D3b: widget-specific props in the floating toolbar (Phase D complete)
+
+Surfaced the D2/D3 curated widget-specific props in the floating canvas toolbar. New `WidgetPropsPopover`
+in `WidgetFloatingToolbar.tsx` behind a "sliders" IconButton (new `PopoverKey` `"widgetProps"`): selects
+render as chip rows (default + option chips), toggles as on/off chip pairs, numbers as a −/value/+
+stepper with clear. New `onPropsChange` toolbar prop, bound in `GridVisualSectionEditor` at the toolbar
+call site to `onUpdateWidgetProps(item.i, patch)` (the same Phase B discrete/undoable props channel).
+Writes reuse the SAME allowlist builders as the inspector (`buildSelectPropPatch`/`buildTogglePropPatch`/
+`buildNumberPropPatch`), so toolbar and inspector produce identical, bounded results. All chips are
+`PopChip` → pointerdown (Phase A discipline). Button gated on `onPropsChange && getWidgetDesignProps(
+type).length > 0`; nested widgets (no props callback) don't show it. Added `widgetSpecific.on/off` to
+he.ts.
+
+Verified: new Phase D3b wiring guards in `editor-ux-correction.assertions.ts` (toolbar accepts
+onPropsChange, pulls the registry, renders WidgetPropsPopover, uses the three builders, keeps
+PopChip/pointerdown; section editor binds onPropsChange→updateWidgetProps). tsc clean, `next build` ok,
+all three suites green, no migrations, no new packages. Owner mouse-confirm pending for the live popover
+(canvas pointer interaction). Phase D feature-complete: generic box style (D) + content-props-as-design
+(D2/D3) in both inspector and toolbar.
+
+---
+
+## 2026-07-02 — Phase D3: tone-colour + number widget-specific props
+
+Extended the D2 registry (`widget-design-props.ts`) with a new bounded **number** control kind
+(`DesignPropNumber` + `buildNumberPropPatch`/`readNumberPropValue`) and more widget-specific visual
+props: icon (size/tone), shape (kind/tone/opacity), chart (type/tone/showValues), rating (max/
+showValue), progress (showValue), pricing (columns).
+
+Key finding while implementing: these widgets encode colour as **semantic tone tokens** (ShapeTone,
+ChartTone, IconTone, ProgressTone), not raw hex — so the "colour props" the matrix called for are
+correctly bounded tone SELECTS, and there is deliberately no free-form hex picker written into
+widget.props (keeps the token model intact). Progress `tone` is per-item (array) so it's left to the
+content editor; only the top-level `showValue` toggle is surfaced. The number kind reuses the existing
+`RangeControl` in WidgetDesignControls (slider+number+clear); `buildNumberPropPatch` clamps to
+[min,max], snaps to step, rounds FP dust, and clears to undefined (⇒ widget default). WidgetDesignControls
+map now switches on select/number/toggle.
+
+Verified: `widget-design-props.assertions.ts` extended — number clamp-above(999→100)/below(-50→0),
+snap(42→40), clear, default read (100), rating max clamp(20→10) + default(5); options⊆enum for the new
+selects; i18n coverage loop (window bumped to 8000 chars) checks every new control + option label.
+editor-ux-correction D2 guard now also requires buildNumberPropPatch. tsc clean, `next build` ok, all
+suites green, no migrations, no new packages, Hebrew in he.ts (`widgetSpecific` block grown). Owner
+UI-confirm pending. Deferred → D3b: toolbar surfacing of widget-specific props.
+
+---
+
+## 2026-07-02 — Phase D2: content-props-as-design-control (first pass)
+
+Surfaced curated widget CONTENT props that are really *visual* choices as a new "widget-specific" group
+in the inspector Design tab. New declarative allowlist `src/lib/grid-cms/widget-design-props.ts`
+(`WIDGET_DESIGN_PROPS` + pure `getWidgetDesignProps`/`buildSelectPropPatch`/`buildTogglePropPatch`/
+`readSelectPropValue`/`readTogglePropValue`). First set: image (objectFit/aspectRatio/rounded), button
+(buttonStyle/size/fullWidth), badge (variant/tone/size), alert (variant/showIcon), divider (thickness/
+style/tone), gallery (columns/gap), video+embed (aspectRatio).
+
+Design surface previously touched ONLY `widget.style` (an assertion even forbade `widget.props`); D2
+lifts that for the ALLOWLIST only. Every select option is a real member of the widget's own prop enum
+(asserted ⊆ the runtime enum arrays where they exist), numeric fields (gallery columns) coerce to
+Number + bound, toggles carry the widget's default so the checkbox reads correctly. Writes go through
+the SAME undoable channel the Content tab uses: `WidgetDesignControls` new `onPropsChange` ← wired to
+`onChange` in `EditorRightInspector` → `updateWidgetPropsById` (merges partial, preserves siblings).
+No arbitrary prop access; raw CSS/className still forbidden. Group renders even in compact mode (not
+duplicated by the toolbar) and for nested widgets (single Design-tab render path). All Hebrew added to
+he.ts under a new `widgetDesignSettings.widgetSpecific` block (control + option labels, namespaced per
+control to avoid sm/md/lg collisions between size and rounding).
+
+Verified: new `widget-design-props.assertions.ts` (options⊆enum, i18n coverage, builder
+coerce/clear/reject, toggle default read, patch-merges-without-disturbing-siblings), updated
+`widget-design-controls` assertion (props now allowed via the registry, not forbidden) and new Phase D2
+wiring guard in `editor-ux-correction`. tsc clean, `next build` ok, all suites green, no migrations, no
+new packages. Owner UI-confirm pending. Deferred → D3: free-form colour/number props (chart palette,
+progress/rating colour, icon size/colour) + toolbar surfacing.
+
+---
+
+## 2026-07-02 — Phase D: widget design coverage, first pass (generic box style)
+
+Closed the largest matrix gap in Track 4. Added 15 media/interactive widgets — `video, embed, map,
+shape, chart, countdown, alert, pricing, listing, progress, rating, imageCompare, flipCard, carousel,
+frame` — to `BOX_STYLE_WIDGET_TYPES` in `WidgetDesignControls.tsx`. They previously exposed NO design
+controls; now they get the generic box group (bg/gradient/border/radius/shadow) in the inspector Design
+tab AND the floating toolbar (both gate on the same `getWidgetDesignControlAvailability`). Excluded on
+purpose: `spacer` (frame-size-driven) and legacy `form` (superseded by Form v2). Text style deliberately
+NOT widened — these widgets paint their own text colours and don't consume `--cms-widget-text-color`,
+so a text control would be a no-op; box style lands reliably on the wrapper.
+
+Why no regression: `WidgetRenderer` already wraps every widget uniformly and every widget already
+tolerates that wrapper (animation/tooltip/spacing/preset), so box style applies without touching widget
+markup; existing pages with no style set are byte-identical. Verified via SSR render assertions through
+the real `WidgetRenderer` (box style reaches the wrapper for video/embed/alert/pricing/map/frame:
+`--cms-widget-background-color`, `border-color`, `border-radius` all present), plus availability
+assertions (all 15 gained `box`, none gained `text`; spacer/form stay uncovered) and a new Phase D
+source-wiring guard in `editor-ux-correction.assertions.ts`. tsc clean, `next build` ok, both assertion
+suites green, no migrations, no new packages. Owner UI-confirm pending. Deferred to Phase D2: surfacing
+content props (fit/ratio, variant, gap/columns, tone, palette, bar colour) AS design controls — needs
+the design surface to read/write `widget.props` (today it only touches `widget.style`).
+
+---
+
+## 2026-07-02 — Phase C: inspector Design tab trim
+
+Added `compact` mode to `WidgetDesignControls`. Top-level widgets (which have the canvas design toolbar)
+now render a trimmed Design tab: a hint pointing to the toolbar + only the advanced/precise controls
+(gradient, custom box/text shadow, line-height/letter-spacing, exact border, block align), hiding the
+exact duplicates (preset, solid text/bg color, text-align, shadow token). KEY constraint discovered:
+nested widgets (tabs/accordion panels via `TabsNestedEditing`) render in `GridVisualSectionEditor`
+WITHOUT the style/preset callbacks, so their floating toolbar has no design group — the inspector Design
+tab is their ONLY design surface. So the trim is gated: the top-level inspector passes `designCompact`,
+the nested inspector does not (keeps full controls). Threaded designCompact
+EditorRightInspector→WidgetInspector→WidgetDesignControls; set on the main inspector in
+DesignUnitVisualEditor only. Added one Hebrew hint string (`toolbarHint`) in he.ts. Verified via DOM
+(top-level): Design tab shows hint + gradient/line-height, hides preset/solid-colors/text-align; source
+assertion confirms only one designCompact (nested keeps full). tsc/build/139 assertions/Hebrew+RGL
+scans green; no packages, no migrations. Phase C feature-complete for planned scope.
+
+---
+
+## 2026-07-02 — Phase C: typography/border/shadow toolbar controls
+
+Extended the contextual design toolbar with **typography** (font token/size token/weight token),
+**border** (radius/width/style/color), and **shadow** (token) icon popovers — availability-gated
+(typography on text widgets; border/shadow on box widgets), reusing existing design i18n + tokens. New
+pure builders in `editor-quick-style.ts` (setQuickFont*/Radius/BorderWidth/BorderStyle/BorderColor/
+Shadow + readers), 23 assertions. Weight uses TOKENS (renders via `font-*` class, since the emitter
+only inlines numeric weight). Emission is className-based (`font-*`/`text-*`/`rounded-*`/`shadow-*`),
+which WidgetRenderer applies, so they preview. Rewrote `WidgetFloatingToolbar.tsx` (now 11 buttons for a
+text+box widget). Rendered-state verified (correct labels). Fresh real-pointer click-through of the NEW
+controls blocked this session by intermittent CDP click-dropping; they share the identical
+popover→pointerdown→updateWidgetStyleById→undo mechanism already real-pointer-verified for align/color.
+tsc/build/139 assertions/Hebrew(reused i18n)+RGL scans green; no packages, no migrations.
+
+---
+
+## 2026-07-02 — Editor theme-token preview fix
+
+Closed the Phase C gap where token color/background writes didn't preview in the editor canvas. The
+page editor (`app/admin/pages/[pageId]/editor/page.tsx`) now loads `getSiteTheme(siteSlug)` and wraps
+`VisualPageEditorShell` in a `display:contents` div with `buildCssVars(theme)` (only `--cms-*` custom
+properties; the editor chrome uses `--vc-*`/Tailwind so it's unaffected; `display:contents` keeps the
+wrapper out of layout). Verified in-canvas: `--cms-color-primary` went undefined → `#2563eb`, and a
+probe using `var(--cms-color-primary)`/`var(--cms-color-accent)` computed to rgb(37,99,235)/
+rgb(249,115,22). So token color/background changes now preview, matching live. Applied the SAME wrap to
+the component editor (`app/admin/components/[componentId]/page.tsx`) — verified its canvas resolves
+`var(--cms-color-primary)` → rgb(37,99,235). tsc/build/139 assertions (incl. theme-wrap guard covering
+both editor pages)/Hebrew+RGL scans green; no packages, no migrations.
+
+---
+
+## 2026-07-02 — Phase C: Contextual design toolbar (real-pointer verified)
+
+Turned the floating toolbar into an icon-first design bar: portaled popovers for preset / text color /
+background / text align, gated by `getWidgetDesignControlAvailability`, writing through a new pure
+`editor-quick-style` core → discrete/undoable `updateWidgetStyleById` + `updateWidgetPresetById`
+(threaded shell → grid → section). Portaled to `document.body` to escape the item's overflow/transform;
+all buttons act on pointerdown. Reused existing design i18n + tokens.
+
+Real-pointer verified: text-color popover opened, swatch wrote `--cms-widget-text-color:
+var(--cms-color-primary)` on the widget wrapper; align popover opened and visibly re-aligned the heading
+start→center; Ctrl+Z reverted. Found a PRE-EXISTING editor gap: the canvas doesn't define `--cms-color-*`
+theme tokens, so token colors are written correctly + render live but don't preview in the editor (same
+as the inspector) — documented as a follow-up (wrap canvas in ThemeVariables). No packages, no
+migrations; tsc/build/139 assertions/Hebrew+RGL scans green. New files: `editor-quick-style.ts` (+
+assertions); rewrote `WidgetFloatingToolbar.tsx`.
+
+---
+
+## 2026-07-02 — Phase B: On-canvas editing (real-pointer verified)
+
+Extended on-canvas editing. (1) Inline text now covers **badge** (single `text` prop) via the existing
+style-preserving machinery. (2) **Image (re)pick on canvas**: double-click an image widget → shared
+`MediaAssetPickerModal` → choice written as `mediaAssetId` through a new discrete/undoable
+`updateWidgetPropsById` (threaded `usePageEditorState` → `DesignUnitVisualEditor` → `GridVisualEditor`
+→ `GridVisualSectionEditor`). Real-pointer verified: double-click → `/admin/media/picker` fetched +
+modal shown → pick → thumbnail `d5b18c50…`→`10cc6884…` → Ctrl+Z reverted. Badge asserted only (no
+badge on QA page). No packages (reused existing picker), no migrations; typegen/tsc/build/138
+assertions/Hebrew+RGL scans green. Files: `editor-inline-text.ts`, `usePageEditorState.ts`,
+`DesignUnitVisualEditor.tsx`, `GridVisualEditor.tsx`, `GridVisualSectionEditor.tsx` + assertions.
+
+---
+
+## 2026-07-02 — Phase A: Canvas action repair (real-pointer verified)
+
+Executed Phase A of the editor/form plan. Diagnosed with a real hardware pointer (not synthetic): the
+canvas toolbar button receives `pointerdown`/`mousedown` but `pointerup`/`mouseup` drift onto the
+widget content behind the small button, so **no `click` event fires** → all `onClick` actions no-op.
+(`dragConfig.cancel` matched; no drag occurred — the earlier "RGL drag" guess was only part of it.)
+
+Fix: toolbar + context-menu actions fire on **`onPointerDown`** (reliably lands on the button) instead
+of a lost `click`; added RGL `dragConfig.cancel:"[data-no-drag]"` + `data-no-drag` on toolbar/context-
+menu/inline-editor; scroll-selected-widget-into-view (rescues off-screen duplicates). Files:
+`GridVisualSectionEditor.tsx`, `WidgetFloatingToolbar.tsx`, `WidgetContextMenu.tsx`,
+`InlineTextEditable.tsx`, `usePageEditorState.ts`, + `editor-ux-correction.assertions.ts` guards.
+
+Verified with a GENUINE hardware click (CDP): Duplicate → `pointerdown` on the שכפול button → widget
+count 7→8 → Ctrl+Z → 7. Delete/edit/advanced use the identical pointerdown→discrete-hook path
+(source-asserted) but weren't individually pixel-landed in automation (tiny targets) — owner to
+mouse-confirm. Validation: typegen, tsc, build, 138 assertions, Hebrew/RGL scans clean, no migrations,
+no packages. Lesson locked in: canvas-interaction claims require REAL pointer events, never synthetic.
+
+---
+
+## 2026-07-02 — CORRECTION + Editor/Form architecture PLAN (no code)
+
+Owner reported the 2026-07-01 editor correction produced no meaningful change. Re-diagnosed with a REAL
+hardware pointer (CDP) + in-page probe: canvas toolbar/context actions get `mousedown` but **no
+`click`** (RGL drag suppresses it; `dragConfig` lacks a `cancel` selector) → duplicate/edit/advanced/
+canvas-delete no-op. The prior pass's "verification" was invalid (synthetic `.click()` bypasses this).
+Only right-inspector delete works. Form v2 is unimplemented; current form is legacy monolithic.
+
+Wrote a full staged plan: [docs/editor-and-form-architecture-plan.md](../editor-and-form-architecture-plan.md)
+— root cause, canvas repair, on-canvas editing, icon-first design toolbar, per-widget design matrix,
+Form v2 (container + field widgets + shared formId + steps/conditions/repeater/upload), PDF templates,
+Phases A–J (files/schema/migration/risks/tests/QA/acceptance/rollback), honest status ledger.
+Recommended first slice: **Phase A — Canvas action repair** (RGL `dragConfig.cancel` + `data-no-drag`),
+proven with real-pointer QA. No code changed this pass. PROJECT_STATE corrected;
+`editor-ux-architecture-correction.md` banner-marked superseded.
+
+---
+
+## 2026-07-01 — Editor UX Architecture Correction (canvas actions + inline style + toolbar) [SUPERSEDED]
+
+Correction pass on the editor interaction model. Audit + plan committed to
+[docs/editor-ux-architecture-correction.md](../editor-ux-architecture-correction.md).
+
+**Shipped + browser-verified (authenticated editor):**
+- **P1 canvas duplicate/delete** — were coalescing into RGL drag history and selecting from a stale
+  layout. Now discrete, undoable id-based hook actions (`duplicateWidgetById`/`deleteWidgetById`),
+  new copy selected on duplicate, delete immediate (no confirm; undo restores). Threaded shell →
+  `GridVisualEditor` → `GridVisualSectionEditor` → toolbar/context-menu.
+- **P2 inline editing preserves style** — `InlineTextEditable` inherits the widget's effective
+  presentation (`getInlineTextPresentation`) inside its style wrapper instead of a plain white box.
+- **P3/P4 toolbar foundation** — icon-first **Advanced** button on the floating toolbar opens the
+  inspector's Advanced tab (baked inline SVG; no icon package).
+
+**Documented, not shipped:** full toolbar design popovers, inspector Design-tab trim, media/interactive
+widget design coverage, and the **Form Container** migration (current `form` is monolithic — legacy
+widget kept working; submissions/CSV/PDF/notify untouched).
+
+**Validation:** typegen, tsc, build, **138/138** assertions (added
+`editor-ux-correction.assertions.ts` + P1/P2 pure assertions), Hebrew scan clean, RGL boundary + full
+scan clean, no migrations, no packages. Live QA: delete→undo, duplicate→select→undo, inline heading
+kept 36px/bold/Heebo/color, Advanced button switched the inspector tab.
+
+---
+
+## 2026-07-01 — Product Recovery / Reality Audit (preview + live URL + forms)
+
+Feature work paused for a reality-audit pass. Reproduced (not assumed) the owner's reports against the running
+app + DB: preview and live publishing were unusable because the **public render + preview routes were pinned to
+the hardcoded `local-site` constant** while admin worked in the owner's own project (`rnteacher`) — so the owner's
+published pages were never found by any public/preview route. `/preview/page-1` rendered "העמוד לא נמצא";
+`/page-1` 404'd; publish surfaced no URL.
+
+**Shipped (no migration, no packages, no new widgets):**
+- `active-public-project.ts` — session-aware, request-cached, non-mutating public/preview project resolver; wired
+  into all public + preview entry points and the render-pipeline resolvers (page/binding/listing) and the forms
+  submit route, so the whole request observes one project.
+- Preview shows the owner's draft-or-published work (`getPreviewPageBySlug`), owner-scoped.
+- Live-URL UI: `PublishPageButton` shows the live URL + copy + open; live links on page detail + pages list;
+  `pagePublicPath`/`pagePublicUrl` helpers. Domain publishing labeled deferred in the UI.
+
+**Forms:** audited and found **genuinely implemented AND reachable** (palette widget, field editor, public submit
+API, submissions viewer + CSV + PDF + notify rules, all in the sidebar). Only defect was the submit route's project
+pin — fixed. `form_submissions` empty (nothing submitted yet).
+
+**Validation:** `next typegen`, `tsc --noEmit`, `npm run build`, 137/137 assertions, Hebrew scan, RGL scan — all
+green. Package diff = pre-existing `pdfmake` only. **Authenticated browser QA BLOCKED** (no browser connected /
+OAuth not drivable); verified at source, route (HTTP probes), and DB level instead. Owner decision recorded:
+session-based clean root URL for the live URL now; public-by-domain deferred. Full detail at the top of
+[PROJECT_STATE.md](PROJECT_STATE.md).
+
+---
+
 ## Session 250 - Phase X8J-Owner-QA: Auth Blocked / X8K Decision
 
 **Date:** 2026-06-11

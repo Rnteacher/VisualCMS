@@ -109,21 +109,7 @@ assert(
   [],
 );
 
-// Hero widget with backgroundMediaAssetId
-assert(
-  "hero widget with backgroundMediaAssetId returns [id]",
-  collectMediaAssetIds(
-    makeLayout([
-      {
-        type: "hero",
-        props: { heading: "H", subheading: "", ctaLabel: "", ctaHref: "#", backgroundImageUrl: null, overlayOpacity: 0, backgroundMediaAssetId: "uuid-hero-1" },
-      },
-    ]),
-  ),
-  ["uuid-hero-1"],
-);
-
-// Mixed: image + hero, each with asset references
+// Mixed: two image widgets, each with asset references
 assert(
   "mixed widgets return both IDs (deduplicated)",
   collectMediaAssetIds(
@@ -133,8 +119,8 @@ assert(
         props: { src: "", alt: "", caption: null, aspectRatio: "auto", objectFit: "cover", mediaAssetId: "uuid-a" },
       },
       {
-        type: "hero",
-        props: { heading: "H", subheading: "", ctaLabel: "", ctaHref: "#", backgroundImageUrl: null, overlayOpacity: 0, backgroundMediaAssetId: "uuid-b" },
+        type: "video",
+        props: { src: "", mediaAssetId: "uuid-b", posterMediaAssetId: "", posterUrl: "", title: "", controls: true, autoplay: false, muted: false, loop: false, playsInline: true, aspectRatio: "16:9" },
       },
     ]),
   ),
@@ -159,35 +145,13 @@ assert(
   ["uuid-shared"],
 );
 
-// Cards widget with per-item mediaAssetId
+// Non-media widgets are ignored
 assert(
-  "cards item mediaAssetId values are collected",
-  collectMediaAssetIds(
-    makeLayout([
-      {
-        type: "cards",
-        props: {
-          title: "Cards",
-          columns: 3,
-          items: [
-            { title: "A", mediaAssetId: "uuid-card-a" },
-            { title: "B", imageUrl: "https://example.com/b.jpg" },
-            { title: "C", mediaAssetId: "uuid-card-c" },
-          ],
-        },
-      },
-    ]),
-  ),
-  ["uuid-card-a", "uuid-card-c"],
-);
-
-// Non-image/hero widgets are ignored
-assert(
-  "richText and cta widgets do not contribute IDs",
+  "richText and divider widgets do not contribute IDs",
   collectMediaAssetIds(
     makeLayout([
       { type: "richText", props: { html: "<p>hi</p>" } },
-      { type: "cta", props: { heading: "H", body: "", buttonLabel: "B", buttonHref: "#", align: "center" } },
+      { type: "divider", props: {} },
     ]),
   ),
   [],

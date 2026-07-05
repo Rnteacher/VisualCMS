@@ -16,17 +16,15 @@ import {
 import { getReusableComponentById } from "@/lib/cms/reusable-components";
 import { buildHeaderAssignmentInput } from "@/lib/grid-cms/header-assignment-rules";
 import { buildFooterAssignmentInput } from "@/lib/grid-cms/footer-assignment-rules";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type RouteContext = {
   params: Promise<{ componentId: string }>;
 };
 
-async function getHeaderComponent(componentId: string) {
+async function getHeaderComponent(componentId: string, siteSlug: string) {
   const result = await getReusableComponentById({
-    siteSlug: SITE_SLUG,
+    siteSlug,
     componentId,
   });
 
@@ -52,7 +50,8 @@ async function getHeaderComponent(componentId: string) {
 
 export async function GET(_request: NextRequest, { params }: RouteContext) {
   const { componentId } = await params;
-  const header = await getHeaderComponent(componentId.trim());
+  const SITE_SLUG = await getActiveAdminSiteSlug();
+  const header = await getHeaderComponent(componentId.trim(), SITE_SLUG);
   if (!header.ok) {
     return NextResponse.json(
       { ok: false, error: header.error },
@@ -99,7 +98,8 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
   const { componentId } = await params;
-  const header = await getHeaderComponent(componentId.trim());
+  const SITE_SLUG = await getActiveAdminSiteSlug();
+  const header = await getHeaderComponent(componentId.trim(), SITE_SLUG);
   if (!header.ok) {
     return NextResponse.json(
       { ok: false, error: header.error },

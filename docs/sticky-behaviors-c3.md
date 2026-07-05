@@ -49,3 +49,24 @@ relative to the viewport, bounded by the section, in the real public DOM.
 Per the recommended order, **Track L (L1 — unified insert flow)** is next after Track C.
 The deferred C3 modes remain available as a focused follow-up if a real page-spanning or
 until-sentinel sticky need arises (ideally benchmarked against the Chamama P3 pages first).
+
+## M1 follow-up — `until` mode shipped (2026-06-15)
+
+The deferred `until` mode shipped as Milestone 1.2 — pin a widget **across sections** until a sentinel element
+(referenced by id, e.g. a downstream section anchor) reaches the top.
+
+- **Model:** `DesignStickyMode` += `"until"`; `sticky.untilId?` (reuses the anchor-id sanitizer). `normalizeSticky`
+  requires a sentinel id for `until` (drops it otherwise, fail-safe); `validateSticky` enforces untilId on `until`
+  and forbids it on `section`.
+- **Render:** `until` emits **NO inline sticky CSS** — JS-off ⇒ plain flow (the accepted degradation). Instead the
+  placement cell carries `data-sticky-until="<id>"` + `data-sticky-offset="<rem>"`. `isStickyWidget` now covers
+  `until` (so the pinned cell still gets the sticky z-index decision).
+- **Runtime (first public sticky JS):** new gated `public/runtime/sticky.js` — bails on `prefers-reduced-motion`;
+  on scroll (rAF) it pins the cell via `position: fixed; top: offset` with a same-size **placeholder** holding its
+  place (no reflow), `left`/`width` frozen to its in-flow rect, and **releases when the sentinel
+  (`getElementById(untilId)`) reaches the pinned band.** Gated by `sectionsNeedStickyRuntime` (deep-scans nested
+  container panels/cards) → load-free for pages without `until`.
+- **Authoring:** the Sticky group gains a mode select (section/until) + a sentinel-id input; `he.ts` `stickyMode*`.
+- **Verification:** `sticky-position.assertions.ts` extended (until model/normalize/validate, data attrs, runtime
+  gate top-level+nested, runtime contract). The pin *visual* is the owner hand-check (needs a browser + scroll).
+  **No migration, no package.** **`page` mode shipped 2026-06-15 (Milestone 4)** — see `docs/page-sticky-mode-m4.md`.

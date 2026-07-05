@@ -106,30 +106,6 @@ const widgetDefaults = he.admin.pages.detail.structuredEditor.widgetDefaults;
  * starter values are visible when authors add a new widget.
  */
 export const widgetRegistry = {
-  hero: {
-    type: "hero",
-    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 4 },
-    defaultProps: {
-      heading: "Page Heading",
-      subheading: "A brief description of this page.",
-      ctaLabel: "Learn More",
-      ctaHref: "#",
-      backgroundImageUrl: null,
-      overlayOpacity: 0.4,
-    },
-    constraints: {
-      minColSpan: 4,
-      maxColSpan: 12,
-      minRowSpan: 2,
-      maxRowSpan: 12,
-    },
-    capabilities: {
-      canHaveBackground: true,
-      canAnimate: true,
-      canLink: true,
-    },
-  },
-
   richText: {
     type: "richText",
     defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 3 },
@@ -247,29 +223,6 @@ export const widgetRegistry = {
       canHaveBackground: false,
       canAnimate: false,
       canLink: false,
-    },
-  },
-
-  cta: {
-    type: "cta",
-    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 3 },
-    defaultProps: {
-      heading: "Ready to get started?",
-      body: "Join us today.",
-      buttonLabel: "Get Started",
-      buttonHref: "#",
-      align: "center",
-    },
-    constraints: {
-      minColSpan: 2,
-      maxColSpan: 12,
-      minRowSpan: 1,
-      maxRowSpan: 8,
-    },
-    capabilities: {
-      canHaveBackground: true,
-      canAnimate: false,
-      canLink: true,
     },
   },
 
@@ -444,41 +397,6 @@ export const widgetRegistry = {
       canHaveBackground: true,
       canAnimate: false,
       canLink: false,
-    },
-  },
-
-  cards: {
-    type: "cards",
-    // Full-width by default; 6 rows to hold a title + 3-card grid comfortably.
-    defaultPlacement: { col: 1, row: 1, colSpan: 12, rowSpan: 6 },
-    defaultProps: {
-      title: widgetDefaults.cardsSectionTitle,
-      columns: 3,
-      items: [
-        {
-          title: widgetDefaults.cardsItemTitle,
-          text: widgetDefaults.cardsItemText,
-        },
-        {
-          title: widgetDefaults.cardsItemTitle,
-          text: widgetDefaults.cardsItemText,
-        },
-        {
-          title: widgetDefaults.cardsItemTitle,
-          text: widgetDefaults.cardsItemText,
-        },
-      ],
-    },
-    constraints: {
-      minColSpan: 4,
-      maxColSpan: 12,
-      minRowSpan: 3,
-      maxRowSpan: 20,
-    },
-    capabilities: {
-      canHaveBackground: false,
-      canAnimate: false,
-      canLink: true,
     },
   },
 
@@ -1157,6 +1075,45 @@ export const widgetRegistry = {
     },
     constraints: {
       minColSpan: 3,
+      maxColSpan: 12,
+      minRowSpan: 1,
+      maxRowSpan: 8,
+    },
+    capabilities: {
+      canHaveBackground: false,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Form v2 (Phase F). Container that emits one <form>; fresh formId + panel are
+  // built by createDefaultWidget (the static default here is an empty placeholder).
+  formContainer: {
+    type: "formContainer",
+    defaultPlacement: { col: 1, row: 1, colSpan: 8, rowSpan: 8 },
+    defaultProps: { formId: "", panels: [] as ContainerPanel[] },
+    constraints: {
+      minColSpan: 3,
+      maxColSpan: 12,
+      minRowSpan: 3,
+      maxRowSpan: 40,
+    },
+    capabilities: {
+      canHaveBackground: true,
+      canAnimate: false,
+      canLink: false,
+    },
+  },
+
+  // Form v2 field widget — the concrete input is `props.fieldType`. Only insertable
+  // inside a formContainer (containment policy in form-v2.ts). Palette-gated until
+  // the authoring UI lands.
+  formField: {
+    type: "formField",
+    defaultPlacement: { col: 1, row: 1, colSpan: 6, rowSpan: 2 },
+    defaultProps: { fieldType: "text", key: "", label: "" },
+    constraints: {
+      minColSpan: 2,
       maxColSpan: 12,
       minRowSpan: 1,
       maxRowSpan: 8,

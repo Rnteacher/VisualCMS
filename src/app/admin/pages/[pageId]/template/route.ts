@@ -18,9 +18,7 @@ import {
   deactivateContentTemplate,
   getActiveSingleTemplateForPage,
 } from "@/lib/cms/content-templates";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 // ---------------------------------------------------------------------------
 // GET /admin/pages/[pageId]/template
@@ -31,6 +29,7 @@ export async function GET(
   { params }: { params: Promise<{ pageId: string }> },
 ) {
   const { pageId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   const [templateResult, contentTypesResult] = await Promise.all([
     getActiveSingleTemplateForPage({ siteSlug: SITE_SLUG, pageId }),
@@ -78,6 +77,7 @@ export async function POST(
   { params }: { params: Promise<{ pageId: string }> },
 ) {
   const { pageId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   let body: CreateTemplateBody;
   try {
@@ -132,6 +132,7 @@ export async function DELETE(
   { params }: { params: Promise<{ pageId: string }> },
 ) {
   const { pageId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   // Find the active single template for this page.
   const existing = await getActiveSingleTemplateForPage({

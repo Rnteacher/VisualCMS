@@ -2,11 +2,13 @@
  * runtime/conditions.js — Phase B3b
  *
  * Hides elements whose client-only visibility condition is not met against the
- * VISITOR's local clock. Each target carries `data-cond-time="<from>-<to>"`
- * ("HH:MM" 24h; an empty side is an open bound; from > to is an overnight
- * window). The server renders these visible (it cannot know the visitor's
- * timezone), so JS-off ⇒ content stays visible (fail-open, by design). When the
- * runtime decides a target is out of window it sets inline `display:none`
+ * VISITOR's local clock. A target may carry:
+ *   - data-cond-time="<from>-<to>" ("HH:MM" 24h; empty side = open bound; from>to
+ *     is an overnight window), and/or
+ *   - data-cond-days="0,6" — the weekdays (0=Sun … 6=Sat) it is visible on (M1.5).
+ * Both must pass (AND). The server renders these visible (it cannot know the
+ * visitor's timezone), so JS-off ⇒ content stays visible (fail-open, by design).
+ * When the runtime decides a target fails it sets inline `display:none`
  * (overriding the `display:contents` wrapper); it re-checks each minute so the
  * element appears/disappears at the boundary without a reload.
  *
@@ -31,19 +33,33 @@
     return now >= from || now <= to; // overnight
   }
 
+  function inDays(raw, dow) {
+    if (!raw) return true; // no day condition ⇒ pass
+    var parts = raw.split(",");
+    for (var i = 0; i < parts.length; i++) {
+      if (Number(parts[i]) === dow) return true;
+    }
+    return false;
+  }
+
   function evaluate(el) {
-    var raw = el.getAttribute("data-cond-time");
-    if (!raw) return;
-    var parts = raw.split("-");
-    var from = parseHHMM(parts[0]);
-    var to = parseHHMM(parts[1]);
     var d = new Date();
-    var now = d.getHours() * 60 + d.getMinutes();
-    el.style.display = inWindow(from, to, now) ? "" : "none";
+    var visible = true;
+
+    var timeRaw = el.getAttribute("data-cond-time");
+    if (timeRaw) {
+      var parts = timeRaw.split("-");
+      var now = d.getHours() * 60 + d.getMinutes();
+      visible = visible && inWindow(parseHHMM(parts[0]), parseHHMM(parts[1]), now);
+    }
+    if (visible) {
+      visible = inDays(el.getAttribute("data-cond-days"), d.getDay());
+    }
+    el.style.display = visible ? "" : "none";
   }
 
   function tick() {
-    var nodes = document.querySelectorAll("[data-cond-time]");
+    var nodes = document.querySelectorAll("[data-cond-time],[data-cond-days]");
     for (var i = 0; i < nodes.length; i++) evaluate(nodes[i]);
   }
 

@@ -5,7 +5,9 @@ import { DuplicatePageButton } from "@/components/admin/pages/DuplicatePageButto
 import { PageMetadataEditor } from "@/components/admin/pages/PageMetadataEditor";
 import { PublishPageButton } from "@/components/admin/pages/PublishPageButton";
 import { getAdminPageById } from "@/lib/cms/admin-pages";
+import { currentUserOwnsPage } from "@/lib/cms/admin-page-actions";
 import { formatHebrewDateTime } from "@/lib/format/date";
+import { getSiteBaseUrl, pagePublicUrl } from "@/lib/site/site-url";
 import { he } from "@/lib/i18n/he";
 
 const statusClasses = {
@@ -40,8 +42,10 @@ export default async function AdminPageDetailPage({
 
   const { pageId } = await params;
   const page = await getAdminPageById(pageId);
+  const liveUrl = page ? pagePublicUrl(getSiteBaseUrl(), page.slug) : "";
 
-  if (!page) {
+  // Owner-gating (M7): hide pages outside the current user's workspace.
+  if (!page || !(await currentUserOwnsPage(pageId))) {
     return (
       <div dir="rtl" className="space-y-6">
         <Link
@@ -96,13 +100,23 @@ export default async function AdminPageDetailPage({
             >
               {he.admin.pages.detail.openVisualEditor}
             </Link>
+            <a
+              href={`/preview/${page.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              {he.admin.pages.detail.previewLink}
+            </a>
             {page.status === "published" ? (
-              <Link
-                href={`/preview/${page.slug}`}
-                className="rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              <a
+                href={liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-md border border-emerald-600 bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
               >
-                {he.admin.pages.detail.previewLink}
-              </Link>
+                {he.admin.pages.detail.liveLink}
+              </a>
             ) : null}
           </div>
         </div>
@@ -164,10 +178,15 @@ export default async function AdminPageDetailPage({
         initialDescription={page.description}
         initialSeoTitle={page.seo_title}
         initialSeoDescription={page.seo_description}
+        initialOgImage={page.og_image}
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <PublishPageButton pageId={page.id} currentStatus={page.status} />
+        <PublishPageButton
+          pageId={page.id}
+          currentStatus={page.status}
+          liveUrl={liveUrl}
+        />
         <DuplicatePageButton pageId={page.id} />
         <ArchivePageButton pageId={page.id} currentStatus={page.status} />
       </div>

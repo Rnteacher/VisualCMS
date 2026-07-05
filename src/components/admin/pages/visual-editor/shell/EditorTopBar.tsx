@@ -11,6 +11,14 @@
  */
 
 import type { BreakpointName } from "@/lib/grid-cms/schema";
+import {
+  ZOOM_DEFAULT,
+  canZoomIn,
+  canZoomOut,
+  formatZoom,
+  zoomIn,
+  zoomOut,
+} from "@/lib/grid-cms/editor-zoom";
 import { he } from "@/lib/i18n/he";
 import type { EditorZoom, PublishStatus, SaveStatus } from "../usePageEditorState";
 import type { DesignUnitEditorKind } from "./design-unit-editor-context";
@@ -28,6 +36,7 @@ const t = he.admin.pages.detail.fullScreenEditor;
 const componentT = he.admin.components.editor;
 const designUnitT = he.admin.designUnits;
 const breakpointT = t.breakpointSwitcher;
+const zoomT = he.admin.pages.detail.visualEditor.zoom;
 
 const STATUS_CHIP: Record<"draft" | "published" | "archived", string> = {
   published: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -262,13 +271,15 @@ export function EditorTopBar({
         : "bg-violet-600 hover:bg-violet-500";
 
   function handleZoomDown() {
-    if (zoom === 100) onZoomChange(75);
-    else if (zoom === 75) onZoomChange(50);
+    onZoomChange(zoomOut(zoom));
   }
 
   function handleZoomUp() {
-    if (zoom === 50) onZoomChange(75);
-    else if (zoom === 75) onZoomChange(100);
+    onZoomChange(zoomIn(zoom));
+  }
+
+  function handleZoomReset() {
+    onZoomChange(ZOOM_DEFAULT);
   }
 
   return (
@@ -405,23 +416,34 @@ export function EditorTopBar({
 
       {/* ── Right group: zoom + preview + save ───────────────────────── */}
 
-      {/* Zoom −/n/+ */}
+      {/* Zoom −/n/+ (E3 continuous zoom; click % to reset to 100) */}
       <div className="flex shrink-0 items-center gap-0.5">
         <button
           type="button"
           onClick={handleZoomDown}
-          disabled={zoom === 50}
+          disabled={!canZoomOut(zoom)}
+          title={zoomT.zoomOut}
+          aria-label={zoomT.zoomOut}
           className="flex h-7 w-7 items-center justify-center rounded text-base leading-none text-slate-500 transition-colors hover:bg-gray-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
         >
           −
         </button>
-        <span className="min-w-[42px] text-center text-xs font-medium tabular-nums text-slate-700">
-          {zoom}%
-        </span>
+        <button
+          type="button"
+          onClick={handleZoomReset}
+          disabled={zoom === ZOOM_DEFAULT}
+          title={zoomT.reset}
+          aria-label={zoomT.reset}
+          className="min-w-[42px] rounded text-center text-xs font-medium tabular-nums text-slate-700 transition-colors hover:bg-gray-100 disabled:cursor-default disabled:hover:bg-transparent"
+        >
+          {formatZoom(zoom)}
+        </button>
         <button
           type="button"
           onClick={handleZoomUp}
-          disabled={zoom === 100}
+          disabled={!canZoomIn(zoom)}
+          title={zoomT.zoomIn}
+          aria-label={zoomT.zoomIn}
           className="flex h-7 w-7 items-center justify-center rounded text-base leading-none text-slate-500 transition-colors hover:bg-gray-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
         >
           +

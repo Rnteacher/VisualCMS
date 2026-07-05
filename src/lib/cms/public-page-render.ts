@@ -12,7 +12,7 @@ import type { Page } from "./pages";
 import type { MediaAssetMap } from "@/lib/media/media-assets";
 import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
 import type { GridSection, GridPageLayout } from "@/lib/grid-cms/schema";
-import { getActiveProjectSlug } from "./active-project";
+import { getActivePublicSiteSlug } from "./active-public-project";
 import { getSiteTheme } from "./site-theme";
 import {
   collectMediaAssetIds,
@@ -47,7 +47,7 @@ export async function resolvePublicPageRender(
   /** H3: the request query, threaded so server-paginated listings can read their page. */
   searchParams?: Record<string, string | string[] | undefined>,
 ): Promise<ResolvedPublicPage> {
-  const siteSlug = getActiveProjectSlug();
+  const siteSlug = await getActivePublicSiteSlug();
 
   const rawLayout = page.layout as unknown;
   const doc = normalizeGridDocument(rawLayout);

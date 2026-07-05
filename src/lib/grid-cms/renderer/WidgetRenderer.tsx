@@ -4,8 +4,7 @@ import type {
   BadgeWidgetProps,
   ButtonWidgetProps,
   CardsGridWidgetProps,
-  CardsWidgetProps,
-  AlertWidgetProps,
+    AlertWidgetProps,
   PricingWidgetProps,
   FormWidgetProps,
   ListingWidgetProps,
@@ -17,15 +16,13 @@ import type {
   ChartWidgetProps,
   ComponentInstanceWidgetProps,
   CountdownWidgetProps,
-  CtaWidgetProps,
-  DividerWidgetProps,
+    DividerWidgetProps,
   DynamicFieldWidgetProps,
   EmbedWidgetProps,
   FrameWidgetProps,
   GalleryWidgetProps,
   HeadingWidgetProps,
-  HeroWidgetProps,
-  ImageWidgetProps,
+    ImageWidgetProps,
   IconWidgetProps,
   NavWidgetProps,
   FaqWidgetProps,
@@ -43,6 +40,8 @@ import type {
   TextWidgetProps,
   TimelineWidgetProps,
   VideoWidgetProps,
+  FormContainerWidgetProps,
+  FormFieldWidgetProps,
   WidgetInstance,
 } from "@/lib/grid-cms/schema";
 import { AccordionWidget } from "./widgets/AccordionWidget";
@@ -51,7 +50,6 @@ import { BadgeWidget } from "./widgets/BadgeWidget";
 import { ButtonWidget } from "./widgets/ButtonWidget";
 import type { MediaAsset, MediaAssetMap } from "@/lib/media/media-assets";
 import type { ReusableComponentMap } from "@/lib/content-engine/reusable-component-db-types";
-import { CardsWidget } from "./widgets/CardsWidget";
 import { CardsGridWidget } from "./widgets/CardsGridWidget";
 import { CarouselWidget } from "./widgets/CarouselWidget";
 import { ChartWidget } from "./widgets/ChartWidget";
@@ -66,7 +64,8 @@ import { RatingWidget } from "./widgets/RatingWidget";
 import { ImageCompareWidget } from "./widgets/ImageCompareWidget";
 import { FlipCardWidget } from "./widgets/FlipCardWidget";
 import { ComponentInstanceWidget } from "./widgets/ComponentInstanceWidget";
-import { CtaWidget } from "./widgets/CtaWidget";
+import { FormContainerWidget } from "./widgets/FormContainerWidget";
+import { FormFieldWidget } from "./widgets/FormFieldWidget";
 import { DividerWidget } from "./widgets/DividerWidget";
 import { DynamicFieldWidget } from "./widgets/DynamicFieldWidget";
 import { EmbedWidget } from "./widgets/EmbedWidget";
@@ -74,7 +73,6 @@ import { GalleryWidget } from "./widgets/GalleryWidget";
 import type { ResolvedGalleryItem } from "./widgets/GalleryWidget";
 import { normalizeGalleryProps } from "../gallery-utils";
 import { HeadingWidget } from "./widgets/HeadingWidget";
-import { HeroWidget } from "./widgets/HeroWidget";
 import { IconWidget } from "./widgets/IconWidget";
 import { ImageWidget } from "./widgets/ImageWidget";
 import { NavWidget } from "./widgets/NavWidget";
@@ -114,6 +112,8 @@ import {
   getMouseParallaxDataAttributes,
 } from "../animation";
 import type { WidgetAnimation, WidgetEntranceAnimation } from "../animation";
+import { compileWidgetTimeline, widgetTimelineClassName } from "../animation-timeline";
+import { scopedCssToStyle } from "../scoped-css";
 import {
   getPresetSkinClass,
   mergePresetStyle,
@@ -123,6 +123,7 @@ import {
   getWrapperLinkAttributes,
   isWrapperLinkEligible,
 } from "../wrapper-link";
+import { getTooltipAttributes, getTooltipClassName } from "../tooltip";
 
 // ---------------------------------------------------------------------------
 // Media asset URL resolution helpers
@@ -212,52 +213,6 @@ function resolveVideoProps(
   }
 
   return { ...props, src, posterUrl };
-}
-
-/**
- * Resolves the effective `backgroundImageUrl` for a Hero widget.
- *
- * Resolution order:
- *   1. If `props.backgroundMediaAssetId` is set and the asset exists in the
- *      map, use the asset's best URL, falling back to `props.backgroundImageUrl`.
- *   2. Otherwise use `props.backgroundImageUrl` as-is.
- */
-function resolveHeroBackground(
-  props: HeroWidgetProps,
-  mediaAssets: MediaAssetMap | undefined,
-): string | null {
-  if (props.backgroundMediaAssetId) {
-    const asset = mediaAssets?.[props.backgroundMediaAssetId];
-    if (asset) {
-      return pickAssetUrl(asset) ?? props.backgroundImageUrl;
-    }
-  }
-  return props.backgroundImageUrl;
-}
-
-/**
- * Resolves card item images from media assets while preserving raw image URL
- * fallback. CardsWidget remains unaware of MediaAssetMap and receives regular
- * imageUrl values.
- */
-function resolveCardsProps(
-  props: CardsWidgetProps,
-  mediaAssets: MediaAssetMap | undefined,
-): CardsWidgetProps {
-  if (!props.items?.length) return props;
-
-  return {
-    ...props,
-    items: props.items.map((item) => {
-      if (!item.mediaAssetId) return item;
-      const asset = mediaAssets?.[item.mediaAssetId];
-      if (!asset) return item;
-      return {
-        ...item,
-        imageUrl: pickAssetUrl(asset) ?? item.imageUrl,
-      };
-    }),
-  };
 }
 
 /**
@@ -386,16 +341,6 @@ export function WidgetRenderer({
   let element: React.ReactNode = null;
 
   switch (widget.type) {
-    case "hero": {
-      const props = widget.props as HeroWidgetProps;
-      const resolvedBackground = resolveHeroBackground(props, mediaAssets);
-      element = (
-        <HeroWidget
-          props={{ ...props, backgroundImageUrl: resolvedBackground }}
-        />
-      );
-      break;
-    }
     case "richText":
       element = <RichTextWidget props={widget.props as RichTextWidgetProps} />;
       break;
@@ -428,9 +373,6 @@ export function WidgetRenderer({
       );
       break;
     }
-    case "cta":
-      element = <CtaWidget props={widget.props as CtaWidgetProps} />;
-      break;
     case "heading":
       element = <HeadingWidget props={widget.props as HeadingWidgetProps} />;
       break;
@@ -568,11 +510,6 @@ export function WidgetRenderer({
     case "flipCard":
       element = <FlipCardWidget props={widget.props as FlipCardWidgetProps} />;
       break;
-    case "cards": {
-      const props = widget.props as CardsWidgetProps;
-      element = <CardsWidget props={resolveCardsProps(props, mediaAssets)} />;
-      break;
-    }
     case "cardsGrid": {
       // Container Widget - nested card sections render via SectionRenderer.
       // depth>=1 means this grid was smuggled into another nested container;
@@ -654,6 +591,26 @@ export function WidgetRenderer({
       );
       break;
     }
+    case "formField":
+      element = <FormFieldWidget props={widget.props as FormFieldWidgetProps} />;
+      break;
+    case "formContainer": {
+      // Container Widget — its panel sections render via SectionRenderer inside a
+      // single <form>. Same depth guard as the other containers (no nesting).
+      if (depth >= 1) {
+        element = null;
+        break;
+      }
+      element = (
+        <FormContainerWidget
+          props={widget.props as FormContainerWidgetProps}
+          pageId={pageId}
+          widgetId={widget.id}
+          mediaAssets={mediaAssets}
+        />
+      );
+      break;
+    }
     case "componentInstance": {
       const props = widget.props as ComponentInstanceWidgetProps;
       element = (
@@ -701,28 +658,44 @@ export function WidgetRenderer({
   // keyframe in reverse) on viewport-leave and clears it on re-entry.
   // M3: mouse-parallax — data-mousefx carries the bounded max travel; the runtime
   // drives --mfx-x/--mfx-y, consumed by the vc-mousefx class's CSS `translate`.
-  const animData = {
+  // Wrapper data-attributes: animation triggers/parallax + (M1) a pure-CSS tooltip.
+  const wrapperData = {
     ...getEntranceAnimationDataAttributes(effectiveAnimation),
     ...getExitAnimationDataAttributes(effectiveAnimation),
     ...getMouseParallaxDataAttributes(effectiveAnimation),
+    ...getTooltipAttributes(widget.advanced?.tooltip),
   };
-  const hasAnimData = Object.keys(animData).length > 0;
+  const hasWrapperData = Object.keys(wrapperData).length > 0;
   // B2c: pure-CSS hover effect class (no JS, no keyframes).
   const hoverClass = getHoverEffectClassName(effectiveAnimation);
   const parallaxClass = getMouseParallaxClassName(effectiveAnimation);
+  // M1: pure-CSS tooltip class (hover/focus bubble via ::after; zero-JS).
+  const tooltipClass = getTooltipClassName(widget.advanced?.tooltip);
+  // D6 (M5 #17): scoped custom CSS — allowlisted declarations applied as inline
+  // style (scoped to this element by construction). Author intent wins, so it
+  // merges LAST over token/animation styles.
+  const scopedCss = scopedCssToStyle(widget.advanced?.customCss);
   const inlineStyle =
-    colorInline || spacingInline || animStyle
-      ? { ...colorInline, ...spacingInline, ...animStyle }
+    colorInline || spacingInline || animStyle || scopedCss
+      ? { ...colorInline, ...spacingInline, ...animStyle, ...scopedCss }
       : undefined;
-  const className = [presetSkinClass, styleClass, animClass, hoverClass, parallaxClass]
+  // M6 #22: a keyframe timeline compiles to a scoped <style> (@keyframes + a
+  // class rule + a reduced-motion override) emitted next to the widget — pure
+  // CSS, zero-JS, load-triggered. The wrapper gets the generated class.
+  const timeline = compileWidgetTimeline(
+    effectiveAnimation?.timeline,
+    widgetTimelineClassName(widget.id),
+  );
+  const className = [presetSkinClass, styleClass, animClass, hoverClass, parallaxClass, tooltipClass, timeline?.className]
     .filter(Boolean)
     .join(" ");
 
   const content =
-    !className && !inlineStyle && !hasAnimData ? (
+    !className && !inlineStyle && !hasWrapperData ? (
       <>{element}</>
     ) : (
-      <div className={className || undefined} style={inlineStyle} {...animData}>
+      <div className={className || undefined} style={inlineStyle} {...wrapperData}>
+        {timeline ? <style dangerouslySetInnerHTML={{ __html: timeline.css }} /> : null}
         {element}
       </div>
     );

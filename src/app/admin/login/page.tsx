@@ -11,6 +11,7 @@ export default async function AdminLoginPage(props: PageProps<"/admin/login">) {
     auth_failed: he.errors.authFailed,
     missing_code: he.errors.missingCode,
     config_error: he.errors.configError,
+    not_allowed: he.errors.notAllowed,
   };
 
   const errorMessage =

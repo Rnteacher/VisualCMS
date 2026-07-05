@@ -13,15 +13,14 @@
 
 import { NextResponse } from "next/server";
 import { publishContentEntry } from "@/lib/cms/content-entries";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 export async function POST(
   _req: Request,
   { params }: { params: Promise<{ entryId: string }> },
 ): Promise<NextResponse> {
   const { entryId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   if (!entryId?.trim()) {
     return NextResponse.json(

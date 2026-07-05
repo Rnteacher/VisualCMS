@@ -53,15 +53,9 @@ import { getPublishedPageById } from "@/lib/cms/pages";
 import { getContentEntryBySlugAndContentTypeId } from "@/lib/cms/content-entries";
 import { isReservedRouteBase } from "@/lib/content-engine/template-db-types";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActivePublicSiteSlug } from "@/lib/cms/active-public-project";
 import { getSiteBaseUrl } from "@/lib/site/site-url";
 import { buildPublicMetadata } from "@/lib/site/page-metadata";
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-const SITE_SLUG = getActiveProjectSlug();
 
 // ---------------------------------------------------------------------------
 // Types
@@ -85,6 +79,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // Quick guards — avoid DB calls for reserved or invalid segments.
   if (isReservedRouteBase(routeBase)) return {};
 
+  const SITE_SLUG = await getActivePublicSiteSlug();
   const templateResult = await getActiveSingleTemplateByRouteBase({
     siteSlug: SITE_SLUG,
     routeBase,
@@ -111,6 +106,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: page.seo_description,
     path: `/${routeBase}/${entrySlug}`,
     baseUrl: getSiteBaseUrl(),
+    ogImage: page.og_image,
   });
 }
 
@@ -131,6 +127,8 @@ export default async function SingleEntryPage({ params, searchParams }: Props) {
   if (isReservedRouteBase(routeBase)) {
     notFound();
   }
+
+  const SITE_SLUG = await getActivePublicSiteSlug();
 
   // ── Step 2: resolve active single template by routeBase ───────────────────
   const templateResult = await getActiveSingleTemplateByRouteBase({

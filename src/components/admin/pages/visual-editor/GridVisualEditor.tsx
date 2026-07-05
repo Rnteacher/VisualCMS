@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import {
-  getBreakpointColumnCount,
   type WidgetDropCell,
+  type WidgetPartialProps,
 } from "@/lib/grid-cms/editor-utils";
+import type { DesignStyle } from "@/lib/grid-cms/design-style";
+import { colsForBreakpoint } from "@/lib/grid-cms/grid-density";
 import { resolveEditableSurfaceMaxWidthPx } from "@/lib/grid-cms/section-style";
 import type { DesignUnitCanvasProfile } from "@/lib/grid-cms/design-unit-profiles";
 import { resolveEditorCanvasFrame } from "@/lib/grid-cms/editor-canvas-frame";
+import { formatZoom, zoomScale } from "@/lib/grid-cms/editor-zoom";
 import type {
   BreakpointName,
   GridPageLayout,
@@ -58,10 +61,22 @@ type Props = {
   onLayoutChange?: (nextLayout: GridPageLayout) => void;
   selectedWidgetId?: string | null;
   onSelectWidget?: (widgetId: string) => void;
+  /** Discrete, undoable duplicate/delete of a specific widget (canvas actions). */
+  onDuplicateWidget?: (widgetId: string) => void;
+  onDeleteWidget?: (widgetId: string) => void;
+  /** Opens the inspector Advanced tab for a widget (toolbar "advanced" action). */
+  onOpenAdvanced?: (widgetId: string) => void;
+  /** Discrete, undoable props update for a specific widget (on-canvas editing). */
+  onUpdateWidgetProps?: (widgetId: string, props: WidgetPartialProps) => void;
+  /** Discrete, undoable style / preset updates (contextual design toolbar). */
+  onUpdateWidgetStyle?: (widgetId: string, style: Partial<DesignStyle> | undefined) => void;
+  onUpdateWidgetPreset?: (widgetId: string, presetId: string | undefined) => void;
   selectedSectionId?: string | null;
   onSelectSection?: (sectionId: string) => void;
   activeBreakpoint?: BreakpointName;
-  zoom?: 100 | 75 | 50;
+  zoom?: number;
+  /** C1b (#18): the page grid density (12 base / 24 dense). Default 12. */
+  density?: 12 | 24;
   variant?: "panel" | "canvas";
   /** Design-unit canvas profile (X7C) — drives editor frame sizing + label. */
   canvasProfile?: DesignUnitCanvasProfile;
@@ -89,10 +104,17 @@ export function GridVisualEditor({
   onLayoutChange,
   selectedWidgetId,
   onSelectWidget,
+  onDuplicateWidget,
+  onDeleteWidget,
+  onOpenAdvanced,
+  onUpdateWidgetProps,
+  onUpdateWidgetStyle,
+  onUpdateWidgetPreset,
   selectedSectionId,
   onSelectSection,
   activeBreakpoint = "desktop",
   zoom = 100,
+  density = 12,
   variant = "panel",
   canvasProfile,
   onAddWidget,
@@ -109,7 +131,7 @@ export function GridVisualEditor({
   const breakpointT = fullT.breakpointSwitcher;
   const canvasPreviewT = fullT.canvasPreview;
   const slotT = fullT.siteLayoutSlots;
-  const cols = getBreakpointColumnCount(activeBreakpoint);
+  const cols = colsForBreakpoint(activeBreakpoint, density);
 
   // X7C — resolve the editor canvas frame from the design-unit profile. The
   // frame's effective max-width replaces the old per-breakpoint device cap, so
@@ -180,8 +202,15 @@ export function GridVisualEditor({
           section={section}
           sectionIndex={index}
           activeBreakpoint={activeBreakpoint}
+          density={density}
           selectedWidgetId={selectedWidgetId}
           onSelectWidget={onSelectWidget}
+          onDuplicateWidget={onDuplicateWidget}
+          onDeleteWidget={onDeleteWidget}
+          onOpenAdvanced={onOpenAdvanced}
+          onUpdateWidgetProps={onUpdateWidgetProps}
+          onUpdateWidgetStyle={onUpdateWidgetStyle}
+          onUpdateWidgetPreset={onUpdateWidgetPreset}
           selectedSectionId={selectedSectionId}
           onSelectSection={onSelectSection}
           onSectionChange={(nextSection) =>
@@ -269,18 +298,16 @@ export function GridVisualEditor({
             <span className="font-semibold text-slate-700">
               {deviceFrameLabel}
             </span>
-            {zoom < 100 ? (
+            {zoom !== 100 ? (
               <>
                 <span className="text-slate-300">·</span>
-                <span className="text-slate-500">
-                  {zoom === 75 ? canvasPreviewT.zoom75 : canvasPreviewT.zoom50}
-                </span>
+                <span className="text-slate-500">{formatZoom(zoom)}</span>
               </>
             ) : null}
           </div>
 
-          {/* Zoom note */}
-          {zoom < 100 ? (
+          {/* Zoom note — editing is most precise at 100%. */}
+          {zoom !== 100 ? (
             <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
               {canvasPreviewT.editingBestAt100}
             </p>
@@ -306,9 +333,9 @@ export function GridVisualEditor({
               child of the section card and is measured independently. */}
           <div
             style={
-              zoom < 100
+              zoom !== 100
                 ? {
-                    transform: `scale(${zoom / 100})`,
+                    transform: `scale(${zoomScale(zoom)})`,
                     transformOrigin: "top center",
                   }
                 : undefined
@@ -359,11 +386,18 @@ export function GridVisualEditor({
                       section={section}
                       sectionIndex={index}
                       activeBreakpoint={activeBreakpoint}
+                      density={density}
                       frameMaxWidthPx={canvasFrame.maxWidthPx}
                       showDeviceFrame={canvasFrame.showDeviceChrome}
                       frameMinHeightPx={canvasFrame.minHeightPx}
                       selectedWidgetId={selectedWidgetId}
                       onSelectWidget={onSelectWidget}
+                      onDuplicateWidget={onDuplicateWidget}
+                      onDeleteWidget={onDeleteWidget}
+                      onOpenAdvanced={onOpenAdvanced}
+                      onUpdateWidgetProps={onUpdateWidgetProps}
+                      onUpdateWidgetStyle={onUpdateWidgetStyle}
+                      onUpdateWidgetPreset={onUpdateWidgetPreset}
                       selectedSectionId={selectedSectionId}
                       onSelectSection={onSelectSection}
                       onSectionChange={(nextSection) =>

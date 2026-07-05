@@ -7,15 +7,14 @@
 
 import { NextResponse } from "next/server";
 import { deactivateSiteLayoutAssignment } from "@/lib/cms/site-layout-assignments";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ assignmentId: string }> },
 ) {
   const { assignmentId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   if (!assignmentId?.trim()) {
     return NextResponse.json(
       { ok: false, error: "missing_assignment_id" },

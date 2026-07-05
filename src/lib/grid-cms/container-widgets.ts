@@ -22,6 +22,12 @@
 import { widgetRegistry } from "./widgets";
 import { he } from "@/lib/i18n/he";
 import { NESTED_PANEL_ALLOWED_WIDGET_TYPES } from "./containment-policy";
+import {
+  FORM_FIELD_WIDGET_TYPE,
+  generateFormId,
+  normalizeFormContainerProps,
+  type FormContainerWidgetProps,
+} from "./form-v2";
 import { deepCloneCardsGridProps } from "./cardsgrid-widgets";
 import type { DesignAdvanced, DesignStyle } from "./design-style";
 import type {
@@ -50,7 +56,7 @@ import type {
 // ---------------------------------------------------------------------------
 
 /** Widget types that are Container Widgets (own nested panels). */
-export const CONTAINER_WIDGET_TYPES = ["tabs", "accordion", "cardsGrid", "carousel", "frame"] as const;
+export const CONTAINER_WIDGET_TYPES = ["tabs", "accordion", "cardsGrid", "carousel", "frame", "formContainer"] as const;
 
 /** Curated Frame skin presets (CSS classes only). */
 export const FRAME_VARIANTS = ["subtle", "elevated", "outline", "brutalist", "glass"] as const;
@@ -115,6 +121,11 @@ export function isContainerWidgetType(
 export function getAllowedNestedWidgetTypes(
   containerType: string,
 ): WidgetType[] {
+  // Form v2: a form container additionally allows the field widget (only place
+  // `formField` is insertable — enforced by the containment policy in form-v2.ts).
+  if (containerType === "formContainer") {
+    return [...SHARED_NESTED_ALLOWED_WIDGET_TYPES, FORM_FIELD_WIDGET_TYPE as WidgetType];
+  }
   if (
     containerType === "tabs" ||
     containerType === "accordion" ||
@@ -913,8 +924,17 @@ export function addNestedWidget<T extends WithPanels>(
   panelId: string,
   sectionId: string,
   type: WidgetType,
+  /**
+   * The host container type. When given, the per-container allowlist applies
+   * (e.g. a `formContainer` also permits `formField`); omitted ⇒ the shared leaf
+   * allowlist (back-compat for existing callers).
+   */
+  containerType?: string,
 ): T {
-  if (!isAllowedNestedType(type, SHARED_NESTED_ALLOWED_SET)) return props;
+  const allowed = containerType
+    ? new Set<WidgetType>(getAllowedNestedWidgetTypes(containerType))
+    : SHARED_NESTED_ALLOWED_SET;
+  if (!isAllowedNestedType(type, allowed)) return props;
   if (countNestedWidgets(props.panels) >= MAX_NESTED_WIDGETS_PER_CONTAINER) return props;
 
   const widget = makeWidget(type);
@@ -1071,6 +1091,13 @@ export function deepCloneContainerWidgetProps(
     const normalized = normalizeFrameProps(props);
     const panels = normalized.panels.map(clonePanelWithNewIds);
     return { panels, variant: normalized.variant } satisfies FrameWidgetProps;
+  }
+  if (type === "formContainer") {
+    // A duplicated form must be a DISTINCT form — regenerate the formId so the
+    // copy captures its own submissions rather than colliding with the original.
+    const normalized = normalizeFormContainerProps(props);
+    const panels = normalized.panels.map(clonePanelWithNewIds);
+    return { formId: generateFormId(), panels } satisfies FormContainerWidgetProps;
   }
   if (type === "cardsGrid") {
     return deepCloneCardsGridProps(props);

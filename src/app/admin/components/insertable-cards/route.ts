@@ -22,11 +22,10 @@
 
 import { NextResponse } from "next/server";
 import { getInsertableCardSources } from "@/lib/cms/reusable-components";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 export async function GET(request: Request) {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const { searchParams } = new URL(request.url);
   const hostComponentId = searchParams.get("hostComponentId")?.trim() || undefined;
 

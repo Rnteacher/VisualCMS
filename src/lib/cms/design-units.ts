@@ -11,11 +11,11 @@ import "server-only";
  * helpers themselves. It delegates — it must never fork the underlying CRUD.
  *
  * Pure projection logic lives in `design-unit-mappers.ts` (testable without a
- * DB); this file only fetches and orchestrates. The active project is resolved
- * through `getActiveProjectSlug` — no `"local-site"` literal here.
+ * DB); this file only fetches and orchestrates. The active project defaults to
+ * the current admin user's project (`getActiveAdminSiteSlug`) — no literal here.
  */
 
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 import { getAdminPagesForSite } from "@/lib/cms/admin-pages";
 import { listReusableComponents } from "@/lib/cms/reusable-components";
 import { listSectionPatterns } from "@/lib/cms/section-patterns";
@@ -63,7 +63,7 @@ export type ListDesignUnitsOptions = {
 export async function listDesignUnits(
   options: ListDesignUnitsOptions = {},
 ): Promise<DesignUnitListItem[]> {
-  const projectSlug = options.projectSlug ?? getActiveProjectSlug();
+  const projectSlug = options.projectSlug ?? (await getActiveAdminSiteSlug());
   const includePatterns = options.includePatterns ?? false;
   const includeArchived = options.includeArchived ?? false;
 

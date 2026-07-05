@@ -47,29 +47,6 @@ const section: GridSection = {
       },
     },
     {
-      id: "hero-1",
-      type: "hero",
-      props: {
-        heading: "",
-        subheading: "",
-        ctaLabel: "",
-        ctaHref: "#",
-        backgroundImageUrl: null,
-        overlayOpacity: 0.4,
-        backgroundMediaAssetId: "media-hero",
-      },
-    },
-    {
-      id: "cards-1",
-      type: "cards",
-      props: {
-        items: [
-          { title: "Card A", mediaAssetId: "media-card" },
-          { title: "Card B", mediaAssetId: "media-card" },
-        ],
-      },
-    },
-    {
       id: "video-1",
       type: "video",
       props: {
@@ -99,11 +76,9 @@ console.log("\ncollectMediaAssetIds");
 {
   const ids = collectMediaAssetIds(layout);
   assert("collects image media", ids.includes("media-image"));
-  assert("collects hero media", ids.includes("media-hero"));
-  assert("collects cards media", ids.includes("media-card"));
   assert("collects video media", ids.includes("media-video"));
   assert("collects video poster media", ids.includes("media-poster"));
-  assert("deduplicates repeated media", ids.filter((id) => id === "media-card").length === 1);
+  assert("deduplicates repeated media", ids.filter((id) => id === "media-image").length === 1);
 }
 
 console.log("\ncollectMediaAssetIdsFromSections");
@@ -111,11 +86,9 @@ console.log("\ncollectMediaAssetIdsFromSections");
 {
   const ids = collectMediaAssetIdsFromSections([section]);
   assert("section helper collects image media", ids.includes("media-image"));
-  assert("section helper collects hero media", ids.includes("media-hero"));
-  assert("section helper collects cards media", ids.includes("media-card"));
   assert("section helper collects video media", ids.includes("media-video"));
   assert("section helper collects video poster media", ids.includes("media-poster"));
-  assert("section helper returns 5 distinct ids", ids.length === 5);
+  assert("section helper returns 3 distinct ids", ids.length === 3);
 }
 
 console.log(`\n${passed + failed} assertions: ${passed} passed, ${failed} failed.\n`);

@@ -22,12 +22,10 @@ export type BreakpointName = "desktop" | "tablet" | "mobile";
 
 /** All supported widget types in the MVP widget registry. */
 export type WidgetType =
-  | "hero"
   | "richText"
   | "image"
   | "video"
   | "embed"
-  | "cta"
   | "heading"
   | "text"
   | "button"
@@ -36,7 +34,6 @@ export type WidgetType =
   | "icon"
   | "dynamicField"
   | "nav"
-  | "cards"
   | "cardsGrid"
   | "componentInstance"
   | "tabs"
@@ -66,7 +63,11 @@ export type WidgetType =
   | "imageCompare"
   | "flipCard"
   | "carousel"
-  | "frame";
+  | "frame"
+  // Form v2 (Phase F): a Form is a container; fields are real widgets sharing a
+  // formId. See form-v2.ts for the model + containment policy.
+  | "formContainer"
+  | "formField";
 
 // ---------------------------------------------------------------------------
 // Section settings
@@ -118,6 +119,14 @@ export type GridSectionSettings = {
   backgroundKenBurns?: boolean;
   /** B1 — dark overlay opacity [0, 0.85] over the background image/video (legibility). */
   backgroundOverlay?: number;
+  /**
+   * #14 — render this top-level section as a page-level OVERLAY instead of inline:
+   * `"modal"` (centered dialog) or `"offCanvas"` (side drawer). Requires `anchorId`
+   * — the overlay opens when a link targets `#<anchorId>` (zero-JS via CSS
+   * `:target`); `runtime/modal.js` adds ESC / scroll-lock / focus. Absent ⇒ normal
+   * inline section. Only honoured for top-level page sections.
+   */
+  overlay?: "modal" | "offCanvas";
   /**
    * B1 — optional full-bleed background VIDEO (sanitised URL). Renders as a
    * muted/looping/autoplaying cover `<video>` behind the content (zero-JS). Under
@@ -201,23 +210,6 @@ export type ResponsiveGridLayouts = {
 // ---------------------------------------------------------------------------
 // Widget props — one type per WidgetType
 // ---------------------------------------------------------------------------
-
-export type HeroWidgetProps = {
-  heading: string;
-  subheading: string;
-  ctaLabel: string;
-  ctaHref: string;
-  backgroundImageUrl: string | null;
-  /** 0–1 overlay opacity applied over the background image. */
-  overlayOpacity: number;
-  /**
-   * Optional reference to a registered media asset.
-   * When present and the asset can be resolved, the renderer prefers the
-   * asset's URL over `backgroundImageUrl`.  Raw URL fallback is preserved.
-   * Additive — existing layouts without this field continue to work unchanged.
-   */
-  backgroundMediaAssetId?: string | null;
-};
 
 export type RichTextWidgetProps = {
   /**
@@ -913,13 +905,13 @@ export type CountdownWidgetProps = {
 import type { AlertWidgetProps } from "./alert-utils";
 export type { AlertWidgetProps };
 
-export type CtaWidgetProps = {
-  heading: string;
-  body: string;
-  buttonLabel: string;
-  buttonHref: string;
-  align: "start" | "center" | "end";
-};
+// Form v2 (Phase F): field/container prop shapes are defined in the pure model
+// module. Type-only import (erased at runtime — no import cycle with schema).
+import type {
+  FormContainerWidgetProps,
+  FormFieldWidgetProps,
+} from "./form-v2";
+export type { FormContainerWidgetProps, FormFieldWidgetProps };
 
 /** Animated rotating-text mode for Heading v2 (Phase W1). */
 export type HeadingRotateMode = "fade" | "type";
@@ -1025,51 +1017,6 @@ export type IconWidgetProps = {
  * All fields except `title` are optional so authors can compose minimal cards
  * (title-only) or richly-composed cards with image, body text, and a CTA link.
  */
-export type CardsWidgetItem = {
-  /** Required visible title for this card. */
-  title: string;
-  /** Optional short body text below the title. */
-  text?: string;
-  /** Optional link destination. Sanitised by safeCardHref before rendering. */
-  href?: string;
-  /** Optional CTA label. Falls back to a generic locale string when omitted. */
-  linkLabel?: string;
-  /**
-   * Optional raw image URL.
-   * Used as a fallback when `mediaAssetId` is absent or cannot be resolved.
-   */
-  imageUrl?: string;
-  /**
-   * Optional reference to a registered media asset.
-   * When present and the asset can be resolved, the renderer prefers the
-   * asset's URL over `imageUrl`. Raw URL fallback is preserved.
-   * Additive — existing layouts without this field continue to work unchanged.
-   */
-  mediaAssetId?: string | null;
-};
-
-/**
- * Props for the `cards` atomic widget.
- *
- * Renders a responsive grid of static cards.  Cards are authored manually in
- * the inspector — there is no dynamic data source or Content Engine binding.
- *
- * MVP limitations:
- *   - Max 6 cards (enforced by the inspector).
- *   - No per-card design controls.
- *   - No drag-reorder UI.
- */
-export type CardsWidgetProps = {
-  /** Optional section heading rendered above the cards grid. */
-  title?: string;
-  /** Optional one-line intro text rendered below the section heading. */
-  intro?: string;
-  /** Number of columns on large (desktop) breakpoints. Clamped to 2–4. */
-  columns?: 2 | 3 | 4;
-  /** The card items. Filtered to non-empty titles before rendering. */
-  items?: CardsWidgetItem[];
-};
-
 // ---------------------------------------------------------------------------
 // CardsGrid (X7N-C) - local Container Widget: editable card slots
 // ---------------------------------------------------------------------------
@@ -1319,12 +1266,10 @@ export type FrameWidgetProps = {
  * Used to make WidgetInstance generic and type-safe.
  */
 export type WidgetPropsByType = {
-  hero: HeroWidgetProps;
   richText: RichTextWidgetProps;
   image: ImageWidgetProps;
   video: VideoWidgetProps;
   embed: EmbedWidgetProps;
-  cta: CtaWidgetProps;
   heading: HeadingWidgetProps;
   text: TextWidgetProps;
   button: ButtonWidgetProps;
@@ -1333,7 +1278,6 @@ export type WidgetPropsByType = {
   icon: IconWidgetProps;
   dynamicField: DynamicFieldWidgetProps;
   nav: NavWidgetProps;
-  cards: CardsWidgetProps;
   cardsGrid: CardsGridWidgetProps;
   componentInstance: ComponentInstanceWidgetProps;
   tabs: TabsWidgetProps;
@@ -1364,6 +1308,8 @@ export type WidgetPropsByType = {
   rating: RatingWidgetProps;
   imageCompare: ImageCompareWidgetProps;
   flipCard: FlipCardWidgetProps;
+  formContainer: FormContainerWidgetProps;
+  formField: FormFieldWidgetProps;
 };
 
 // ---------------------------------------------------------------------------

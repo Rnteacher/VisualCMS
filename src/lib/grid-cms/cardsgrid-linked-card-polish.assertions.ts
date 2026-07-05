@@ -159,7 +159,6 @@ console.log("cardsgrid-linked-card-polish (X7N-F) assertions");
     check(`18. ${c} nested palette excludes componentInstance + cardsGrid`, !getAllowedNestedWidgetTypes(c).includes("componentInstance") && !getAllowedNestedWidgetTypes(c).includes("cardsGrid"));
   }
   // 20. legacy cards unchanged.
-  check("20. legacy cards widget still registered", "cards" in widgetRegistry);
 
   // 24. RGL boundary: new/edited files RGL-free.
   for (const f of [
@@ -272,10 +271,7 @@ function sectionWithButton(): GridSection {
     check(`F5. nested ${c} palette excludes cardsGrid`, !getAllowedNestedWidgetTypes(c).includes("cardsGrid"));
   }
 
-  // F6. Legacy `cards` remains registered + valid.
-  check("F6. cards widget still registered", widgetRegistry.cards?.type === "cards");
-  const legacyCards = createDefaultWidget("cards");
-  check("F6b. createDefaultWidget('cards') produces a cards widget", legacyCards.type === "cards");
+  // F6. Legacy `cards` widget was fully removed (M5 #16) — no longer registered.
 
   // F7. CardsGrid inspector keeps the advanced title; X7N-G reframed the body
   // to Card-source-first (no equal-mode toggle).
@@ -284,11 +280,7 @@ function sectionWithButton(): GridSection {
   check("F7b. cardsGrid inspector title matches the advanced grid label", labels.cardsGrid === cardsGridLabelText);
   check("F7c. cardsGrid source intro present", he.admin.pages.detail.structuredEditor.widgetEditor.cardsGrid.linkedCard.sourceIntro.includes(termCardSource));
 
-  // F8. Legacy cards inspector includes the clarification note + linked hint.
-  const legacyEditor = read("src/components/admin/pages/inspector/widget-editors/CardsContentEditor.tsx");
-  check("F8. legacy cards editor renders legacyNote", legacyEditor.includes("t.legacyNote"));
-  check("F8b. legacy cards editor renders linkedHint", legacyEditor.includes("t.linkedHint"));
-  check("F8c. legacyNote text points to cardsGrid label", cardsT.legacyNote.includes(cardsGridLabelText) && cardsT.linkedHint.includes(cardsGridLabelText));
+  // F8. Legacy `cards` widget + its inspector were fully removed (M5 #16).
 }
 
 // --- I. X7N-G — editor/public render parity + Card-source-only defaults ------
@@ -351,7 +343,7 @@ function sectionWithButton(): GridSection {
   // Card-source widgets, publishes, and never returns layout_json.
   const route = read("src/app/admin/components/create-card-source/route.ts");
   check("H4. create-card-source forces category card", route.includes('category: "card"'));
-  check("H4b. create-card-source fixes site server-side", route.includes("getActiveProjectSlug()") && !route.includes("searchParams.get(\"site"));
+  check("H4b. create-card-source fixes site server-side", route.includes("getActiveAdminSiteSlug()") && !route.includes("searchParams.get(\"site"));
   check("H4c. create-card-source rejects disallowed Card-source widgets", route.includes("findDisallowedCardSourceEdges"));
   check("H4d. create-card-source publishes the new source", route.includes("publishReusableComponent"));
   check("H4e. create-card-source returns only safe metadata (no layout_json)", route.includes("componentId: created.component.id") && !route.includes("layout_json:"));

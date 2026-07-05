@@ -244,7 +244,7 @@ console.log("feature-list assertions (X7O-C)");
 
 // --- Regression ---
 {
-  for (const t of ["faq", "socialLinks", "stats", "logoStrip", "testimonial", "gallery", "tabs", "accordion", "cards", "cardsGrid", "hero", "cta"] as WidgetType[]) {
+  for (const t of ["faq", "socialLinks", "stats", "logoStrip", "testimonial", "gallery", "tabs", "accordion", "cardsGrid"] as WidgetType[]) {
     check(`${t} still registered`, t in widgetRegistry);
   }
 }

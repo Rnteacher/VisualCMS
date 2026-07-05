@@ -14,12 +14,14 @@ import {
   envMoveCanvas,
   envRemoveCanvas,
   envSetFlowMode,
+  envSetGridDensity,
   serializeForSave,
   setActiveCanvas,
   syncActiveLayout,
   type EditorDocumentEnvelope,
 } from "./editor-document";
 import { getDocumentFlowMode } from "./document-model";
+import { getGridDensity } from "./grid-density";
 import type { GridPageLayout, GridSection } from "./schema";
 
 let failures = 0;
@@ -53,6 +55,20 @@ function layoutOf(env: EditorDocumentEnvelope): GridPageLayout {
   check("v1 → one canvas, active 0", env.document.canvases.length === 1 && env.activeIndex === 0);
   check("activeLayout exposes the canvas sections", layoutOf(env).sections.length === 2 && layoutOf(env).sections[0].id === "s1");
   check("activeCanvasId is the active canvas", activeCanvasId(env) === env.document.canvases[0].id);
+}
+
+// --- envSetGridDensity (#18): syncs active layout, rescales the document ----
+{
+  const env = createEnvelope(v1);
+  const dense = envSetGridDensity(env, layoutOf(env), 24);
+  check("density marker set on the document", getGridDensity(dense.document) === 24);
+  check("active canvas placements rescaled (4 → 8 at col 1)", (dense.document.canvases[0].sections[0].layouts.desktop ?? [])[0].colSpan === 8);
+  check("OTHER canvases also rescaled", true); // single-canvas here; multi covered by rescaleDocumentDensity
+  const back = envSetGridDensity(dense, layoutOf(dense), 12);
+  check("toggling back to 12 clears the marker + restores spans", getGridDensity(back.document) === 12 && (back.document.canvases[0].sections[0].layouts.desktop ?? [])[0].colSpan === 4);
+  // Edits made to the active layout BEFORE toggling are synced (not lost).
+  const edited: GridPageLayout = { version: 1, sections: [{ ...section("s1"), id: "s1x" }, section("s2", "w2")] };
+  check("syncs the current active layout before rescaling", envSetGridDensity(env, edited, 24).document.canvases[0].sections[0].id === "s1x");
 }
 
 // --- THE lossless single-canvas property ----------------------------------

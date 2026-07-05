@@ -12,13 +12,11 @@
 import type {
   AccordionWidgetProps,
   CardsGridWidgetProps,
-  CardsWidgetProps,
   ContainerPanel,
   GalleryWidgetProps,
   GridPageLayout,
   GridSection,
   ImageWidgetProps,
-  HeroWidgetProps,
   LogoStripWidgetProps,
   TabsWidgetProps,
   TestimonialWidgetProps,
@@ -62,16 +60,6 @@ export function collectMediaAssetIdsFromSections(
       if (widget.type === "image") {
         const props = widget.props as ImageWidgetProps;
         if (props.mediaAssetId) ids.add(props.mediaAssetId);
-      }
-      if (widget.type === "hero") {
-        const props = widget.props as HeroWidgetProps;
-        if (props.backgroundMediaAssetId) ids.add(props.backgroundMediaAssetId);
-      }
-      if (widget.type === "cards") {
-        const props = widget.props as CardsWidgetProps;
-        for (const item of props.items ?? []) {
-          if (item.mediaAssetId) ids.add(item.mediaAssetId);
-        }
       }
       if (widget.type === "video") {
         const props = widget.props as VideoWidgetProps;

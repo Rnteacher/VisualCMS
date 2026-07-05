@@ -8,15 +8,27 @@
 
 import { AdminTopBar } from "@/components/admin/home/AdminTopBar";
 import { AdminSidebar } from "@/components/admin/home/AdminSidebar";
-import { getCurrentUserProfile } from "@/lib/cms/ownership";
+import { getCurrentAccount } from "@/lib/cms/account";
+import { isAdminTier } from "@/lib/cms/roles";
+import { listProjectsForOwner } from "@/lib/cms/projects";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 export default async function AdminLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // S1: surface the signed-in account identity in the workspace chrome.
-  const profile = await getCurrentUserProfile();
+  // Surface the signed-in account + gate the admin-realm nav to the admin tier.
+  const account = await getCurrentAccount();
+  const isAdmin = account !== null && isAdminTier(account.role);
+
+  // Project switcher data (the user's own projects + the active one).
+  const [projects, activeProjectSlug] = account
+    ? await Promise.all([
+        listProjectsForOwner(account.id),
+        getActiveAdminSiteSlug(),
+      ])
+    : [[], ""];
 
   return (
     <div
@@ -26,7 +38,12 @@ export default async function AdminLayout({
     >
       <AdminTopBar />
       <div className="flex min-h-0 flex-1">
-        <AdminSidebar userEmail={profile?.email ?? null} />
+        <AdminSidebar
+          userEmail={account?.email ?? null}
+          isAdmin={isAdmin}
+          projects={projects.map((p) => ({ slug: p.slug, name: p.name }))}
+          activeProjectSlug={activeProjectSlug}
+        />
         <main className="vc-scroll flex-1 overflow-y-auto">{children}</main>
       </div>
     </div>

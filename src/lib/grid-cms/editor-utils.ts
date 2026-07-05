@@ -22,10 +22,8 @@ import type {
   AccordionWidgetProps,
   BreakpointName,
   ButtonWidgetProps,
-  CardsWidgetProps,
   CardsGridWidgetProps,
   ComponentInstanceWidgetProps,
-  CtaWidgetProps,
   DividerWidgetProps,
   DynamicFieldWidgetProps,
   EmbedWidgetProps,
@@ -35,7 +33,6 @@ import type {
   GridPageLayout,
   GridSectionSettings,
   HeadingWidgetProps,
-  HeroWidgetProps,
   ImageWidgetProps,
   IconWidgetProps,
   LogoStripWidgetProps,
@@ -77,12 +74,10 @@ import type {
  * payload type in `WidgetPropsEditor`.
  */
 export type WidgetPartialProps =
-  | Partial<HeroWidgetProps>
   | Partial<RichTextWidgetProps>
   | Partial<ImageWidgetProps>
   | Partial<VideoWidgetProps>
   | Partial<EmbedWidgetProps>
-  | Partial<CtaWidgetProps>
   | Partial<HeadingWidgetProps>
   | Partial<TextWidgetProps>
   | Partial<ButtonWidgetProps>
@@ -91,7 +86,6 @@ export type WidgetPartialProps =
   | Partial<IconWidgetProps>
   | Partial<DynamicFieldWidgetProps>
   | Partial<NavWidgetProps>
-  | Partial<CardsWidgetProps>
   | Partial<CardsGridWidgetProps>
   | Partial<ComponentInstanceWidgetProps>
   | Partial<TabsWidgetProps>
@@ -684,8 +678,16 @@ export function updateWidgetPlacement(input: {
   widgetId: string;
   breakpoint: BreakpointName;
   nextPlacement: Partial<Omit<WidgetPlacement, "widgetId">>;
+  /**
+   * C1b (#18): the page grid density. The desktop column cap doubles to 24 at
+   * dense density; absent ⇒ 12 (base), so existing editing is byte-identical.
+   */
+  density?: 12 | 24;
 }): GridPageLayout {
-  const { layout, widgetId, breakpoint, nextPlacement } = input;
+  const { layout, widgetId, breakpoint, nextPlacement, density = 12 } = input;
+  // The desktop column cap the clamp uses (preserves the historical 12 cap at
+  // base density regardless of breakpoint; doubles to 24 when dense).
+  const maxCols = density === 24 ? 24 : 12;
 
   // Find the widget's type so we can apply registry constraints.
   let widgetType: WidgetType | null = null;
@@ -722,25 +724,25 @@ export function updateWidgetPlacement(input: {
       let rowSpan = isFinite(merged.rowSpan) ? merged.rowSpan : regDefault.rowSpan;
 
       // Clamp each axis.
-      col = Math.max(1, Math.min(12, Math.round(col)));
+      col = Math.max(1, Math.min(maxCols, Math.round(col)));
       row = Math.max(1, Math.round(row));
       colSpan = Math.max(
         constraints.minColSpan,
-        Math.min(constraints.maxColSpan, Math.min(12, Math.round(colSpan))),
+        Math.min(constraints.maxColSpan, Math.min(maxCols, Math.round(colSpan))),
       );
       rowSpan = Math.max(
         constraints.minRowSpan,
         Math.min(constraints.maxRowSpan, Math.round(rowSpan)),
       );
 
-      // Ensure the widget does not overflow column 12.
-      if (col + colSpan - 1 > 12) {
-        colSpan = 12 - col + 1;
+      // Ensure the widget does not overflow the last column.
+      if (col + colSpan - 1 > maxCols) {
+        colSpan = maxCols - col + 1;
         // Re-apply min in case reducing colSpan went below the floor.
         colSpan = Math.max(constraints.minColSpan, colSpan);
         // If minColSpan still overflows, shift col left.
-        if (col + colSpan - 1 > 12) {
-          col = 12 - colSpan + 1;
+        if (col + colSpan - 1 > maxCols) {
+          col = maxCols - colSpan + 1;
         }
       }
 

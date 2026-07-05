@@ -28,9 +28,7 @@ import type {
   ContentFieldDefinition,
   ContentFieldValue,
 } from "@/lib/content-engine/types";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 function toSafeEntry(entry: ContentEntry) {
   return {
@@ -69,6 +67,7 @@ export async function GET(
   { params }: { params: Promise<{ entryId: string }> },
 ) {
   const { entryId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   const result = await getContentEntryWithValues({ siteSlug: SITE_SLUG, entryId });
 
@@ -99,6 +98,7 @@ export async function POST(
   { params }: { params: Promise<{ entryId: string }> },
 ) {
   const { entryId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   // Parse body.
   let body: { values?: unknown };

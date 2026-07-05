@@ -232,7 +232,7 @@ console.log("faq assertions (X7O-C)");
 
 // --- Regression ---
 {
-  for (const t of ["featureList", "socialLinks", "stats", "logoStrip", "testimonial", "gallery", "tabs", "accordion", "cards", "cardsGrid"] as WidgetType[]) {
+  for (const t of ["featureList", "socialLinks", "stats", "logoStrip", "testimonial", "gallery", "tabs", "accordion", "cardsGrid"] as WidgetType[]) {
     check(`${t} still registered`, t in widgetRegistry);
   }
 }

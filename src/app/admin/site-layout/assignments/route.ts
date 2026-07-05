@@ -17,15 +17,14 @@ import {
   listSiteLayoutAssignments,
 } from "@/lib/cms/site-layout-assignments";
 import { getReusableComponentById } from "@/lib/cms/reusable-components";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 // ---------------------------------------------------------------------------
 // GET /admin/site-layout/assignments
 // ---------------------------------------------------------------------------
 
 export async function GET() {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const result = await listSiteLayoutAssignments({
     siteSlug: SITE_SLUG,
     includeInactive: true,
@@ -46,6 +45,7 @@ export async function GET() {
 // ---------------------------------------------------------------------------
 
 export async function POST(request: NextRequest) {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   let body: unknown;
   try {
     body = await request.json();

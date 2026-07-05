@@ -4,6 +4,7 @@
  * Run: npx tsx src/lib/grid-cms/nav-dropdown.assertions.ts
  */
 
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NavWidget } from "./renderer/widgets/NavWidget";
@@ -125,6 +126,29 @@ const withDropdown: NavWidgetProps = {
   const html = render(mega);
   check("mega dropdown uses a multi-column grid panel", html.includes("sm:grid-cols-3"));
   check("non-mega dropdown is single column", render(withDropdown).includes("grid-cols-1"));
+}
+
+// --- H2 menu open animation (CSS-only contract) --------------------------
+{
+  const css = readFileSync("src/app/globals.css", "utf8");
+  // The one-shot reveal keyframe exists.
+  check("globals.css declares the vc-nav-reveal keyframe", /@keyframes\s+vc-nav-reveal\b/.test(css));
+  // It is applied to the panels the renderer emits (desktop div + mobile/nested ul).
+  check("reveal animates the desktop dropdown panel", css.includes(".vc-nav-dropdown[open] > div"));
+  check("reveal animates the mobile drawer", css.includes("[data-nav-mobile][open] > ul"));
+  check("reveal animates the mobile nested group", css.includes(".vc-nav-dropdown[open] > ul"));
+  check("reveal uses the vc-nav-reveal animation", /animation:\s*vc-nav-reveal/.test(css));
+  // Reduced-motion disables the menu animation (public-output constraint).
+  check(
+    "reduced-motion disables the menu animation",
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\[data-nav-mobile\]\[open\]\s*>\s*ul[^}]*animation:\s*none/.test(css),
+  );
+
+  // The rendered markup carries exactly the hooks the CSS targets, so the
+  // animation actually attaches (and stays zero-JS).
+  const html = render(withDropdown);
+  check("markup emits vc-nav-dropdown + data-nav-mobile hooks the CSS targets", html.includes("vc-nav-dropdown") && html.includes("data-nav-mobile"));
+  check("menu animation needs no script (zero-JS preserved)", !html.includes("<script"));
 }
 
 // --- back-compat: flat nav (no children) still works ---------------------

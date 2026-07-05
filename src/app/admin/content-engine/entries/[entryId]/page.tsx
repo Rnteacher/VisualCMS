@@ -4,9 +4,7 @@ import { EntryValuesForm } from "@/components/admin/content-engine/EntryValuesFo
 import { PublishEntryButton } from "@/components/admin/content-engine/PublishEntryButton";
 import { ArchiveEntryButton } from "@/components/admin/content-engine/ArchiveEntryButton";
 import { he } from "@/lib/i18n/he";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 function statusLabel(status: string) {
   if (status === "published") return he.admin.contentEngine.statusPublished;
@@ -28,6 +26,7 @@ export default async function EntryEditPage({
   params: Promise<{ entryId: string }>;
 }) {
   const { entryId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   const result = await getContentEntryWithValues({
     siteSlug: SITE_SLUG,

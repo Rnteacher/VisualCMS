@@ -28,6 +28,7 @@ import type {
   CarouselWidgetProps,
   ContainerPanel,
   FrameWidgetProps,
+  FormContainerWidgetProps,
   GridPageLayout,
   GridSection,
   TabsWidgetProps,
@@ -49,6 +50,7 @@ import {
   updateNestedWidgetProps,
   updateNestedWidgetStyle,
 } from "@/lib/grid-cms/container-widgets";
+import { normalizeFormContainerProps } from "@/lib/grid-cms/form-v2";
 import { normalizeCardsGridProps, updateCardsGridCardSection } from "@/lib/grid-cms/cardsgrid-widgets";
 import { resolveUnitDrop } from "@/lib/grid-cms/editor-unit-drop";
 import { he } from "@/lib/i18n/he";
@@ -158,6 +160,10 @@ export function DesignUnitVisualEditor({
   unitSettingsPanel,
 }: Props) {
   const [showPageSettings, setShowPageSettings] = useState(false);
+  // Bumped by the canvas toolbar's "Advanced" action; the inspector watches this
+  // counter and switches to its Advanced tab (canvas is primary; inspector opens
+  // mainly for Advanced/precise controls).
+  const [openAdvancedSignal, setOpenAdvancedSignal] = useState(0);
 
   // Resolved reusable components + media — seeded from the server-resolved props
   // and grown on insert. Both contexts use the SAME pipeline so existing
@@ -184,6 +190,11 @@ export function DesignUnitVisualEditor({
     copyBreakpointLayout: handleCopyBreakpointLayout,
     deleteSelectedWidget: handleDeleteSelectedWidget,
     duplicateSelectedWidget: handleDuplicateSelectedWidget,
+    deleteWidgetById: handleDeleteWidgetById,
+    duplicateWidgetById: handleDuplicateWidgetById,
+    updateWidgetPropsById: handleUpdateWidgetPropsById,
+    updateWidgetStyleById: handleUpdateWidgetStyleById,
+    updateWidgetPresetById: handleUpdateWidgetPresetById,
     insertComponentInstance: handleInsertComponentInstance,
     insertSectionsFromPattern: handleInsertSectionsFromPattern,
     isDirty,
@@ -221,6 +232,7 @@ export function DesignUnitVisualEditor({
     flowMode,
     backgroundTransition,
     splitRatio,
+    gridDensity,
     switchCanvas,
     addCanvas: handleAddCanvas,
     duplicateActiveCanvas: handleDuplicateCanvas,
@@ -229,6 +241,7 @@ export function DesignUnitVisualEditor({
     setFlowMode: handleSetFlowMode,
     setBackgroundTransition: handleSetBackgroundTransition,
     setSplitRatio: handleSetSplitRatio,
+    setGridDensity: handleSetGridDensity,
     updateActiveCanvasSettings: handleUpdateCanvasSettings,
   } = usePageEditorState({ initialLayout, initialDocument, confirmMessages, unit: config });
 
@@ -396,7 +409,8 @@ export function DesignUnitVisualEditor({
     | AccordionWidgetProps
     | CardsGridWidgetProps
     | CarouselWidgetProps
-    | FrameWidgetProps;
+    | FrameWidgetProps
+    | FormContainerWidgetProps;
   const widgetEditorT = he.admin.pages.detail.structuredEditor.widgetEditor;
 
   const [nestedEdit, setNestedEdit] = useState<{
@@ -436,7 +450,9 @@ export function DesignUnitVisualEditor({
             ? normalizeCarouselProps(nestedContainerMatch!.widget.props)
             : nestedContainerType === "frame"
               ? normalizeFrameProps(nestedContainerMatch!.widget.props)
-              : null;
+              : nestedContainerType === "formContainer"
+                ? normalizeFormContainerProps(nestedContainerMatch!.widget.props)
+                : null;
   const nestedBreadcrumbLabel =
     nestedContainerType === "cardsGrid"
       ? widgetEditorT.cardsGrid.breadcrumb
@@ -446,6 +462,8 @@ export function DesignUnitVisualEditor({
       ? widgetEditorT.carousel.breadcrumb
       : nestedContainerType === "frame"
       ? widgetEditorT.frame.breadcrumb
+      : nestedContainerType === "formContainer"
+      ? widgetEditorT.formContainer.breadcrumb
       : widgetEditorT.tabs.breadcrumbTabs;
 
   // Bail out of nested scope if the container vanished or is no longer a
@@ -472,6 +490,7 @@ export function DesignUnitVisualEditor({
           | AccordionWidgetProps
           | CarouselWidgetProps
           | FrameWidgetProps
+          | FormContainerWidgetProps
           | null)
           ?.panels ?? []);
   const editingPanel =
@@ -594,12 +613,16 @@ export function DesignUnitVisualEditor({
             paletteContextLabel={
               nestedContainerType === "cardsGrid"
                 ? widgetEditorT.cardsGrid.nestedPaletteTitle
-                : widgetEditorT.containerNested.paletteTitle
+                : nestedContainerType === "formContainer"
+                  ? widgetEditorT.formContainer.paletteTitle
+                  : widgetEditorT.containerNested.paletteTitle
             }
             paletteContextHelper={
               nestedContainerType === "cardsGrid"
                 ? widgetEditorT.cardsGrid.nestedHelper
-                : widgetEditorT.containerNested.helper
+                : nestedContainerType === "formContainer"
+                  ? widgetEditorT.formContainer.helper
+                  : widgetEditorT.containerNested.helper
             }
           />
         ) : (
@@ -648,7 +671,7 @@ export function DesignUnitVisualEditor({
                   )
                 : writeContainerProps(
                     setPanelSection(
-                      nestedContainerProps as TabsWidgetProps | AccordionWidgetProps,
+                      nestedContainerProps as TabsWidgetProps | AccordionWidgetProps | FormContainerWidgetProps,
                       editingPanel!.id,
                       nextSection,
                     ),
@@ -669,10 +692,11 @@ export function DesignUnitVisualEditor({
               }
               writeContainerProps(
                 addNestedWidget(
-                  nestedContainerProps as TabsWidgetProps | AccordionWidgetProps,
+                  nestedContainerProps as TabsWidgetProps | AccordionWidgetProps | FormContainerWidgetProps,
                   editingPanel!.id,
                   editingSection!.id,
                   type,
+                  nestedContainerType ?? undefined,
                 ),
               );
             }}
@@ -695,10 +719,21 @@ export function DesignUnitVisualEditor({
                 onLayoutChange={handleLayoutChange}
                 selectedWidgetId={selectedWidgetId}
                 onSelectWidget={handleSelectWidget}
+                onDuplicateWidget={handleDuplicateWidgetById}
+                onDeleteWidget={handleDeleteWidgetById}
+                onUpdateWidgetProps={handleUpdateWidgetPropsById}
+                onUpdateWidgetStyle={handleUpdateWidgetStyleById}
+                onUpdateWidgetPreset={handleUpdateWidgetPresetById}
+                onOpenAdvanced={(widgetId) => {
+                  handleSelectWidget(widgetId);
+                  setShowPageSettings(false);
+                  setOpenAdvancedSignal((n) => n + 1);
+                }}
                 selectedSectionId={selectedSectionId}
                 onSelectSection={handleSelectSection}
                 activeBreakpoint={activeBreakpoint}
                 zoom={zoom}
+                density={config.kind === "page" ? gridDensity : 12}
                 variant="canvas"
                 canvasProfile={canvasProfile}
                 onAddWidget={handleAddWidget}
@@ -722,6 +757,8 @@ export function DesignUnitVisualEditor({
                   onBackgroundTransition={handleSetBackgroundTransition}
                   splitRatio={splitRatio}
                   onSplitRatio={handleSetSplitRatio}
+                  gridDensity={gridDensity}
+                  onGridDensity={handleSetGridDensity}
                   onSelect={switchCanvas}
                   onAdd={handleAddCanvas}
                   onDuplicate={handleDuplicateCanvas}
@@ -879,6 +916,8 @@ export function DesignUnitVisualEditor({
             onDuplicateWidget={handleDuplicateSelectedWidget}
             onDeleteWidget={handleDeleteSelectedWidget}
             onRemoveSection={handleRemoveSelectedSection}
+            openAdvancedSignal={openAdvancedSignal}
+            designCompact
             activeEntryContext={activeEntryContext}
             reusableComponents={resolvedReusableComponents}
             unitSettingsPanel={unitSettingsPanel}

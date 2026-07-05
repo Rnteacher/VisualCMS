@@ -14,6 +14,7 @@
 
 import type { CSSProperties } from "react";
 import type { DesignAdvanced, DesignStickyOffset } from "./design-style";
+import type { GridSection } from "./schema";
 
 /** Top offset (rem) applied while a sticky widget is pinned, per token. */
 export const STICKY_OFFSET_REM: Record<DesignStickyOffset, number> = {
@@ -46,7 +47,84 @@ export function resolveStickyStyle(
   return { position: "sticky", top: `${rem}rem` };
 }
 
-/** True when the widget has an active sticky mode (Phase C3). */
+/** True when the widget has an active sticky mode (section CSS-sticky, until, or page). */
 export function isStickyWidget(advanced: DesignAdvanced | undefined): boolean {
-  return advanced?.sticky?.mode === "section";
+  const mode = advanced?.sticky?.mode;
+  return mode === "section" || mode === "until" || mode === "page";
+}
+
+/** True when the widget uses the `until` mode (runtime-driven, Milestone 1). */
+export function hasUntilSticky(advanced: DesignAdvanced | undefined): boolean {
+  return advanced?.sticky?.mode === "until" && Boolean(advanced.sticky.untilId);
+}
+
+/** True when the widget uses the `page` mode (runtime-driven, Milestone 4). */
+export function hasPageSticky(advanced: DesignAdvanced | undefined): boolean {
+  return advanced?.sticky?.mode === "page";
+}
+
+/** True when the widget needs `runtime/sticky.js` (until or page mode). */
+export function hasRuntimeSticky(advanced: DesignAdvanced | undefined): boolean {
+  return hasUntilSticky(advanced) || hasPageSticky(advanced);
+}
+
+/**
+ * `data-sticky-until` + `data-sticky-offset` for an `until` widget, else
+ * `undefined`. The renderer emits NO inline sticky CSS for `until` (JS-off ⇒ plain
+ * flow); `runtime/sticky.js` reads these and pins the cell with a placeholder.
+ */
+export function getStickyUntilDataAttributes(
+  advanced: DesignAdvanced | undefined,
+): Record<string, string> | undefined {
+  const sticky = advanced?.sticky;
+  if (!sticky || sticky.mode !== "until" || !sticky.untilId) return undefined;
+  return {
+    "data-sticky-until": sticky.untilId,
+    "data-sticky-offset": String(STICKY_OFFSET_REM[sticky.offset ?? "none"]),
+  };
+}
+
+/**
+ * `data-sticky-page` + `data-sticky-offset` for a `page` widget, else `undefined`.
+ * Like `until`, the renderer emits NO inline sticky CSS (JS-off ⇒ plain flow);
+ * `runtime/sticky.js` pins the cell with a placeholder and never releases it
+ * (no sentinel), so it stays for the whole page.
+ */
+export function getStickyPageDataAttributes(
+  advanced: DesignAdvanced | undefined,
+): Record<string, string> | undefined {
+  const sticky = advanced?.sticky;
+  if (!sticky || sticky.mode !== "page") return undefined;
+  return {
+    "data-sticky-page": "1",
+    "data-sticky-offset": String(STICKY_OFFSET_REM[sticky.offset ?? "none"]),
+  };
+}
+
+/**
+ * Deep scan: does any widget (incl. nested container panels / cardsGrid cards) use
+ * `until` sticky? The public renderer loads `runtime/sticky.js` only when true.
+ * Pure; never throws.
+ */
+export function sectionsNeedStickyRuntime(
+  sections: readonly GridSection[] | undefined,
+): boolean {
+  if (!Array.isArray(sections)) return false;
+  for (const section of sections) {
+    const widgets = section?.widgets;
+    if (!Array.isArray(widgets)) continue;
+    for (const widget of widgets) {
+      if (hasRuntimeSticky(widget.advanced)) return true;
+      const props = widget.props as { panels?: unknown; cards?: unknown } | undefined;
+      for (const group of [props?.panels, props?.cards]) {
+        if (Array.isArray(group)) {
+          for (const item of group) {
+            const ss = (item as { sections?: unknown })?.sections;
+            if (Array.isArray(ss) && sectionsNeedStickyRuntime(ss as GridSection[])) return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
 }

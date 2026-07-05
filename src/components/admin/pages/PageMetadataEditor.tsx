@@ -13,6 +13,7 @@ type Props = {
   initialDescription: string | null;
   initialSeoTitle: string | null;
   initialSeoDescription: string | null;
+  initialOgImage: string | null;
 };
 
 const inputClass =
@@ -48,6 +49,7 @@ export function PageMetadataEditor({
   initialDescription,
   initialSeoTitle,
   initialSeoDescription,
+  initialOgImage,
 }: Props) {
   const router = useRouter();
   const [title, setTitle] = useState(initialTitle);
@@ -57,6 +59,7 @@ export function PageMetadataEditor({
   const [seoDescription, setSeoDescription] = useState(
     initialSeoDescription ?? "",
   );
+  const [ogImage, setOgImage] = useState(initialOgImage ?? "");
   const [status, setStatus] = useState<SaveStatus>("idle");
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
@@ -77,6 +80,7 @@ export function PageMetadataEditor({
           description: toNullableText(description),
           seoTitle: toNullableText(seoTitle),
           seoDescription: toNullableText(seoDescription),
+          ogImage: toNullableText(ogImage),
         }),
       });
       const result = (await response.json()) as {
@@ -160,6 +164,17 @@ export function PageMetadataEditor({
               value={seoDescription}
               onChange={(event) => setSeoDescription(event.target.value)}
               className={textareaClass}
+            />
+          </Field>
+
+          <Field label={t.fields.ogImage}>
+            <input
+              type="text"
+              dir="ltr"
+              value={ogImage}
+              onChange={(event) => setOgImage(event.target.value)}
+              placeholder="/media/… or https://…"
+              className={inputClass}
             />
           </Field>
         </div>

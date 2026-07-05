@@ -317,8 +317,6 @@ check(
   check("SpacerWidget does not read props.size", !spacerWidget.includes("props.size") && !spacerWidget.includes("normalizeSpacerProps"));
   check("editor spacer placeholder shows no size/px text", gridEditor.includes("EditorSpacerPlaceholder") && !gridEditor.includes("sizeOptions[size]") && !gridEditor.includes("heightPx"));
 
-  check("legacy hero widget remains registered", "hero" in widgetRegistry);
-  check("legacy cta widget remains registered", "cta" in widgetRegistry);
 }
 
 // Canonical placement helper check with a complete layout.

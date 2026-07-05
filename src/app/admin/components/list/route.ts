@@ -22,11 +22,10 @@ import { NextResponse } from "next/server";
 import { listReusableComponents } from "@/lib/cms/reusable-components";
 import { projectReusableComponentListItem } from "@/lib/content-engine/reusable-component-list-item";
 import { isPageLinkedComponentCategory } from "@/lib/grid-cms/linked-component-insertion-policy";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 export async function GET() {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const result = await listReusableComponents({
     siteSlug: SITE_SLUG,
     status: "published",

@@ -503,10 +503,6 @@ check(
   heroWidgets.every((widget) => widget.type !== "componentInstance"),
 );
 check(
-  "default hero layout does not include the legacy hero widget",
-  heroWidgets.every((widget) => widget.type !== "hero"),
-);
-check(
   "default hero layout composes the intended primitives (heading/text/button/image)",
   JSON.stringify([...new Set(heroWidgets.map((w) => w.type))].sort()) ===
     JSON.stringify(["button", "heading", "image", "text"]),
@@ -555,10 +551,6 @@ check(
 check(
   "default cta layout does not include componentInstance",
   ctaWidgets.every((widget) => widget.type !== "componentInstance"),
-);
-check(
-  "default cta layout does not include the legacy cta widget",
-  ctaWidgets.every((widget) => widget.type !== "cta"),
 );
 check(
   "default cta layout composes the intended primitives (heading/text/button)",

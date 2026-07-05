@@ -186,7 +186,7 @@ console.log("map assertions (X7O-D)");
 
 // --- Regression ---
 {
-  for (const t of ["timeline", "featureList", "faq", "socialLinks", "stats", "logoStrip", "testimonial", "gallery", "video", "embed", "tabs", "accordion", "cards", "cardsGrid"] as WidgetType[]) {
+  for (const t of ["timeline", "featureList", "faq", "socialLinks", "stats", "logoStrip", "testimonial", "gallery", "video", "embed", "tabs", "accordion", "cardsGrid"] as WidgetType[]) {
     check(`${t} still registered`, t in widgetRegistry);
   }
 }

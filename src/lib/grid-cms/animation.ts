@@ -20,6 +20,7 @@
 
 import type { CSSProperties } from "react";
 import type { GridSection } from "./schema";
+import { normalizeWidgetTimeline, type WidgetTimeline } from "./animation-timeline";
 
 /** Curated entrance keyframe presets. Each maps to a `vc-anim-<id>` CSS class. */
 export type AnimationPresetId =
@@ -111,6 +112,12 @@ export type WidgetAnimation = {
   exit?: WidgetExitAnimation;
   /** M3 — mouse-parallax (the foreground follows the pointer); runtime/mousefx.js. */
   parallax?: WidgetParallax;
+  /**
+   * M6 #22 — keyframe timeline: a bounded multi-keyframe animation compiled to
+   * pure CSS `@keyframes` (zero-JS, load-triggered, reduced-motion-safe). See
+   * `animation-timeline.ts`.
+   */
+  timeline?: WidgetTimeline;
 };
 
 export const ANIMATION_PRESET_IDS: readonly AnimationPresetId[] = [
@@ -282,7 +289,10 @@ export function normalizeWidgetAnimation(
     if (isParallaxDepth(p.depth)) result.parallax = { depth: p.depth };
   }
 
-  return result.entrance || result.hover || result.exit || result.parallax
+  const timeline = normalizeWidgetTimeline((value as { timeline?: unknown }).timeline);
+  if (timeline) result.timeline = timeline;
+
+  return result.entrance || result.hover || result.exit || result.parallax || result.timeline
     ? result
     : undefined;
 }
@@ -303,11 +313,15 @@ export function validateWidgetAnimation(
   const hover = (value as { hover?: unknown }).hover;
   const exit = (value as { exit?: unknown }).exit;
   const parallax = (value as { parallax?: unknown }).parallax;
+  const timeline = (value as { timeline?: unknown }).timeline;
   const known = Object.keys(value as Record<string, unknown>);
   for (const k of known) {
-    if (k !== "entrance" && k !== "hover" && k !== "exit" && k !== "parallax") {
+    if (k !== "entrance" && k !== "hover" && k !== "exit" && k !== "parallax" && k !== "timeline") {
       errors.push(`animation has unknown key "${k}"`);
     }
+  }
+  if (timeline !== undefined && normalizeWidgetTimeline(timeline) === undefined) {
+    errors.push("animation.timeline must be an object with at least 2 valid keyframes");
   }
   if (hover !== undefined && !isHoverEffect(hover)) {
     errors.push("animation.hover must be a known hover effect");

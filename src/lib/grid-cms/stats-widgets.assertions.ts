@@ -253,7 +253,7 @@ console.log("stats-widgets assertions (X7O-A)");
 
 // --- Regression ---
 {
-  for (const t of ["gallery", "socialLinks", "video", "embed", "tabs", "accordion", "cards", "cardsGrid"] as WidgetType[]) {
+  for (const t of ["gallery", "socialLinks", "video", "embed", "tabs", "accordion", "cardsGrid"] as WidgetType[]) {
     check(`${t} still registered`, t in widgetRegistry);
   }
 }

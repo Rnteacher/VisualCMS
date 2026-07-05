@@ -118,6 +118,27 @@ export function isValidContentKey(input: string): boolean {
   return /^[a-z][a-z0-9_]*$/.test(input);
 }
 
+/**
+ * Prepare a new content-type create payload from raw editor inputs (L1 inline
+ * create-CPT). Normalises the key, validates key + label, and returns either a
+ * ready `{ key, label }` payload or a stable error code. Pure — the inline dialog
+ * uses this for client-side validation before POSTing to the types route, which
+ * applies the SAME `normalizeContentKey`/`isValidContentKey` server-side.
+ */
+export type PrepareContentTypeResult =
+  | { ok: true; key: string; label: string }
+  | { ok: false; error: "invalid_key" | "invalid_label" };
+
+export function prepareNewContentType(rawKey: string, rawLabel: string): PrepareContentTypeResult {
+  const label = (rawLabel ?? "").trim();
+  if (!label) return { ok: false, error: "invalid_label" };
+  // Derive the key from an explicit key, or fall back to the label.
+  const source = (rawKey ?? "").trim() ? rawKey : rawLabel;
+  const key = normalizeContentKey(source ?? "");
+  if (!isValidContentKey(key)) return { ok: false, error: "invalid_key" };
+  return { ok: true, key, label };
+}
+
 // ---------------------------------------------------------------------------
 // Field value payload helpers
 // ---------------------------------------------------------------------------

@@ -207,37 +207,6 @@ function MiniPreview({
   widgetType: WidgetType | null;
   widgetCount: number;
 }) {
-  if (widgetType === "hero") {
-    return (
-      <div className="flex h-full gap-2 p-2">
-        <div className="flex flex-1 flex-col justify-center gap-1">
-          <div
-            className="h-1 rounded-sm"
-            style={{ width: "50%", background: accent }}
-          />
-          <div
-            className="h-2 rounded-sm bg-slate-900"
-            style={{ width: "90%" }}
-          />
-          <div
-            className="h-2 rounded-sm bg-slate-900"
-            style={{ width: "70%" }}
-          />
-          <div
-            className="mt-1 h-1.5 w-6 rounded-sm"
-            style={{ background: accent }}
-          />
-        </div>
-        <div
-          className="flex-1 rounded"
-          style={{
-            background: `repeating-linear-gradient(135deg, ${accent}33, ${accent}33 2px, ${accent}11 2px, ${accent}11 5px)`,
-          }}
-        />
-      </div>
-    );
-  }
-
   if (widgetType === "richText") {
     return (
       <div className="flex flex-col justify-center gap-1 p-3">
@@ -304,22 +273,6 @@ function MiniPreview({
       <div className="flex h-full items-center justify-center p-3">
         <div
           className="h-5 w-16 rounded-full"
-          style={{ background: accent }}
-        />
-      </div>
-    );
-  }
-
-  if (widgetType === "cta") {
-    return (
-      <div className="flex flex-col items-center justify-center gap-1.5 p-3">
-        <div
-          className="h-1.5 rounded-sm bg-slate-800"
-          style={{ width: "60%" }}
-        />
-        <div className="h-1 rounded-sm bg-slate-300" style={{ width: "80%" }} />
-        <div
-          className="h-4 w-14 rounded-sm"
           style={{ background: accent }}
         />
       </div>

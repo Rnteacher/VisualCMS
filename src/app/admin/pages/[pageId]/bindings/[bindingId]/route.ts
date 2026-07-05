@@ -2,9 +2,7 @@ import {
   deletePageContentBinding,
   type ContentBindingError,
 } from "@/lib/cms/content-bindings";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 function statusForBindingError(error: ContentBindingError): number {
   switch (error) {
@@ -30,6 +28,7 @@ export async function DELETE(
   { params }: { params: Promise<{ pageId: string; bindingId: string }> },
 ) {
   const { pageId, bindingId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   const result = await deletePageContentBinding({
     siteSlug: SITE_SLUG,

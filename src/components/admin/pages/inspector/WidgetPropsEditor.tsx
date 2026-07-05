@@ -28,14 +28,14 @@ import type {
   BadgeWidgetProps,
   CarouselWidgetProps,
   FrameWidgetProps,
+  FormContainerWidgetProps,
+  FormFieldWidgetProps,
   ShapeWidgetProps,
   ChartWidgetProps,
   CountdownWidgetProps,
   ButtonWidgetProps,
   CardsGridWidgetProps,
-  CardsWidgetProps,
   ComponentInstanceWidgetProps,
-  CtaWidgetProps,
   DividerWidgetProps,
   DynamicFieldWidgetProps,
   EmbedWidgetProps,
@@ -52,7 +52,6 @@ import type {
   TestimonialWidgetProps,
   TimelineWidgetProps,
   HeadingWidgetProps,
-  HeroWidgetProps,
   ImageWidgetProps,
   IconWidgetProps,
   NavWidgetProps,
@@ -77,10 +76,8 @@ import { RatingContentEditor } from "./widget-editors/RatingContentEditor";
 import { ImageCompareContentEditor } from "./widget-editors/ImageCompareContentEditor";
 import { FlipCardContentEditor } from "./widget-editors/FlipCardContentEditor";
 import { ButtonContentEditor } from "./widget-editors/ButtonContentEditor";
-import { CardsContentEditor } from "./widget-editors/CardsContentEditor";
 import { CardsGridContentEditor } from "./widget-editors/CardsGridContentEditor";
 import { ComponentInstanceContentEditor } from "./widget-editors/ComponentInstanceContentEditor";
-import { CtaContentEditor } from "./widget-editors/CtaContentEditor";
 import { DividerContentEditor } from "./widget-editors/DividerContentEditor";
 import { DynamicFieldContentEditor } from "./widget-editors/DynamicFieldContentEditor";
 import { EmbedContentEditor } from "./widget-editors/EmbedContentEditor";
@@ -96,7 +93,6 @@ import { TimelineContentEditor } from "./widget-editors/TimelineContentEditor";
 import { MapContentEditor } from "./widget-editors/MapContentEditor";
 import { TableContentEditor } from "./widget-editors/TableContentEditor";
 import { HeadingContentEditor } from "./widget-editors/HeadingContentEditor";
-import { HeroContentEditor } from "./widget-editors/HeroContentEditor";
 import { IconContentEditor } from "./widget-editors/IconContentEditor";
 import { ImageContentEditor } from "./widget-editors/ImageContentEditor";
 import { NavContentEditor } from "./widget-editors/NavContentEditor";
@@ -105,6 +101,8 @@ import { SpacerContentEditor } from "./widget-editors/SpacerContentEditor";
 import { TabsContentEditor } from "./widget-editors/TabsContentEditor";
 import { CarouselContentEditor } from "./widget-editors/CarouselContentEditor";
 import { FrameContentEditor } from "./widget-editors/FrameContentEditor";
+import { FormContainerContentEditor } from "./widget-editors/FormContainerContentEditor";
+import { FormFieldContentEditor } from "./widget-editors/FormFieldContentEditor";
 import { TextContentEditor } from "./widget-editors/TextContentEditor";
 import { VideoContentEditor } from "./widget-editors/VideoContentEditor";
 
@@ -150,17 +148,6 @@ export function WidgetPropsEditor({
   onCreateCardSource,
 }: Props) {
   switch (widget.type) {
-    case "hero":
-      return (
-        <HeroContentEditor
-          props={widget.props as HeroWidgetProps}
-          onChange={(next) => onChange(next)}
-          pageId={pageId}
-          widgetId={widget.id}
-          pageSlug={pageSlug}
-          activeEntryContext={activeEntryContext}
-        />
-      );
     case "richText":
       return (
         <RichTextContentEditor
@@ -357,13 +344,6 @@ export function WidgetPropsEditor({
           onChange={(next) => onChange(next)}
         />
       );
-    case "cta":
-      return (
-        <CtaContentEditor
-          props={widget.props as CtaWidgetProps}
-          onChange={(next) => onChange(next)}
-        />
-      );
     case "heading":
       return (
         <HeadingContentEditor
@@ -432,6 +412,22 @@ export function WidgetPropsEditor({
           onEnterNestedPanelEdit={onEnterNestedPanelEdit}
         />
       );
+    case "formContainer":
+      return (
+        <FormContainerContentEditor
+          props={widget.props as FormContainerWidgetProps}
+          onChange={(next) => onChange(next)}
+          widgetId={widget.id}
+          onEnterNestedPanelEdit={onEnterNestedPanelEdit}
+        />
+      );
+    case "formField":
+      return (
+        <FormFieldContentEditor
+          props={widget.props as FormFieldWidgetProps}
+          onChange={(next) => onChange(next)}
+        />
+      );
     case "icon":
       return (
         <IconContentEditor
@@ -454,13 +450,6 @@ export function WidgetPropsEditor({
       return (
         <NavContentEditor
           props={widget.props as NavWidgetProps}
-          onChange={(next) => onChange(next)}
-        />
-      );
-    case "cards":
-      return (
-        <CardsContentEditor
-          props={widget.props as CardsWidgetProps}
           onChange={(next) => onChange(next)}
         />
       );

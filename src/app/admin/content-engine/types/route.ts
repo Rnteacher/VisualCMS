@@ -3,9 +3,7 @@ import {
   listContentTypes,
 } from "@/lib/cms/content-engine";
 import type { ContentTypeDefinition } from "@/lib/content-engine/types";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type CreateContentTypeBody = {
   key?: unknown;
@@ -43,6 +41,7 @@ function optionalDescription(value: unknown): string | null | undefined {
 }
 
 export async function GET() {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const result = await listContentTypes(SITE_SLUG);
 
   if (!result.ok) {
@@ -59,6 +58,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   let body: CreateContentTypeBody;
 
   try {

@@ -108,6 +108,12 @@ export type GridDocument = {
   flow?: DocumentFlow;
   /** Background transition between canvases (M2). Absent ⇒ none (per-canvas bgs). */
   backgroundTransition?: DocumentBackgroundTransition;
+  /**
+   * C1b (#18) — grid density marker. `24` = double density (24/16/8 cols);
+   * absent ⇒ base 12/8/4. Opt-in per document; `rescaleDocumentDensity` maps
+   * placements between resolutions. See `grid-density.ts`.
+   */
+  gridDensity?: 24;
 };
 
 export const MAX_CANVASES = 24;
@@ -396,6 +402,9 @@ export function normalizeGridDocument(value: unknown): GridDocument {
     const doc: GridDocument = { version: 2, canvases };
     if (flow) doc.flow = flow;
     if (bgTransition) doc.backgroundTransition = bgTransition;
+    // C1b (#18): preserve the opt-in double-density marker (24). Anything else ⇒
+    // base density (no marker), so legacy documents are unchanged.
+    if ((value as { gridDensity?: unknown }).gridDensity === 24) doc.gridDensity = 24;
     return doc;
   }
 

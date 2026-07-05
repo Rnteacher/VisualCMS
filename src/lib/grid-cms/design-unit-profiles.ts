@@ -128,8 +128,13 @@ const ALL_WIDGET_TYPES = Object.keys(widgetRegistry) as WidgetType[];
  * dragging real linked-component tiles). Derived from the registry so it can
  * never drift to an unregistered type.
  */
+// Form v2 (Phase F): `formContainer` is now an insertable palette tile (a Form
+// container). `formField` is NEVER a top-level tile — it is insertable ONLY from
+// the form's nested palette (field-containment policy in form-v2.ts).
+const FORM_V2_PALETTE_EXCLUDED: WidgetType[] = ["formField"];
+
 const STANDARD_PALETTE_WIDGETS: WidgetType[] = ALL_WIDGET_TYPES.filter(
-  (type) => type !== "componentInstance",
+  (type) => type !== "componentInstance" && !FORM_V2_PALETTE_EXCLUDED.includes(type),
 );
 
 // ---------------------------------------------------------------------------

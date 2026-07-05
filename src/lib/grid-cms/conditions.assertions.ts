@@ -8,14 +8,17 @@
 import {
   evaluateVisibilityConditions,
   evaluateTimeOfDayWindow,
+  evaluateDayOfWeekVisible,
   getConditionDataAttributes,
   hasClientVisibilityCondition,
+  normalizeDaysOfWeek,
   normalizeVisibilityConditions,
   parseHHMM,
   sectionsNeedConditionsRuntime,
   validateVisibilityConditions,
   type VisibilityCondition,
 } from "./conditions";
+import { readFileSync } from "node:fs";
 
 let failures = 0;
 function check(label: string, condition: boolean) {
@@ -223,6 +226,39 @@ check(
     { widgets: [{ id: "t", type: "tabs", props: { panels: [{ id: "p", sections: [todSec] }] } }] },
   ]),
 );
+
+// --- M1.5 dayOfWeek --------------------------------------------------------
+check("normalizeDaysOfWeek dedups/sorts/bounds", (() => {
+  const d = normalizeDaysOfWeek([6, 0, 0, 7, -1, 3, 2.5]);
+  return d.join(",") === "0,3,6";
+})());
+check("evaluateDayOfWeekVisible: in/out of set", evaluateDayOfWeekVisible([1, 3, 5], 3) && !evaluateDayOfWeekVisible([1, 3, 5], 2));
+check("evaluateDayOfWeekVisible: empty set fails open (visible)", evaluateDayOfWeekVisible([], 2) && evaluateDayOfWeekVisible(undefined, 0));
+
+check("dayOfWeek is fail-open at SSR (client-only)", evaluateVisibilityConditions([{ type: "dayOfWeek", days: [1, 2, 3] }], ctx));
+
+check("normalize keeps a valid dayOfWeek (sorted/deduped)", (() => {
+  const n = normalizeVisibilityConditions([{ type: "dayOfWeek", days: [5, 1, 1] }]);
+  return n?.length === 1 && n[0].type === "dayOfWeek" && (n[0] as { days: number[] }).days.join(",") === "1,5";
+})());
+check("normalize drops an empty dayOfWeek (would always hide → fail-open)", normalizeVisibilityConditions([{ type: "dayOfWeek", days: [] }]) === undefined);
+check("normalize drops an all-7 dayOfWeek (no-op)", normalizeVisibilityConditions([{ type: "dayOfWeek", days: [0, 1, 2, 3, 4, 5, 6] }]) === undefined);
+
+check("validate accepts a valid dayOfWeek", validateVisibilityConditions([{ type: "dayOfWeek", days: [0, 6] }]).ok);
+check("validate rejects out-of-range days", !validateVisibilityConditions([{ type: "dayOfWeek", days: [0, 9] }]).ok);
+check("validate rejects an unknown key", !validateVisibilityConditions([{ type: "dayOfWeek", days: [1], extra: 1 }]).ok);
+check("validate rejects an empty day list", !validateVisibilityConditions([{ type: "dayOfWeek", days: [] }]).ok);
+
+check("dayOfWeek emits data-cond-days", getConditionDataAttributes([{ type: "dayOfWeek", days: [0, 6] }])?.["data-cond-days"] === "0,6");
+check("hasClientVisibilityCondition true for a dayOfWeek", hasClientVisibilityCondition([{ type: "dayOfWeek", days: [1] }]));
+check("time + day conditions emit BOTH attributes (AND)", (() => {
+  const a = getConditionDataAttributes([{ type: "timeOfDay", from: "09:00", to: "17:00" }, { type: "dayOfWeek", days: [1, 5] }]);
+  return a?.["data-cond-time"] === "09:00-17:00" && a?.["data-cond-days"] === "1,5";
+})());
+{
+  const runtime = readFileSync("public/runtime/conditions.js", "utf8");
+  check("conditions.js handles data-cond-days via getDay()", runtime.includes("data-cond-days") && runtime.includes("getDay()"));
+}
 
 if (failures > 0) {
   console.error(`\n✗ ${failures} conditions assertion(s) failed.`);

@@ -39,6 +39,7 @@ import {
   type FlowMode,
   type GridDocument,
 } from "./document-model";
+import { rescaleDocumentDensity } from "./grid-density";
 
 export type EditorDocumentEnvelope = {
   document: GridDocument;
@@ -183,6 +184,21 @@ export function envSetSplitRatio(
 ): EditorDocumentEnvelope {
   const synced = syncActiveLayout(env, layout);
   return { ...synced, document: setDocumentSplitRatio(synced.document, ratio) };
+}
+
+/**
+ * C1b (#18) — set the document's grid density, rescaling EVERY canvas's
+ * placements (incl. the active one, synced in first) via `rescaleDocumentDensity`
+ * (idempotent). The caller reloads via `loadCanvas` so the active layout's
+ * rescaled placements re-seed the editor + history.
+ */
+export function envSetGridDensity(
+  env: EditorDocumentEnvelope,
+  layout: GridPageLayout,
+  target: 12 | 24,
+): EditorDocumentEnvelope {
+  const synced = syncActiveLayout(env, layout);
+  return { ...synced, document: rescaleDocumentDensity(synced.document, target) };
 }
 
 // ---------------------------------------------------------------------------

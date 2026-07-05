@@ -1,6 +1,9 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ComponentEditorShell } from "@/components/admin/components/ComponentEditorShell";
+import { getSiteTheme } from "@/lib/cms/site-theme";
+import { buildCssVars } from "@/lib/theme";
 import { getReusableComponentById, resolveReusableComponents } from "@/lib/cms/reusable-components";
 import {
   collectMediaAssetIds,
@@ -10,7 +13,7 @@ import {
 import { collectReusableComponentIds } from "@/lib/grid-cms/component-instance-ids";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 /**
  * Only allow internal admin return paths — no open redirects. Must start with
@@ -49,8 +52,9 @@ export default async function AdminComponentEditorPage({
     : query.from === "site-layout"
       ? componentEditorT.backToSiteLayout
       : componentEditorT.backToAdmin;
+  const siteSlug = await getActiveAdminSiteSlug();
   const result = await getReusableComponentById({
-    siteSlug: getActiveProjectSlug(),
+    siteSlug,
     componentId,
   });
 
@@ -89,19 +93,26 @@ export default async function AdminComponentEditorPage({
       collectMediaAssetIdsFromSections(resolvedComponent.layoutJson),
     ),
   ]);
+  // Theme-token preview: expose the site theme's `--cms-*` custom properties to
+  // the component editor so token-based widget styles preview on the canvas
+  // (matches the page editor + the live render). `display:contents` keeps the
+  // wrapper out of layout; the chrome uses `--vc-*`/Tailwind so it's inert there.
+  const themeVars = buildCssVars(await getSiteTheme(siteSlug));
 
   return (
-    <ComponentEditorShell
-      componentId={component.id}
-      name={component.name}
-      status={component.status}
-      category={component.category}
-      version={component.version}
-      initialLayout={initialLayout}
-      mediaAssets={mediaAssets}
-      reusableComponents={reusableComponents}
-      backHref={backHref}
-      backLabel={backLabel}
-    />
+    <div style={{ display: "contents", ...themeVars } as CSSProperties}>
+      <ComponentEditorShell
+        componentId={component.id}
+        name={component.name}
+        status={component.status}
+        category={component.category}
+        version={component.version}
+        initialLayout={initialLayout}
+        mediaAssets={mediaAssets}
+        reusableComponents={reusableComponents}
+        backHref={backHref}
+        backLabel={backLabel}
+      />
+    </div>
   );
 }

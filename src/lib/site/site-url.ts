@@ -27,3 +27,20 @@ export function absoluteUrl(base: string, path: string): string {
 export function getSiteBaseUrl(): string {
   return normalizeBaseUrl(process.env.NEXT_PUBLIC_SITE_URL);
 }
+
+/** Slug of the page served at the site root (`/`). Mirrors app/page.tsx. */
+export const HOME_PAGE_SLUG = "home";
+
+/**
+ * Public PATH for a published page: the home slug maps to `/`, every other slug
+ * to `/<slug>` (root-served scheme, Phase P1). Pure — no base URL.
+ */
+export function pagePublicPath(slug: string): string {
+  const s = (slug ?? "").trim();
+  return s === HOME_PAGE_SLUG || s === "" ? "/" : `/${s.replace(/^\/+/, "")}`;
+}
+
+/** Absolute visitor URL for a published page (base + public path). */
+export function pagePublicUrl(baseUrl: string, slug: string): string {
+  return absoluteUrl(baseUrl, pagePublicPath(slug));
+}

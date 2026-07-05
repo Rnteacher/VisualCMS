@@ -19,6 +19,8 @@ import { sectionsNeedTextfxRuntime } from "@/lib/grid-cms/heading-utils";
 import { sectionsNeedFormsRuntime } from "@/lib/grid-cms/form-utils";
 import { sectionsNeedCompareRuntime } from "@/lib/grid-cms/imagecompare-utils";
 import { sectionsNeedListingRuntime } from "@/lib/grid-cms/listing-utils";
+import { sectionsNeedStickyRuntime } from "@/lib/grid-cms/sticky-position";
+import { sectionsNeedModalRuntime } from "@/lib/grid-cms/section-overlay";
 import { collectContainmentEdgesFromSections } from "@/lib/grid-cms/containment-policy";
 
 export function computeRuntimeNeeds(sections: GridSection[]) {
@@ -37,6 +39,8 @@ export function computeRuntimeNeeds(sections: GridSection[]) {
     forms: sectionsNeedFormsRuntime(sections),
     compare: sectionsNeedCompareRuntime(sections),
     listing: sectionsNeedListingRuntime(sections),
+    sticky: sectionsNeedStickyRuntime(sections),
+    modal: sectionsNeedModalRuntime(sections),
   };
 }
 
@@ -66,6 +70,8 @@ export function RuntimeScripts({
       {needs.forms ? <script src="/runtime/forms.js" defer /> : null}
       {needs.compare ? <script src="/runtime/compare.js" defer /> : null}
       {needs.listing ? <script src="/runtime/listing.js" defer /> : null}
+      {needs.sticky ? <script src="/runtime/sticky.js" defer /> : null}
+      {needs.modal ? <script src="/runtime/modal.js" defer /> : null}
     </>
   );
 }

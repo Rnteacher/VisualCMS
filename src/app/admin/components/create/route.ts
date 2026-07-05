@@ -11,7 +11,7 @@ import {
   createDefaultCardSections,
 } from "@/lib/grid-cms/defaults";
 import { he } from "@/lib/i18n/he";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type CreateComponentBody = {
   kind?: string;
@@ -28,7 +28,7 @@ type CreateComponentBody = {
  * (`category: "card"`). Writes only to `reusable_components`.
  */
 export async function POST(request: Request) {
-  const siteSlug = getActiveProjectSlug();
+  const siteSlug = await getActiveAdminSiteSlug();
   const url = new URL(request.url);
   let body: CreateComponentBody = {};
 

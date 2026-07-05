@@ -34,9 +34,7 @@ import {
   createContentEntry,
   upsertContentFieldValue,
 } from "@/lib/cms/content-entries";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type SmokeRequestBody = {
   contentTypeKey?: string;
@@ -58,6 +56,7 @@ export async function POST(req: Request): Promise<NextResponse> {
   }
 
   const { contentTypeKey, slug, title, fieldKey, fieldValue } = body;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   if (!contentTypeKey || !title) {
     return NextResponse.json(

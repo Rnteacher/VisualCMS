@@ -31,7 +31,7 @@ import {
 } from "./defaults";
 import { normalizeSectionAnchorId } from "./section-style";
 import { widgetRegistry } from "./widgets";
-import type { CardsWidgetProps, GridPageLayout, WidgetPlacement } from "./schema";
+import type { GridPageLayout, WidgetPlacement } from "./schema";
 
 // ---------------------------------------------------------------------------
 // Assertion helpers
@@ -76,7 +76,7 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
 
 {
   const { layout, sectionId } = makeFixture();
-  const result = addWidgetToSection(layout, sectionId, "hero");
+  const result = addWidgetToSection(layout, sectionId, "image");
   const section = result.sections.find((s) => s.id === sectionId)!;
 
   // One widget was created.
@@ -131,7 +131,7 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
 
 {
   const { layout, sectionId } = makeFixture();
-  const result = addWidgetToTargetSection(layout, sectionId, "cta");
+  const result = addWidgetToTargetSection(layout, sectionId, "heading");
   const section = result.layout.sections.find((s) => s.id === sectionId)!;
 
   // Widget was created and the returned widgetId matches.
@@ -361,8 +361,8 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
   const { layout, sectionId } = makeFixture();
 
   // Add two widgets of any type sequentially to the same section.
-  const after1 = addWidgetToSection(layout, sectionId, "cta");
-  const after2 = addWidgetToSection(after1, sectionId, "cta");
+  const after1 = addWidgetToSection(layout, sectionId, "text");
+  const after2 = addWidgetToSection(after1, sectionId, "text");
   const section = after2.sections.find((s) => s.id === sectionId)!;
 
   assertEqual("stacking / widget count", section.widgets.length, 2);
@@ -412,16 +412,13 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
   // returns 1 and the desktop placement col/colSpan/rowSpan matches the registry
   // default exactly.
   const WIDGET_TYPES = [
-    "hero",
     "richText",
     "image",
-    "cta",
     "heading",
     "text",
     "button",
     "dynamicField",
     "nav",
-    "cards",
     "componentInstance",
   ] as const;
 
@@ -468,14 +465,10 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
 
   // Spot-check exact values for the four widget types.
   // Update these when the registry defaults are intentionally changed.
-  assertEqual("hero default colSpan", widgetRegistry.hero.defaultPlacement.colSpan, 12);
-  assertEqual("hero default rowSpan", widgetRegistry.hero.defaultPlacement.rowSpan, 4);
   assertEqual("richText default colSpan", widgetRegistry.richText.defaultPlacement.colSpan, 6);
   assertEqual("richText default rowSpan", widgetRegistry.richText.defaultPlacement.rowSpan, 3);
   assertEqual("image default colSpan", widgetRegistry.image.defaultPlacement.colSpan, 4);
   assertEqual("image default rowSpan", widgetRegistry.image.defaultPlacement.rowSpan, 4);
-  assertEqual("cta default colSpan", widgetRegistry.cta.defaultPlacement.colSpan, 6);
-  assertEqual("cta default rowSpan", widgetRegistry.cta.defaultPlacement.rowSpan, 3);
   assertEqual("heading default colSpan", widgetRegistry.heading.defaultPlacement.colSpan, 6);
   assertEqual("heading default rowSpan", widgetRegistry.heading.defaultPlacement.rowSpan, 2);
   assertEqual("text default colSpan", widgetRegistry.text.defaultPlacement.colSpan, 6);
@@ -733,104 +726,6 @@ function makeFixture(): { layout: GridPageLayout; sectionId: string } {
   );
 }
 
-// ---------------------------------------------------------------------------
-// 12. cards widget — default props and registry constraints
-// ---------------------------------------------------------------------------
-
-{
-  const { layout, sectionId } = makeFixture();
-  const result = addWidgetToTargetSection(layout, sectionId, "cards");
-  const section = result.layout.sections.find((s) => s.id === sectionId)!;
-  const widgetId = result.widgetId;
-
-  // Widget type.
-  assertEqual("cards / widget type", section.widgets[0]!.type, "cards");
-
-  // Default props shape.
-  const props = section.widgets[0]!.props as CardsWidgetProps;
-  assertTrue("cards / default title is string", typeof props.title === "string");
-  assertTrue("cards / default title non-empty", (props.title?.length ?? 0) > 0);
-  assertTrue("cards / default items is array", Array.isArray(props.items));
-  assertTrue("cards / default items non-empty", (props.items?.length ?? 0) > 0);
-  assertTrue("cards / default columns is number", typeof props.columns === "number");
-  assertTrue("cards / default columns in range", [2, 3, 4].includes(props.columns ?? 0));
-  assertEqual("cards / default columns is 3", props.columns, 3);
-
-  // Default items: each has a title.
-  for (const item of props.items ?? []) {
-    assertTrue("cards / default item has title string", typeof item.title === "string");
-    assertTrue("cards / default item title non-empty", item.title.length > 0);
-  }
-
-  // Registry spot-checks.
-  assertEqual("cards / registry colSpan", widgetRegistry.cards.defaultPlacement.colSpan, 12);
-  assertEqual("cards / registry rowSpan", widgetRegistry.cards.defaultPlacement.rowSpan, 6);
-  assertEqual("cards / constraint minColSpan", widgetRegistry.cards.constraints.minColSpan, 4);
-  assertEqual("cards / constraint maxColSpan", widgetRegistry.cards.constraints.maxColSpan, 12);
-  assertEqual("cards / constraint minRowSpan", widgetRegistry.cards.constraints.minRowSpan, 3);
-  assertEqual("cards / constraint maxRowSpan", widgetRegistry.cards.constraints.maxRowSpan, 20);
-
-  // All three breakpoints get a placement.
-  assertTrue(
-    "cards / desktop placement exists",
-    (section.layouts.desktop ?? []).some((p) => p.widgetId === widgetId),
-  );
-  assertTrue(
-    "cards / tablet placement exists",
-    (section.layouts.tablet ?? []).some((p) => p.widgetId === widgetId),
-  );
-  assertTrue(
-    "cards / mobile placement exists",
-    (section.layouts.mobile ?? []).some((p) => p.widgetId === widgetId),
-  );
-
-  // No raw RGL fields on any placement.
-  const allPlacements = [
-    ...(section.layouts.desktop ?? []),
-    ...(section.layouts.tablet ?? []),
-    ...(section.layouts.mobile ?? []),
-  ].filter((p) => p.widgetId === widgetId);
-
-  for (const p of allPlacements) {
-    const raw = p as Record<string, unknown>;
-    assertTrue("cards / no raw x field", !("x" in raw));
-    assertTrue("cards / no raw y field", !("y" in raw));
-    assertTrue("cards / no raw w field", !("w" in raw));
-    assertTrue("cards / no raw h field", !("h" in raw));
-  }
-
-  // Default desktop colSpan is 12.
-  const desktopP = (section.layouts.desktop ?? []).find(
-    (p) => p.widgetId === widgetId,
-  )!;
-  assertEqual("cards / default desktop colSpan", desktopP.colSpan, 12);
-
-  // Tablet colSpan is ≤ 8.
-  const tabletPc = (section.layouts.tablet ?? []).find(
-    (p) => p.widgetId === widgetId,
-  )!;
-  assertTrue("cards / tablet colSpan <= 8", tabletPc.col + tabletPc.colSpan - 1 <= 8);
-
-  // Mobile colSpan is ≤ 4.
-  const mobilePc = (section.layouts.mobile ?? []).find(
-    (p) => p.widgetId === widgetId,
-  )!;
-  assertTrue("cards / mobile colSpan <= 4", mobilePc.col + mobilePc.colSpan - 1 <= 4);
-
-  // Constraint clamping: colSpan below minimum is raised to minColSpan=4.
-  const clampedCards = updateWidgetPlacement({
-    layout: result.layout,
-    widgetId,
-    breakpoint: "desktop",
-    nextPlacement: { colSpan: 1, rowSpan: 99 },
-  });
-  const clampedSection = clampedCards.sections.find((s) => s.id === sectionId)!;
-  const clampedP = (clampedSection.layouts.desktop ?? []).find(
-    (p) => p.widgetId === widgetId,
-  )!;
-  assertEqual("cards / clamp min colSpan → 4", clampedP.colSpan, 4);
-  assertEqual("cards / clamp max rowSpan → 20", clampedP.rowSpan, 20);
-}
 
 // ---------------------------------------------------------------------------
 // addWidgetToTargetSection — exact-drop cell placement (Phase C1a)

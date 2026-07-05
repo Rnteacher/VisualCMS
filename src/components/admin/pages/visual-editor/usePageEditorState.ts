@@ -43,11 +43,13 @@ import {
   envSetBackgroundTransition,
   envSetFlowMode,
   envSetSplitRatio,
+  envSetGridDensity,
   envUpdateCanvasSettings,
   serializeForSave,
   setActiveCanvas,
   type EditorDocumentEnvelope,
 } from "@/lib/grid-cms/editor-document";
+import { getGridDensity } from "@/lib/grid-cms/grid-density";
 import {
   getDocumentBackgroundTransition,
   getDocumentFlowMode,
@@ -64,7 +66,11 @@ import type { EditorUnitConfig } from "./shell/design-unit-editor-context";
 
 export type SaveStatus = "idle" | "saving" | "success" | "error";
 export type PublishStatus = "idle" | "publishing" | "success" | "error";
-export type EditorZoom = 100 | 75 | 50;
+/**
+ * Editor zoom as a continuous integer percent (E3). Clamped to
+ * [`ZOOM_MIN`, `ZOOM_MAX`] by `editor-zoom`; the controls step / fit it.
+ */
+export type EditorZoom = number;
 
 export type ConfirmMessages = {
   deleteWidget: string;
@@ -441,6 +447,38 @@ export function usePageEditorState({
     );
   }
 
+  /**
+   * Update a specific widget's props by id (Phase B on-canvas editing — e.g.
+   * picking an image on the canvas). Undoable; coalesced per widget so rapid
+   * edits of the same widget collapse into one step.
+   */
+  function updateWidgetPropsById(widgetId: string, nextProps: WidgetPartialProps) {
+    commitLayout(
+      (current) => updateWidgetProps(current, widgetId, nextProps),
+      `props:${widgetId}`,
+    );
+  }
+
+  /**
+   * Phase C — id-based style / preset updates for the contextual design toolbar.
+   * Undoable; coalesced per widget so dragging through swatches is one undo step.
+   */
+  function updateWidgetStyleById(
+    widgetId: string,
+    nextStyle: Partial<DesignStyle> | undefined,
+  ) {
+    commitLayout(
+      (current) => updateWidgetStyle(current, widgetId, nextStyle),
+      `style:${widgetId}`,
+    );
+  }
+  function updateWidgetPresetById(widgetId: string, nextPresetId: string | undefined) {
+    commitLayout(
+      (current) => updateWidgetPreset(current, widgetId, nextPresetId),
+      `preset:${widgetId}`,
+    );
+  }
+
   function updateSelectedWidgetStyle(nextStyle: Partial<DesignStyle> | undefined) {
     if (!selectedWidgetId) return;
     const widgetId = selectedWidgetId;
@@ -485,10 +523,15 @@ export function usePageEditorState({
     );
   }
 
-  function duplicateSelectedWidget() {
-    if (!selectedWidgetId) return;
-
-    const result = duplicateWidgetInLayout(layout, selectedWidgetId);
+  /**
+   * Duplicate a specific widget by id (canvas toolbar / context menu). DISCRETE
+   * history step (no coalesceKey — never merges with an adjacent drag), and it
+   * selects the NEW copy. Selection is set from `result.layout` (the layout that
+   * WILL be committed) rather than the pre-commit `layout`, so the new id resolves
+   * correctly and selection never lands on `null`/the section.
+   */
+  function duplicateWidgetById(widgetId: string) {
+    const result = duplicateWidgetInLayout(layout, widgetId);
     if (!result) return;
 
     commitLayout(result.layout);
@@ -496,18 +539,29 @@ export function usePageEditorState({
     setSelectedWidgetId(result.widgetId);
   }
 
-  function deleteSelectedWidget() {
-    if (!selectedWidgetId) return;
-    const match = findWidgetById(layout, selectedWidgetId);
-    if (!match) {
-      setSelectedWidgetId(null);
-      return;
-    }
-    if (!window.confirm(confirmMessages.deleteWidget)) return;
+  /**
+   * Delete a specific widget by id (canvas toolbar / context menu). Immediate —
+   * NO confirm dialog — because it is a DISCRETE undo step and Ctrl/Cmd+Z
+   * restores it (owner direction). Reselects the host section.
+   */
+  function deleteWidgetById(widgetId: string) {
+    const match = findWidgetById(layout, widgetId);
+    if (!match) return;
 
-    commitLayout(removeWidgetFromLayout(layout, selectedWidgetId));
+    commitLayout(removeWidgetFromLayout(layout, widgetId));
     setSelectedSectionId(match.sectionId);
     setSelectedWidgetId(null);
+  }
+
+  function duplicateSelectedWidget() {
+    if (!selectedWidgetId) return;
+    duplicateWidgetById(selectedWidgetId);
+  }
+
+  // Delete is immediate everywhere now (no confirm) — undo restores it.
+  function deleteSelectedWidget() {
+    if (!selectedWidgetId) return;
+    deleteWidgetById(selectedWidgetId);
   }
 
   function backToSettings() {
@@ -642,6 +696,11 @@ export function usePageEditorState({
     setEnvelope(envSetSplitRatio(envelope, layout, ratio));
     setIsDirty(true);
   }
+  // C1b (#18): rescaling density changes the ACTIVE canvas's placements, so it
+  // reloads (re-seeds editor + history) via loadCanvas — like the canvas ops.
+  function setGridDensity(target: 12 | 24) {
+    loadCanvas(envSetGridDensity(envelope, layout, target), true);
+  }
 
   return {
     activeBreakpoint,
@@ -663,6 +722,7 @@ export function usePageEditorState({
     flowMode: getDocumentFlowMode(envelope.document),
     backgroundTransition: getDocumentBackgroundTransition(envelope.document),
     splitRatio: getSplitRatio(envelope.document),
+    gridDensity: getGridDensity(envelope.document),
     switchCanvas,
     addCanvas,
     duplicateActiveCanvas,
@@ -672,12 +732,18 @@ export function usePageEditorState({
     setFlowMode,
     setBackgroundTransition,
     setSplitRatio,
+    setGridDensity,
     canRedo: history.future.length > 0,
     canUndo: history.past.length > 0,
     clearSelection,
     copyBreakpointLayout: copyBreakpoint,
     deleteSelectedWidget,
     duplicateSelectedWidget,
+    deleteWidgetById,
+    duplicateWidgetById,
+    updateWidgetPropsById,
+    updateWidgetStyleById,
+    updateWidgetPresetById,
     insertComponentInstance,
     insertSectionsFromPattern,
     isDirty,

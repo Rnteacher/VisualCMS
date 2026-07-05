@@ -1,5 +1,5 @@
 import { updateSiteBackgroundColor } from "@/lib/cms/site-theme-actions";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type BackgroundColorUpdateBody = {
   backgroundColor?: unknown;
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateSiteBackgroundColor({
-    siteSlug: getActiveProjectSlug(),
+    siteSlug: (await getActiveAdminSiteSlug()),
     backgroundColor: body.backgroundColor,
   });
 

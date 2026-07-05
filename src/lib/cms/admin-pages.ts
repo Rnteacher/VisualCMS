@@ -24,6 +24,7 @@ export type AdminPageDetail = AdminPageListItem & {
   description: string | null;
   seo_title: string | null;
   seo_description: string | null;
+  og_image: string | null;
   layout: Record<string, unknown>;
   settings: Record<string, unknown>;
   created_at: string;
@@ -58,7 +59,7 @@ export async function getAdminPageById(
   const { data, error } = await supabase
     .from("pages")
     .select(
-      "id, site_id, theme_id, title, slug, status, page_kind, description, seo_title, seo_description, layout, settings, published_at, created_at, updated_at"
+      "id, site_id, theme_id, title, slug, status, page_kind, description, seo_title, seo_description, og_image, layout, settings, published_at, created_at, updated_at"
     )
     .eq("id", pageId)
     .maybeSingle();

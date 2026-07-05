@@ -129,6 +129,24 @@ check("expanded presets reuse known labelKeys (no missing he.ts labels)", (() =>
 })());
 check("richText 'card' preset carries a surface background", resolveWidgetPreset("richText", "card")?.style?.background?.colorToken === "surface");
 
+// --- W3 rollout: token-only wrapper presets on the remaining widgets -------
+const W3_ROLLOUT = [
+  "video", "embed", "gallery", "table", "list", "testimonial",
+  "pricing", "map", "socialLinks", "logoStrip", "featureList", "faq",
+  "countdown", "timeline",
+] as const;
+check("every W3-rollout widget now has presets", W3_ROLLOUT.every((t) => widgetTypeHasPresets(t)));
+check("rollout presets are token-only (no skinClass → no new CSS needed)",
+  W3_ROLLOUT.every((t) => getWidgetPresets(t).every((p) => !p.skinClass && !!p.style)));
+check("rollout presets reuse known he labelKeys", (() => {
+  const labels = he.admin.pages.detail.structuredEditor.widgetPresetLabels as Record<string, string>;
+  return W3_ROLLOUT.every((t) => getWidgetPresets(t).every((p) => typeof labels[p.labelKey] === "string"));
+})());
+check("rollout 'card' presets carry a surface background",
+  resolveWidgetPreset("logoStrip", "card")?.style?.background?.colorToken === "surface" &&
+  resolveWidgetPreset("table", "card")?.style?.background?.colorToken === "surface");
+check("a still-preset-less widget stays empty (divider)", !widgetTypeHasPresets("divider"));
+
 if (failures > 0) {
   console.error(`\n✗ ${failures} widget-presets assertion(s) failed.`);
   process.exit(1);

@@ -9,11 +9,14 @@ type PublishStatus = "idle" | "publishing" | "success" | "error";
 type Props = {
   pageId: string;
   currentStatus: string;
+  /** Absolute visitor URL for this page (base + public path). */
+  liveUrl: string;
 };
 
-export function PublishPageButton({ pageId, currentStatus }: Props) {
+export function PublishPageButton({ pageId, currentStatus, liveUrl }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState<PublishStatus>("idle");
+  const [copied, setCopied] = useState(false);
   const isPublished = currentStatus === "published" || status === "success";
   const t = he.admin.pages.detail.publishAction;
 
@@ -35,6 +38,16 @@ export function PublishPageButton({ pageId, currentStatus }: Props) {
       router.refresh();
     } catch {
       setStatus("error");
+    }
+  }
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(liveUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard unavailable — the URL is still shown for manual copy */
     }
   }
 
@@ -77,10 +90,42 @@ export function PublishPageButton({ pageId, currentStatus }: Props) {
           {t.publishFailed}
         </p>
       ) : null}
+
       {isPublished ? (
-        <p className="mt-2 text-sm font-medium text-emerald-800">
-          {t.published}
-        </p>
+        <div className="mt-3 rounded-md border border-emerald-200 bg-white p-3">
+          <p className="text-xs font-semibold text-emerald-700">
+            {t.liveUrlLabel}
+          </p>
+          <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <code
+              dir="ltr"
+              className="min-w-0 flex-1 truncate rounded bg-emerald-50 px-2 py-1.5 text-xs text-emerald-900"
+              title={liveUrl}
+            >
+              {liveUrl}
+            </code>
+            <div className="flex shrink-0 gap-2">
+              <a
+                href={liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-md border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-600"
+              >
+                {t.openLive}
+              </a>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-50"
+              >
+                {copied ? t.copied : t.copy}
+              </button>
+            </div>
+          </div>
+          <p className="mt-2 text-[11px] leading-5 text-emerald-700">
+            {t.deferredNote}
+          </p>
+        </div>
       ) : null}
     </section>
   );

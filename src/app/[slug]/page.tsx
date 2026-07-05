@@ -13,11 +13,28 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getPublishedPageBySlug } from "@/lib/cms/pages";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActivePublicSiteSlug } from "@/lib/cms/active-public-project";
 import { getSiteBaseUrl } from "@/lib/site/site-url";
 import { buildPublicMetadata } from "@/lib/site/page-metadata";
 import { isReservedRouteBase } from "@/lib/content-engine/template-db-types";
+import { getActiveSingleTemplateByRouteBase } from "@/lib/cms/content-templates";
+import { getContentTypeById } from "@/lib/cms/content-engine";
+import { buildArchivePage } from "@/lib/cms/archive-route";
 import { PublicPageView } from "@/components/public/PublicPageView";
+
+/**
+ * Resolve `/<slug>` to a content-type ARCHIVE (M1.3) when it is not a page: a
+ * single-segment slug that matches an active single-template's route base lists
+ * that type's published entries. Coupling the archive to a single-template means
+ * each card's `/<routeBase>/<slug>` detail route is guaranteed to exist.
+ */
+async function resolveArchivePage(siteSlug: string, slug: string) {
+  const tpl = await getActiveSingleTemplateByRouteBase({ siteSlug, routeBase: slug });
+  if (!tpl.ok || !tpl.template) return null;
+  const ct = await getContentTypeById(siteSlug, tpl.template.contentTypeId);
+  if (!ct.ok) return null;
+  return buildArchivePage(slug, ct.contentType.key);
+}
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -27,13 +44,15 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   if (isReservedRouteBase(slug)) return {};
-  const page = await getPublishedPageBySlug(getActiveProjectSlug(), slug);
+  const siteSlug = await getActivePublicSiteSlug();
+  const page = (await getPublishedPageBySlug(siteSlug, slug)) ?? (await resolveArchivePage(siteSlug, slug));
   if (!page) return {};
   return buildPublicMetadata({
     title: page.seo_title ?? page.title,
     description: page.seo_description,
     path: `/${slug}`,
     baseUrl: getSiteBaseUrl(),
+    ogImage: page.og_image,
   });
 }
 
@@ -43,7 +62,9 @@ export default async function PublicPage({ params, searchParams }: Props) {
 
   if (isReservedRouteBase(slug)) notFound();
 
-  const page = await getPublishedPageBySlug(getActiveProjectSlug(), slug);
+  const siteSlug = await getActivePublicSiteSlug();
+  // A published page wins; otherwise fall back to a content-type archive (M1.3).
+  const page = (await getPublishedPageBySlug(siteSlug, slug)) ?? (await resolveArchivePage(siteSlug, slug));
   if (!page) notFound();
 
   const sp = searchParams ? await searchParams : undefined;

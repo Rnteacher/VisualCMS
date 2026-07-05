@@ -190,7 +190,7 @@ console.log("testimonial assertions (X7O-B)");
 
 // --- Regression ---
 {
-  for (const t of ["logoStrip", "socialLinks", "stats", "gallery", "tabs", "accordion", "cards", "cardsGrid"] as WidgetType[]) {
+  for (const t of ["logoStrip", "socialLinks", "stats", "gallery", "tabs", "accordion", "cardsGrid"] as WidgetType[]) {
     check(`${t} still registered`, t in widgetRegistry);
   }
 }

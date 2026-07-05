@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { ThemeVariables } from "@/components/theme/ThemeVariables";
-import { getPublishedPageBySlug } from "@/lib/cms/pages";
+import { getPublishedPageBySlug, getPreviewPageBySlug } from "@/lib/cms/pages";
 import { getSiteTheme } from "@/lib/cms/site-theme";
 import {
   collectMediaAssetIds,
@@ -20,7 +20,8 @@ import { SiteLayoutComposition } from "@/lib/grid-cms/renderer/SiteLayoutComposi
 import { collectReusableComponentIds } from "@/lib/grid-cms/component-instance-ids";
 import type { GridPageLayout } from "@/lib/grid-cms/schema";
 import { he } from "@/lib/i18n/he";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActivePublicSiteSlug } from "@/lib/cms/active-public-project";
+import { getCurrentUser } from "@/lib/cms/ownership";
 
 export default async function PreviewPage({
   params,
@@ -36,7 +37,15 @@ export default async function PreviewPage({
   await connection();
 
   const { slug } = await params;
-  const page = await getPublishedPageBySlug(getActiveProjectSlug(), slug);
+  const siteSlug = await getActivePublicSiteSlug();
+  // Preview shows the signed-in owner's work-in-progress (draft OR published)
+  // within their own project; an anonymous visitor gets published-only, so no
+  // other tenant's drafts leak. Editing reverts a page to `draft`, so a
+  // published-only preview would break immediately after any edit.
+  const user = await getCurrentUser();
+  const page = user
+    ? await getPreviewPageBySlug(siteSlug, slug)
+    : await getPublishedPageBySlug(siteSlug, slug);
 
   if (!page) {
     return (
@@ -114,9 +123,9 @@ export default async function PreviewPage({
   const componentIds = collectReusableComponentIds(flat);
 
   const [theme, reusableComponents, slots] = await Promise.all([
-    getSiteTheme(getActiveProjectSlug()),
+    getSiteTheme(siteSlug),
     resolveReusableComponents(componentIds),
-    resolveSiteLayoutSlotsForPage({ siteSlug: getActiveProjectSlug(), pageId: page.id }),
+    resolveSiteLayoutSlotsForPage({ siteSlug, pageId: page.id }),
   ]);
 
   // Collect media IDs from header + page + footer + resolved page components,

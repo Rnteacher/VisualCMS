@@ -2,9 +2,911 @@
 
 > This document is intentionally concise. Historical session details live in [SESSION_ARCHIVE.md](SESSION_ARCHIVE.md). Recovery procedures and OAuth setup live in [RECOVERY_NOTES.md](RECOVERY_NOTES.md). Reusable validation commands live in [VALIDATION_COMMANDS.md](VALIDATION_COMMANDS.md).
 
-Updated: 2026-06-11 (session 250 / Phase X8J-Owner-QA: Auth Blocked)
+Updated: 2026-07-03 (Phase F: Form v2 authoring UI wired — insert/edit form + fields; feature-complete at wiring level)
 
 ---
+
+## ✅ PHASE F (authoring UI) — Form v2 canvas authoring wired (2026-07-03)
+
+Enabled building a v2 form in the editor. `formContainer` is now an insertable palette tile (label "טופס");
+`formField` stays OFF the top-level palette (form-only). Registered `formContainer` as a real Container
+Widget: added to `CONTAINER_WIDGET_TYPES` (container-widgets) + `CONTAINER_WIDGET_TYPES_POLICY` +
+`RECURSIVE_WIDGET_TYPES` (containment-policy), so the existing nested-editing flow (mirroring single-panel
+`frame`) works — enter the form body, arrange fields + copy, exit.
+
+- **Containment:** `getAllowedNestedWidgetTypes("formContainer")` = leaf widgets + `formField`;
+  `addNestedWidget` gained an optional `containerType` so the per-container allowlist applies —
+  `formField` is insertable ONLY inside a form (asserted: allowed in form, blocked in tabs). Deep-clone
+  (`deepCloneContainerWidgetProps`) mints a FRESH `formId` for a duplicated form (no submission collision).
+- **Inspectors:** new `FormContainerContentEditor` (read-only formId + "edit content" → nested editor) and
+  `FormFieldContentEditor` (fieldType/key/label/placeholder/required/helpText/options), dispatched from
+  `WidgetPropsEditor`. `DesignUnitVisualEditor` wires the formContainer nested-edit state, breadcrumb, and
+  palette-context labels. New Hebrew under `widgetEditor.formContainer` / `.formField`.
+
+**Verified:** container-widgets assertions (container type, nested palette incl. formField, container-aware
+add allowed-in-form/blocked-in-tabs, deep-clone new formId) + palette assertions (container in / field out)
++ existing suites; tsc clean · `next build` ok · Hebrew scan clean.
+
+**Two gates before end-to-end works for the owner:** (1) **apply the migration** (`supabase migration up`)
+so v2 submissions persist; (2) **mouse-QA the canvas flow** (insert form → enter → add fields → publish →
+submit → see it in the viewer) — a real-pointer interaction I can't self-verify. With those, Form v2 is
+usable end-to-end. Legacy `form` untouched.
+
+---
+
+## ✅ PHASE F (persistence) — Form v2 submit route + DB + viewer data (2026-07-03)
+
+Wired v2 submissions to actually persist (server/DB layer; still no canvas authoring UI).
+- **Migration** `supabase/migrations/20260703120000_form_submissions_v2_form_key.sql` — additive nullable
+  **`form_key` text** + `(site_id, form_key, created_at)` index. The pre-existing `form_id` column is a
+  UUID FK to the legacy `forms` table, so v2's TEXT identity needed a new column. Local-first + idempotent;
+  RLS unchanged (service-role only). **Owner must apply it** (not run against remote).
+- **Route** `/api/forms/submit` — new branch BEFORE the legacy path: `findFormContainerPropsById(sections,
+  widget_id)` → if a formContainer, `assembleFormV2Submission(props, payload)` (authoritative schema, "trust
+  the layout") → `insertFormV2Submission` (page/widget + form_key) → best-effort email notify (flattens
+  multi-value fields). Legacy leaf-`form` handling unchanged.
+- **Data layer** `form-submissions.ts` — `insertFormV2Submission`, `form_key` on `FormSubmissionRow`, shared
+  `SUBMISSION_COLUMNS` select. v2 submissions carry `page_id`, so they already appear in the existing site
+  submissions viewer (form_key available for future labeling).
+- **Helper** `findFormContainerPropsById` (pure) in form-enumeration-v2.
+
+**Verified:** `form-f-render.assertions.ts` extended (finder found/missing/wrong-type) + submit assembler
+already covered; tsc clean · `next build` ok. Route DB I/O + full publish→submit E2E await the migration
+being applied + a buildable form (⇒ the authoring UI).
+
+**Remaining (Phase F):** the **canvas authoring UI** + palette enablement + field-containment gating
+(real-pointer QA) — the last piece so an owner can build + submit a v2 form end-to-end. Legacy `form`
+stays the only author-buildable end-to-end path until then.
+
+---
+
+## ✅ PHASE F (core) — Form v2 field/container renderers + submit logic (2026-07-03, SSR/unit-verified)
+
+Registered `formContainer` + `formField` LIVE in the type system + renderer, and built the render +
+submit-assembly core. Palette-gated OFF so the editor is unaffected; legacy `form` fully intact.
+
+**Registration:** added both types to the global `WidgetType` union, `WidgetPropsByType`,
+`widgetRegistry` (satisfies), `createDefaultWidget` (fresh formId/panel + fresh option ids),
+`WidgetRenderer` (formContainer = container with depth guard; formField = leaf), and the two widget-type
+label maps. Excluded from the palette via `FORM_V2_PALETTE_EXCLUDED` in `design-unit-profiles.ts`.
+
+**Renderers:** `FormContainerWidget` emits exactly ONE native `<form method="post">` (action
+`/api/forms/submit` + hidden `form_id`/`page_id`/`widget_id` on public pages), renders its panel sections
+through the shared RGL-free `SectionRenderer`, and adds a fallback submit only when the author placed no
+submit field. `FormFieldWidget` renders all 11 kinds (text/email/phone/textarea/number/date/select/radio/
+checkbox/hidden/submit) as native, accessible, JS-off inputs with `name` = the field key.
+
+**Submit core:** `form-submit-v2.ts` `assembleFormV2Submission(containerProps, body)` — enumerate the
+authoritative v2 schema, validate required + email/number/date + option-membership, strip unknown request
+keys, return clean data or per-field errors. Pure ("trust the layout"); no DB/route yet.
+
+**Verified:** `form-f-render.assertions.ts` (per-kind SSR markup, single `<form>` + hidden identity +
+fallback-submit logic, WidgetRenderer wiring + depth guard, palette exclusion, full submit assembler).
+tsc clean · `next build` ok · form-v2/containment/container-widgets/widget-design suites still green ·
+Hebrew centralized (added `formContainer`/`formField` labels to he.ts) · no migrations · no new packages.
+
+**Remaining (Phase F):** DB migration (additive nullable `form_submissions.form_id`) → wire
+`/api/forms/submit` to locate the published formContainer by `(page_id, form_id)` + persist → v2
+submissions viewer → canvas authoring UI + palette enablement + containment gating (real-pointer QA).
+Until then v2 forms render but don't persist; legacy `form` is the only end-to-end path.
+
+---
+
+## ✅ PHASE E — Form v2 architecture FOUNDATION (2026-07-03, assertion-verified)
+
+First slice of Track 5 (Form v2). The target architecture: a Form is a CONTAINER (`formContainer`), and
+fields are real widgets (`formField`, concrete input in `props.fieldType`) that live only inside a form
+context and share one `formId`. Delivered as THREE standalone pure modules with **ZERO edits to existing
+files** — the live editor and the legacy `form` widget are 100% untouched, and rollback is deleting the
+modules:
+- `src/lib/grid-cms/form-v2.ts` — model + policy: type constants, `FormFieldKind`
+  (text/email/phone/textarea/number/date/select/radio/checkbox/hidden/submit), `FormContainerWidgetProps`
+  (`formId` + one `ContainerPanel`, mirrors `frame`), `FormFieldWidgetProps`; normalization (slugged
+  bounded keys, option coercion, single-panel + guaranteed formId); defaults; **field-containment
+  policy** (fields only under a `formContainer` ancestor; form nested palette = leaf widgets + formField,
+  NO nested containers/componentInstance/nested form).
+- `src/lib/grid-cms/form-enumeration-v2.ts` — schema-only subtree walk → authoritative field schema keyed
+  by `formId`: ordered, submit excluded (non-data), duplicate keys kept-first + reported, descends into
+  nested layout containers so a field inside a frame/tabs is still found. No request/DB/validation.
+- `src/lib/grid-cms/form-v2.assertions.ts` — 49 assertions (kinds/guards, key slugging, normalization,
+  defaults, full containment policy, enumeration incl. submit-exclusion/order/dedupe/nested).
+
+Why pure-module foundation (not full wiring): registering two new widget types into the exhaustive
+`WidgetType`/`widgetRegistry`/`WidgetRenderer`/normalization/deep-clone/media/palette + building the
+**canvas nested-authoring UI** is Phase-F-sized and needs real-pointer QA (the plan flags "nested
+container editing UX" as THE risk), and the field renderers + `<form>` wrapper + submit live in Phase F
+anyway. So the foundation stays pure/tested/reversible; the live wiring is bundled with Phase F.
+
+Verified: tsc clean · `next build` ok · form-v2 assertions green · no migrations · no new packages · no
+Hebrew in source (labels are author data; pure module). **Acceptance met:** model exists, legacy intact.
+
+---
+
+## ✅ PHASE D3b — Widget-specific props in the floating toolbar (2026-07-02) — PHASE D COMPLETE
+
+The floating toolbar now carries the same curated widget-specific props as the inspector Design tab,
+via a new "sliders" popover (`WidgetPropsPopover` in `WidgetFloatingToolbar.tsx`): selects → chip rows,
+toggles → on/off chips, numbers → −/value/+ stepper. Threaded a props callback through
+`WidgetFloatingToolbar` (new `onPropsChange`) ← bound in `GridVisualSectionEditor` to
+`onUpdateWidgetProps(item.i, patch)`. Writes go through the SAME allowlist builders
+(`buildSelectPropPatch`/`buildTogglePropPatch`/`buildNumberPropPatch`) as the inspector — identical,
+bounded, undoable. Every chip is a `PopChip` (pointerdown discipline from Phase A). The button appears
+only when `onPropsChange` is wired AND the widget has registry entries; nested widgets (no props
+callback) simply don't show it and keep the inspector surface.
+
+**Verified:** source-wiring guards in `editor-ux-correction` (toolbar accepts `onPropsChange`, pulls
+`getWidgetDesignProps`, renders `WidgetPropsPopover`, uses the three builders, keeps PopChip/pointerdown;
+section editor binds it to `updateWidgetProps`). tsc clean · `next build` ok · all suites green · no
+migrations · no new packages · Hebrew in he.ts (`widgetSpecific.on/off`). **Owner mouse-confirm pending**
+for the live popover (a real canvas pointer interaction — per project rule, canvas claims need
+real-pointer proof). With this, **Phase D is feature-complete**: generic box style (D) + content-props-
+as-design (D2/D3) across BOTH the inspector and the toolbar.
+
+---
+
+## ✅ PHASE D3 — Tone-colour + number widget-specific props (2026-07-02, assertion-verified)
+
+Extended the D2 registry with a new bounded **number** control kind and more widget-specific visual
+props:
+- **icon**: size · tone
+- **shape**: kind · tone · opacity (number 0–100)
+- **chart**: type · tone · showValues
+- **rating**: max (number 1–10) · showValue
+- **progress**: showValue
+- **pricing**: columns
+
+**Key model finding:** these widgets encode colour as **semantic tone tokens** (`ShapeTone`,
+`ChartTone`, `IconTone`, …), NOT raw hex — so "colour" correctly surfaces as a bounded **tone select**,
+and there is intentionally NO free-form hex picker written into props. The new **number** kind reuses
+the inspector's `RangeControl`, clamps to [min,max] + snaps to step, and clears to the widget's default.
+Same safety envelope as D2: allowlist-only, undoable props channel, no arbitrary prop access, no raw
+CSS.
+
+**Verified:** `widget-design-props.assertions.ts` extended — number clamp-above/below, snap-to-step,
+clear-on-undefined, default-aware read; options ⊆ enum for the new selects (icon/shape/chart/pricing);
+full i18n coverage of every new control + option. tsc clean · `next build` ok · all suites green · no
+migrations · no new packages · Hebrew centralized in he.ts. **Owner UI-confirm pending.** **Deferred →
+D3b:** surfacing these props in the floating toolbar (a widget-specific popover threading a props
+callback through `WidgetFloatingToolbar` + `GridVisualSectionEditor`) — kept separate; props are fully
+usable in the inspector Design tab today.
+
+---
+
+## ✅ PHASE D2 — Content-props-as-design-control, first pass (2026-07-02, assertion-verified)
+
+Second slice of widget design coverage. The Design tab can now edit curated widget CONTENT props that
+are really *visual* choices — a new "widget-specific" group driven by a declarative allowlist
+(`src/lib/grid-cms/widget-design-props.ts`). First set:
+- **image**: objectFit · aspectRatio · rounded
+- **button**: buttonStyle · size · fullWidth
+- **badge**: variant · tone · size
+- **alert**: variant · showIcon
+- **divider**: thickness · style · tone
+- **gallery**: columns · gap
+- **video / embed**: aspectRatio
+
+**Mechanism/safety:** the design surface previously touched ONLY `widget.style` (there was even an
+assertion forbidding `widget.props`). D2 lifts that for an ALLOWLIST only — every option is a real
+member of the widget's own prop enum (assertion-checked against the runtime enum arrays where they
+exist: `ALERT_VARIANTS`, `BADGE_*`), numeric fields coerce+bound, and writes go through the SAME
+undoable props channel the Content tab uses (`onChange` → `updateWidgetPropsById`). No arbitrary prop
+access, no raw CSS/className. The group shows even in compact mode (it is NOT duplicated by the
+toolbar). Nested widgets get it too (single Design-tab render path in `EditorRightInspector`).
+
+**Verified:** new `widget-design-props.assertions.ts` — options ⊆ enum, full i18n coverage, builder
+numeric-coerce/clear/out-of-list-reject, toggle default-aware read, and a built patch merges into props
+without disturbing siblings; plus updated wiring guards in `editor-ux-correction` +
+`widget-design-controls`. tsc clean · `next build` ok · all assertion suites green · no migrations · no
+new packages · Hebrew centralized in he.ts (new `widgetSpecific` block). **Owner UI-confirm pending**
+(select an image/button/badge → Design tab shows "עיצוב ייעודי לווידג'ט"; changing it updates the
+canvas). **Deferred → D3:** free-form colour/number props (chart palette, progress/rating colour, icon
+size/colour) and surfacing these props in the floating toolbar.
+
+---
+
+## ✅ PHASE D — Widget design coverage, first pass (2026-07-02, SSR render-asserted)
+
+Fourth slice of [the editor/form plan](../editor-and-form-architecture-plan.md). Closed the biggest
+matrix gap: **15 media/interactive widgets that had NO design controls** (`video, embed, map, shape,
+chart, countdown, alert, pricing, listing, progress, rating, imageCompare, flipCard, carousel, frame`)
+now expose the **generic box group** (bg/gradient/border/radius/shadow) in both the inspector Design
+tab and the floating toolbar — via one addition to `BOX_STYLE_WIDGET_TYPES`. `spacer` (frame-size-
+driven) and legacy `form` (→ Form v2) stay excluded on purpose. **Text style deliberately NOT widened**
+onto them — they paint their own text colours and don't read `--cms-widget-text-color`, so a text
+control would be a no-op.
+
+**Why safe (no regressions):** `WidgetRenderer` already wraps EVERY widget uniformly, and every widget
+already tolerates that wrapper (animation/tooltip/spacing/preset paths), so box style lands on the
+wrapper without touching widget markup. Existing pages are untouched — no style set ⇒ no diff.
+
+**Verified:** SSR render assertions through the real `WidgetRenderer` prove box style reaches the
+wrapper for `video/embed/alert/pricing/map/frame` (bg var + border-color + border-radius present);
+availability assertions confirm all 15 gained `box` and NONE gained `text`; `spacer`/`form` stay
+uncovered. tsc clean · `next build` ok · both assertion suites green · no migrations · no new packages.
+**Owner UI-confirm pending** (select one of these widgets → Design tab now shows box controls).
+
+**Deferred → Phase D2:** surfacing widget CONTENT props (fit/ratio, variant, gap/columns, tone,
+palette, bar colour) AS design controls — a different mechanism (design surface would read/write
+`widget.props`, today it touches only `widget.style`), scoped separately to keep this clean win
+un-entangled from prop-editing.
+
+---
+
+## ✅ PHASE C — Contextual design toolbar foundation (2026-07-02, real-pointer verified)
+
+Third slice of [the editor/form plan](../editor-and-form-architecture-plan.md). The floating toolbar is
+now an **icon-first design bar** with **portaled** popovers for **preset · text color · background ·
+text align** (portaled to escape the grid item's `overflow-hidden`/transform; gated per widget by
+`getWidgetDesignControlAvailability`). Writes go through the pure `editor-quick-style` builders →
+discrete/undoable `updateWidgetStyleById` / `updateWidgetPresetById` — byte-identical to the inspector,
+bounded tokens only (no raw CSS). All buttons act on pointerdown (Phase A lesson).
+
+**Real-pointer verified:** text-color swatch **wrote** `--cms-widget-text-color: var(--cms-color-primary)`;
+align popover **visibly** re-aligned the heading `start→center`; **Ctrl+Z reverted**.
+
+**Editor theme-token preview — FIXED (follow-up done same day).** The editor page now loads the site
+theme and wraps the whole editor in a `display:contents` div carrying `buildCssVars(theme)` (only
+`--cms-*` custom properties; chrome uses `--vc-*`/Tailwind, unaffected). Verified in-canvas: a probe
+`var(--cms-color-primary)` computes to the theme primary `rgb(37,99,235)`, `var(--cms-color-accent)` to
+`rgb(249,115,22)` — so token color/background changes now preview on the canvas, matching live. Applied
+to BOTH the page editor and the component editor (both verified in-canvas).
+
+**Typography/border/shadow popovers — ADDED (same day):** the toolbar now also has **typography**
+(font/size/weight token), **border** (radius/width/style/color), and **shadow** (token) popovers,
+availability-gated, via new pure `editor-quick-style` builders (23 assertions). Rendered-state verified
+(11-button toolbar with the 3 new controls). A fresh real-pointer click-through of the NEW controls was
+blocked this session by the automation's CDP click-dropping; they use the SAME
+popover→pointerdown→`updateWidgetStyleById`→undo path already real-pointer-verified for align/color —
+owner to mouse-confirm.
+
+**Inspector Design tab trimmed — DONE:** `WidgetDesignControls` `compact` mode — top-level widgets (with
+the toolbar) drop the exact duplicates (preset, solid colors, text-align, shadow token), show a hint +
+advanced-only controls (gradient, custom shadows, line/letter spacing, block align); NESTED widgets
+(no toolbar) keep the FULL controls as their only design surface. Verified (top-level) via DOM: hint +
+gradient shown, preset/solid-colors/text-align hidden. **Phase C feature-complete for planned scope.**
+Reused existing i18n + `createPortal` — no new packages, no migrations. Validation: tsc, build, 139
+assertions, Hebrew/RGL clean.
+
+---
+
+## ✅ PHASE B — On-canvas editing foundation (2026-07-02, real-pointer verified)
+
+Second slice of [the editor/form plan](../editor-and-form-architecture-plan.md).
+- **Image (re)pick on canvas:** double-clicking an image widget opens the shared media picker; the
+  pick writes `mediaAssetId` via a new discrete, undoable `updateWidgetPropsById` (threaded shell →
+  grid → section). **Real-pointer verified:** double-click → picker opened (`/admin/media/picker`
+  fetched, modal visible) → picked asset → widget thumbnail changed `d5b18c50…`→`10cc6884…` → **Ctrl+Z
+  reverted**.
+- **Inline text extended to `badge`** (single `text` prop), reusing the style-preserving inline editor
+  (`getInlineTextPresentation`). Asserted (registry + pill presentation); no badge on the QA page so
+  not pixel-tested — pending owner mouse-confirm.
+- No new packages (reused `MediaAssetPickerModal`); no migrations. Validation: typegen, tsc, build, 138
+  assertions (incl. Phase B wiring guards), Hebrew/RGL scans clean.
+
+---
+
+## ✅ PHASE A — Canvas action repair (2026-07-02, real-pointer verified)
+
+Implemented the first slice of [the editor/form plan](../editor-and-form-architecture-plan.md).
+
+**Refined root cause (deeper than the plan's first guess).** It was not only RGL drag: with a real
+hardware pointer the toolbar button gets `pointerdown`/`mousedown`, but `pointerup`/`mouseup` drift
+onto the widget content *behind* the small button, so **no `click` event is produced** at all — every
+`onClick`-based action no-ops. (`dragConfig.cancel` matched; no drag class appeared.)
+
+**Fix shipped:** canvas toolbar + context-menu actions now fire on **`onPointerDown`** (which reliably
+lands on the button) instead of a `click` that gets lost — plus RGL `dragConfig.cancel:"[data-no-drag]"`
+and `data-no-drag` on the toolbar/context-menu/inline-editor as defense-in-depth, and the selected
+widget is scrolled into view (rescues a duplicate that lands below the fold).
+
+**Verified with a REAL hardware pointer this time** (not the synthetic `.click()` that gave the earlier
+false positive): a genuine CDP click on the canvas Duplicate button fired `pointerdown` on the שכפול
+button and **grew the widget count 7→8**, and **Ctrl+Z restored 8→7**. Delete/edit/advanced use the
+identical `pointerdown`→discrete-hook path (source-asserted); they were not individually pixel-landed
+in automation (tiny icon targets) but share the proven mechanism — owner should confirm with a mouse.
+
+Status: canvas duplicate = **USABLE (verified)**; delete/edit/advanced/context = **USABLE (same path,
+pending owner mouse-confirm)**. Validation green: typegen, tsc, build, 138 assertions (incl. Phase A
+wiring guards), Hebrew/RGL scans, no migrations, no packages.
+
+---
+
+## ⚠️ CORRECTION — 2026-07-02 (the 2026-07-01 UX correction was insufficient)
+
+The previous "Editor UX Architecture Correction" (below) did **not** produce meaningful product change,
+and its browser "verification" was invalid: it clicked canvas buttons with a synthetic `.click()`,
+which fires the React handler directly and **bypasses real pointer delivery**. Re-tested 2026-07-02 with
+a real hardware pointer (CDP) + an in-page probe:
+
+- **Canvas toolbar / context-menu actions are BROKEN on real clicks.** A real click lands on the
+  button but the browser delivers only `mousedown` — **no `click` event** — so duplicate/edit/advanced/
+  canvas-delete silently no-op. Root cause: the chrome renders inside the RGL grid item and RGL's
+  `dragConfig` has no `cancel` selector, so mousedown starts drag tracking and suppresses the click.
+- **Only immediate delete via the RIGHT INSPECTOR works** (it lives outside RGL).
+- **Form v2 architecture is NOT implemented.** The current `form` is the **legacy/current monolithic**
+  single-widget model — not the intended Form-container + field-widgets + shared-`formId` architecture.
+- Several "complete" editor/form claims are not usable enough in the real product.
+
+**Next step is planning before implementation** — done: a full staged plan (root cause, canvas-action
+repair, on-canvas editing, icon-first design toolbar, per-widget design matrix, Form v2, PDF templates,
+Phases A–J with tests/QA/rollback) is in
+[docs/editor-and-form-architecture-plan.md](../editor-and-form-architecture-plan.md). **Recommended
+first slice: Phase A — Canvas action repair** (RGL `dragConfig.cancel` + `data-no-drag`), proven with
+real-pointer QA (never synthetic clicks). No code was changed in the planning pass.
+
+Status ledger: canvas toolbar/context actions = **BROKEN**; inspector delete = USABLE; contextual
+design toolbar = FOUNDATION; Form v2 = PLANNED; legacy form = USABLE (not target); PDF templates =
+PLANNED.
+
+---
+
+## 🎛 EDITOR UX ARCHITECTURE CORRECTION — 2026-07-01 (SUPERSEDED — see correction above)
+
+Correction pass on the editor interaction model (not roadmap). Full audit + plan:
+[docs/editor-ux-architecture-correction.md](../editor-ux-architecture-correction.md). Verified in a
+running, authenticated editor (not assertions/TS alone).
+
+**Shipped (working + browser-verified):**
+- **Canvas duplicate/delete repaired (P1).** Root cause: the floating toolbar / context menu routed
+  through `onSectionChange` → `updateLayout` (coalesceKey `"canvas-layout"` — same as RGL drag), so
+  actions merged into a drag's undo step, and duplicate selected from a stale layout (selection jumped
+  to the section). Now they go through DISCRETE id-based hook actions (`duplicateWidgetById` /
+  `deleteWidgetById`): own undo step, correct selection (new copy selected), **delete is immediate
+  (no confirm — undo restores)**. Verified: delete→gone→undo restores; duplicate 7→8 items + selects
+  copy → undo 8→7.
+- **Inline editing preserves design (P2).** `InlineTextEditable` no longer hardcodes a white/16px/black
+  box; it inherits the widget's effective presentation (`getInlineTextPresentation`) inside the style
+  wrapper. Verified: heading inline editor computed 36px / weight 700 / Heebo / `rgb(15,23,42)` /
+  transparent bg (was 16px black-on-white).
+- **Contextual toolbar foundation (P3/P4).** The floating toolbar gained an icon-first **Advanced**
+  button that opens the inspector on the Advanced tab — realizing "canvas is primary; inspector opens
+  mainly for Advanced." Verified: click → inspector tab Content→Advanced.
+- **Delete confirmation removed** everywhere (undo restores).
+
+**Documented, NOT shipped (honest gaps):** full toolbar design-action popovers (color/typography/
+align/bg/border/shadow/preset); trimming the inspector Design tab; broader per-widget design-control
+coverage for media/interactive widgets; and the **Form Container** architecture — the current `form`
+is a MONOLITHIC single widget (not the owner's container + field-widgets + shared `formId` model);
+migration path is documented and the legacy `form` widget stays working (submissions/CSV/PDF/notify
+untouched). No migrations, no packages, no new widgets added this pass.
+
+---
+
+## ⛑ PRODUCT RECOVERY / REALITY AUDIT — 2026-07-01
+
+A reality-audit pass (test actual app behavior, not docs/TS) after the owner reported preview + live
+publishing were unusable. **Root cause of the broken product path:** admin (editor/publish/list) resolves the
+signed-in owner's project via `getActiveAdminSiteSlug()`, but the **public render + preview routes were pinned
+to the hardcoded constant `DEFAULT_PROJECT_SLUG = "local-site"`** (a *different* account's project). So every page
+the owner published in their own project (`rnteacher`) was looked up in `local-site` and never found — preview
+showed "העמוד לא נמצא", `/page-1` 404'd, and no live URL was ever surfaced. This was the deferred "public site
+resolution" half of M7 Slice 5b (admin was wired; public was left on the constant).
+
+**Fix shipped this pass (no migration, no new packages, no new widgets):**
+- New request-scoped, non-mutating resolver `src/lib/cms/active-public-project.ts` (`getActivePublicSiteSlug`,
+  React-`cache`d): signed-in → owner's active project (same as admin); anonymous → the constant. Wired into every
+  public/preview entry point + render-pipeline resolver (`app/page.tsx`, `app/[slug]`, `app/[slug]/[entrySlug]`,
+  `app/preview/[slug]`, `public-page-render`, `listing-data-resolver`, `content-binding-resolver`, `sitemap`,
+  `api/forms/submit`). Preview + clean root live URL now resolve to the pages the owner just published.
+- Preview now shows the owner's **draft OR published** work (`getPreviewPageBySlug`), gated to the signed-in
+  owner's own project — editing reverts a page to `draft`, so published-only preview broke immediately after any edit.
+- Publish UI now surfaces the **live URL** with copy + "open live site" buttons (`PublishPageButton`), plus an
+  "open live" link on the page detail header and each published row in the pages list. Helpers `pagePublicPath` /
+  `pagePublicUrl` in `site-url.ts` (home → `/`, else `/<slug>`).
+
+**Live-URL scheme (owner decision 2026-07-01): session-based clean root URL.** `http://localhost:3000/<slug>`
+works for the owner while signed in. **DEFERRED (labeled in UI):** serving a specific owner's project to an
+anonymous / cross-device visitor by clean root URL needs public-by-domain routing (`sites.primary_domain`, P1),
+still not built — a logged-out visitor sees the constant project.
+
+### Gap list (claimed → verified)
+
+| Area | Claimed | Reality | Fix |
+|---|---|---|---|
+| Temporary preview | done | **BROKEN** — wrong project + published-only | **FIXED** — session project + draft-capable preview |
+| Publish → live URL | done | **MISSING** — button showed only text, no URL | **FIXED** — live URL + copy + open buttons |
+| Reach live site | done | **MISSING** — no link anywhere | **FIXED** — live links on detail header + pages list |
+| Multi-project public resolve | — | **BROKEN** — public pinned to `local-site` | **FIXED** — `getActivePublicSiteSlug` |
+| Forms system | "implemented" | **REAL & REACHABLE** (widget in palette, editor, submit API, submissions viewer, CSV, PDF, notify rules all wired; sidebar links present). Only defect was the submit route's project pin | **FIXED** — submit route project-scoped |
+| Public-by-domain | — | **NOT BUILT** (deferred) | labeled deferred in publish UI |
+
+### Forms E2E status (owner path, verified at source/route/DB level)
+1. Add form to a page → ✅ palette widget `form` (#40) is insertable. 2. Configure fields → ✅ `FormContentEditor`.
+3. Publish page → ✅. 4. Submit publicly → ✅ `POST /api/forms/submit` (requires the form's "store submissions"
+toggle ON **and** the page PUBLISHED — schema is read authoritatively from the published page, not draft preview).
+5. See submission in admin → ✅ `/admin/forms/submissions` (scoped to owner project) + CSV export + per-submission PDF
++ notify rules. `form_submissions` table exists, currently 0 rows (nothing submitted yet — not a defect).
+
+### QA performed / blocked
+- ✅ Source-level, route-level (HTTP status probes), and DB-level QA (proved old path → `null` "not found"; new
+  path → owner's `page-1` draft). ✅ `next typegen`, `tsc --noEmit`, `npm run build`, 137/137 assertions, Hebrew
+  scan, RGL scan all green. Package diff = pre-existing `pdfmake`/`@types/pdfmake` (forms PDF export) only.
+- ⛔ **Authenticated browser QA BLOCKED**: no Chrome extension/browser connected and Google-OAuth login can't be
+  driven here. The session→project wiring reuses the exact primitives already proven in admin
+  (`getCurrentUser` + `active_project` cookie + `listProjectsForOwner` + `pickActiveProjectSlug`). A logged-in
+  click-through (editor → preview → publish → open live → add form → submit → view submission) still needs the
+  owner to run it in their browser.
+
+---
+
+**Milestone 7 / S1 — RLS isolation VERIFICATION + finding (2026-06-16).** **Read-only (rolled-back DB smokes,
+synthetic JWT claims). No schema change.** Verified the multi-tenant isolation foundation with the 2 accounts
+(`rnteacher@gmail.com` = c9b8…00, `ronen@chamama.org` = b525…d4; 1 site `local-site`, owner_id NULL). **Finding
+(redirects S1 design):** the owner-scoped `sites` policy (`owner_id IS NULL OR owner_id = auth.uid()`) DOES isolate
+(verified: with the broad policy dropped, owner sees 1 / non-owner sees 0), **but** (1) a `{public}` "Public can
+read active sites" policy OR's over it ⇒ any client reads every active site, and (2) **the admin uses the
+SERVICE-ROLE key which bypasses RLS entirely.** ⇒ **S1 isolation cannot rely on RLS for the admin; it must be
+app-layer owner-gating** (thread the active account through the admin DALs, filter by owner_id) + assign
+`sites.owner_id`. RLS stays defense-in-depth for the public client (public-read of published content is
+intentional). The real S1 build is owner-decision-dependent (active-account resolution model) + an approved
+migration. Details: `docs/s1-rls-isolation-findings-m7.md`; account IDs + finding in memory `two-db-accounts`.
+**Note:** the pure scoping rule already exists as `src/lib/cms/ownership-rules.ts` (`isOwnedBy`/`accessibleToUser`).
+**Owner clarified the S1 model (2026-06-16): MULTI-TENANT app + small admin realm.** Every signed-in user fully
+controls their OWN workspace (per-account owner-gating IS central); the admin tier (owner+admin) additionally holds
+the "admin realm" (user mgmt, role assignment, registration policy). Owner = `ronen@chamama.org`. Sign-in = Google
+OAuth; registration policy = open (optional domain restriction) OR email allowlist; default new role = user. The
+`/admin` folder is really *the app* (to be gated by login at root). **Pure foundation built this session (no
+migration):** `src/lib/cms/roles.ts` + `registration-policy.ts` (+ assertions, green, tsc clean) — role capabilities
+& the registration-policy evaluator. Auth scaffolding already exists (Google OAuth, `profiles`, proxy, cookie
+sessions). **Pending owner approval:** migrations (`profiles.role`, persisted registration policy, `sites.owner_id`
+on create) + routing de-"admin". Plan in `docs/s1-rls-isolation-findings-m7.md`.
+
+**M7 / RBAC — SHIPPED (2026-06-16, migration approved). All green: tsc + next build + 135 assertions.** Migration
+`20260616130000_rbac_roles_and_registration.sql` (applied local): `profiles.role` (default 'user' + check), owner
+seeded, singleton `app_settings(key,value jsonb)`, backfill `sites.owner_id` → owner. New code: `roles.ts`
+(`resolveRole`, capability gates, `canAssignRole` — owner seat protected), `registration-policy.ts`
+(open/allowlist evaluator), `account.ts` (`getCurrentAccount`/`OWNER_EMAIL`/`requireAdmin`), `app-settings.ts`,
+`users-admin.ts`. Registration gate enforced at `/auth/callback` (owner + existing admins always allowed; else must
+pass policy → else cleared + `?error=not_allowed`). Admin realm at `/admin/access` (requireAdmin-guarded:
+registration-policy form + user/role management, native-form POST → 303, JS-off safe); sidebar admin group shows
+for admins only. **Remaining (Task 5 — owner-gating FLIP) is BLOCKED on 2 decisions:** (a) provisioning — a
+non-owner currently has no site, so scoping-per-user now = dead app for them (auto-create on first login vs explicit
+New Project; single vs multi project); (b) public-site resolution by domain (`sites.primary_domain` → P1 infra). The
+flip is concentrated in `active-project.ts` (DALs already scope by site.id). Routing de-"admin" is a separate
+deferred mechanical phase.
+
+**M7 / Task 5 — owner decisions made (auto-create on first login + MULTIPLE projects per user). Slice 5a SHIPPED
+(green: tsc + build + 136 assertions).** `project-slug.ts` (pure slug + assertions), `projects.ts` (owner-scoped
+DAL: list/get/create + `ensureFirstProject`), and `/auth/callback` auto-provisions a workspace on first login
+(failure-safe). Additive/non-breaking — admin still resolves the constant `local-site` until the resolver flips.
+**Slice 5b resolver FOUNDATION shipped (built, NOT wired — green):** `active-project-select.ts` (pure
+`pickActiveProjectSlug` + assertions) + `active-admin-project.ts` (`getActiveAdminSiteSlug`, `active_project`
+cookie). **⚠ Obstacle:** wiring is structural, not mechanical — **27 of 58 admin call sites are module-level
+constants** (`const SITE_SLUG = getActiveProjectSlug()`), which can't be per-request without refactoring resolution
+INTO each handler. ~60-file refactor on a SECURITY boundary (wrong edge = cross-tenant leak) ⇒ needs reviewed,
+chunked work + real two-account browser verification, NOT a blind codemod. Left UNWIRED so there's no half-applied
+isolation / false security. **Remaining:** wire 5b (27 module-const + 31 inline + 2 lib files; public sites stay on
+the constant); 5c switcher UI; 5d public-by-domain (P1). Details in `docs/s1-rls-isolation-findings-m7.md`.
+
+**5b CHUNK 1 (Pages surface) DONE — green (tsc+build+sweep).** 6 app files + `admin-page-actions.ts` owner-gated:
+mutations (layout/metadata/publish/archive/duplicate) now owner-check via exported `currentUserOwnsPage(pageId)`
+(were keyed by pageId only — closed); detail/editor reject out-of-workspace pages (read-leak closed); list/create
+scope to `getActiveAdminSiteSlug()`; module consts → per-handler resolve. DB smoke: all 13 pages = local-site (owner
+ronen) ⇒ non-owner sees none. ⚠ **INTERMEDIATE/PARTIAL isolation** — media/content-engine/components/design/
+site-layout/forms/section-patterns still on constant `local-site` (non-owner can still read those) until chunks 2..n
+land (same pattern). Then 5c switcher, 5d public-by-domain (P1).
+**5b CHUNK 2 (Media) DONE — green.** 5 call sites → `getActiveAdminSiteSlug()`; `currentUserOwnsMediaAsset` gates
+`[assetId]/delete` + `[assetId]/thumbnail` (cross-tenant delete/read closed).
+**5b CHUNK 3 (Design + site-layout + section-patterns) DONE — green.** 16 files (12 theme + branding + chrome
+codemodded; design/page resolves once; section-patterns + site-layout module-consts → per-handler). DALs scope by
+siteSlug ⇒ slug swap = isolation.
+**5b CHUNK 4 (Forms + design-units) DONE — green.** Forms id-keyed routes already scope by site.id; design-units.ts
+default-param now resolves admin slug; snapshot route swapped. **Isolated so far: Pages, Media, Design/site-layout/
+section-patterns, Forms, design-units.** ⚠ STILL on constant (non-owner can read): **content-engine + components**
+(46 call sites, mostly module-SITE_SLUG; audit id-keyed entity routes for owner-gating). Then 5c switcher, 5d
+public-by-domain (P1). Full chunk log: `docs/s1-rls-isolation-findings-m7.md`.
+**5b CHUNKS 5 (content-engine, 12 files) + 6 (components, 11 files) DONE — OWNER-GATING FLIP COMPLETE ✅.** All admin
+surfaces now resolve per-user `getActiveAdminSiteSlug()`. content-entries.ts + reusable-components.ts verified to
+scope every query (incl. by-id) by `site_id`, so the slug swap owner-gates their entity routes. Clean public/admin
+separation: 8 public files still on constant `getActiveProjectSlug` (untouched), 0 leakage, 123 admin sites on the
+new resolver. Green: tsc + build + 136 assertions. **Each user now sees/edits only their own project.** Remaining:
+**5c project switcher UI** (set `active_project` cookie — resolver already reads+validates it), **5d public-by-domain**
+(P1 infra). Recommend the 2-account browser test now.
+**5c PROJECT SWITCHER DONE ✅ — green (tsc+build+136 assertions+Hebrew/RGL scans).** Routes `/admin/projects/switch`
+(owned-slug-only cookie set) + `/admin/projects/create` (create+activate), native POST→303 JS-off-safe, httpOnly
+cookie. Sidebar "פרויקטים" group lists owned projects (active highlighted) + inline new-project form. **M7/S1
+multi-tenant app is now FUNCTIONALLY COMPLETE** (auth, roles, registration policy, admin realm, provisioning,
+owner-gating isolation, project switcher). **Only remaining: 5d public-site-by-domain (`sites.primary_domain`, P1
+production infra).** Recommend the 2-account browser test.
+
+**Milestone 5 / #18 — grid density 12→24: COMPLETE (editor canvas + toggle) (2026-06-16).** **Milestone 5 DONE.**
+The editor flip landed safely by reusing the **tested `loadCanvas` reload machinery** (no bespoke state-machine
+risk): `PagesStrip` density `<select>` (Regular 12 / Fine 24) → `usePageEditorState.setGridDensity(target)` →
+`loadCanvas(envSetGridDensity(envelope, layout, target))`. `envSetGridDensity` (editor-document.ts) syncs the
+active layout into the envelope doc then `rescaleDocumentDensity` — asserted (marker set, placements 4→8, toggle-
+back restores, current edits synced first). Canvas: `density` threads `DesignUnitVisualEditor` (pages only) →
+`GridVisualEditor` → `GridVisualSectionEditor`; RGL `cols = colsForBreakpoint(activeBreakpoint, density)` (replaced
+the local hard-coded `BREAKPOINT_COLS`), drop math already uses `cols`, placement clamp gets `density`. he
+`pagesStrip.gridDensity{,12,24}`. **Base-12 byte-identical throughout; 24-col drag/resize FEEL = owner hand-check**
+(only unverifiable-by-test part — everything else asserted). **133 assertion files green**, tsc/build clean, RGL
+clean, Hebrew=`he.ts` only. Details: `docs/grid-density-m5.md`.
+
+**Milestone 5 / #18 — grid density 12→24: + PLACEMENT CLAMP (2026-06-16).** `updateWidgetPlacement` gained
+optional `density` (default 12): the desktop column cap becomes `maxCols = density===24?24:12` (base = historical
+12 cap, byte-identical; dense allows column 24). Density lifts the COLUMN cap only — colSpan stays bounded by the
+widget's registry `maxColSpan`. Asserted (base caps ≤12, dense allows col 13, omit==base). grid-density.assertions
+now 26. **133 assertion files green**, tsc/build clean. **#18 PURE/ASSERTABLE layers all done (data + public render
++ clamp); remaining = live editor canvas density threading (`GridVisualSectionEditor` RGL cols + drop math) +
+density toggle — the owner-hand-checked UI part (drag/resize feel on 24-col canvas isn't assertable).**
+
+**Milestone 5 / #18 — grid density 12→24: + PUBLIC RENDERER (2026-06-16).** Extends the data foundation (below)
+with a **density-aware public renderer**. `SectionRenderer` gains `density?:12|24` → its grid container uses
+`.vc-grid-dense` (24/16/8 via globals.css media queries) at 24, else stock `grid-cols-4 md:grid-cols-8
+lg:grid-cols-12`; `GridDocumentRenderer` computes `getGridDensity(doc)` and threads it → `GridPageRenderer` →
+`SectionRenderer`/`OverlaySection`. **Top-level page grid only** (nested container grids stay base — no prop).
+Placements are **line-based** (`grid-column: col/span n`) so only the container column-count changes. **Base-12
+docs render byte-identically.** Asserted (render wiring: dense → `.vc-grid-dense` not 12-col; base → 12-col not
+dense). Still no toggle ⇒ no doc is dense yet (path correct but inert). grid-density.assertions now 23. **133
+assertion files green**, tsc/build clean, RGL clean. **#18 remaining:** editor-canvas RGL density + toggle UI
+(pervasive hard-coded 12s in `editor-utils` `getBreakpointColumnCount`/clamp — the real regression risk).
+
+**Milestone 5 / #18 — grid density 12→24: DATA-LAYER FOUNDATION (2026-06-16).** **No package, no migration**
+(`gridDensity` is a document JSONB field). Staged deliberately — flipping the grid to 24 cols touches the public
+renderer `grid-cols-*` + RGL editor cols + clamp math + a non-stock `grid-cols-24`, high regression risk; so this
+ships the **safe asserted data-layer foundation, per-document OPT-IN, default-12 ⇒ existing layouts byte-identical**,
+and defers the rendering/editor flip as a coherent follow-on (can't render 24 without editing 24). Pure
+`grid-density.ts`: `BASE_BREAKPOINT_COLS` 12/8/4 + `colsForBreakpoint` (×2 at 24 ⇒ 24/16/8); `getGridDensity` (24
+only when marker present); `rescaleDocumentDensity(doc,target)` — cell-boundary-preserving (12→24: col c→2c-1,
+span→2s; 24→12 inverse clamped), updates marker, **IDEMPOTENT** (same density → same ref), never mutates. Model:
+`GridDocument.gridDensity?:24`; `normalizeGridDocument` preserves a valid 24 marker + drops invalid ⇒ round-trips
+through storage, legacy docs markerless. **No doc is at 24 yet (no toggle, rescale uncalled) ⇒ existing
+rendering/editing completely unchanged.** New `grid-density.assertions.ts` (18 incl. normalize round-trip). **133
+assertion files green**, tsc/build clean, RGL clean, Hebrew=`he.ts` only. Details: `docs/grid-density-m5.md`.
+**Follow-on:** density-aware `SectionRenderer`/`GridPageRenderer` (24/16/8 via globals.css) + `GridVisualSectionEditor`
+RGL + density toggle.
+
+**Milestone 6 / #22 — keyframe timeline AUTHORING UI (2026-06-16).** **No package, no migration.** Completes the
+keyframe-timeline feature end-to-end (model+compiler+renderer shipped earlier; this adds the inspector surface).
+`WidgetTimelineControl.tsx` in the advanced tab (shown when the widget can animate): add a timeline (default
+2-keyframe fade), set duration/easing/loop, edit per-keyframe at%/opacity/X/Y/scale/rotate with add/remove rows.
+Thin shell over pure asserted `editor-timeline.ts` (`createDefaultTimeline`, `addKeyframe` [midpoint, capped at
+TIMELINE_MAX_KEYFRAMES], `removeKeyframe`, `updateKeyframe` [blank/NaN clears a field; never clears `at`],
+`setTimeline{Duration,Easing,Loop}` — all immutable, no-op→same ref). Attaches to `widget.animation.timeline`;
+**fixed `emitAnimation` empties-check to include `timeline`** so it's not dropped. Renderer compiles unchanged
+(scoped zero-JS CSS). New `editor-timeline.assertions.ts` (19) + he `widgetAdvancedSettings.timeline`. **132
+assertion files green**, tsc/build clean, Hebrew=`he.ts` only, RGL clean. Details: `docs/keyframe-timeline-m6.md`.
+
+**Milestone 5 / #19 — per-page OG image (+ listing-template kind) (2026-06-16).** **Owner-approved migration
+`20260616120000_page_og_image.sql` (applied). No package.** Each page can set its own Open Graph image (emitted as
+`og:image`), stored in new `pages.og_image` column (parallel to `seo_*`). Pure `site/page-metadata.ts`:
+`normalizeOgImage` (sanitizeHref allowlist → restrict to relative-or-http(s), reject anchor/mailto/tel/javascript/
+protocol-relative) + `buildPublicMetadata` `ogImage` param → `openGraph.images:[{url}]` (relative resolved
+ABSOLUTE against baseUrl). **Sanitised on write (`updatePageMetadata`) AND on emit** ⇒ no unsafe URL in DB or
+`<meta>`. Threaded `og_image` through `Page`/`AdminPageDetail` types + all selects + updatePageMetadata + duplicate
+action + metadata route (+validation) + `PageMetadataEditor` field (+he `metadataEditor.fields.ogImage`) +
+`generateMetadata` for `/[slug]` AND `/[slug]/[entrySlug]`. **Listing-template kind already existed**
+(`page_kind = template_listing`). New `page-metadata.assertions.ts` (12). **131 assertion files green**, tsc/build
+clean, Hebrew=`he.ts` only, RGL clean, migration applied + column smoke. Details: `docs/per-page-og-image-m5.md`.
+**M5: #16✅ #17✅ #19✅; #18 grid density 12→24 DEFERRED** as its own focused slice (system-wide layout-engine
+change — every `12` ref + non-stock `grid-cols-24` + RGL cols + clamp math; high regression risk, granularity
+nicety).
+
+**Milestone 5 / #16 — legacy widget removal (D7): FULL CODE REMOVAL (2026-06-16).** **No package, no migration.
+Owner chose full removal** (stored pages are disposable tryouts ⇒ no data migration/backup needed; the earlier
+read-only dry-run showed only 7 throwaway pages affected). Removed `hero`/`cta`/`cards` ENTIRELY: from the
+`WidgetType` union + `WidgetPropsByType` + props types (`HeroWidgetProps`/`CtaWidgetProps`/`CardsWidgetProps`/
+`CardsWidgetItem`); deleted the 3 renderer files + 3 inspector editors + their dispatch cases/imports in
+`WidgetRenderer`/`WidgetPropsEditor`; removed from `widgetRegistry`, defaults, palette (`EditorLeftSidebar`,
+`FROZEN_WIDGET_TYPES=[]`), section-editor label maps, `WidgetDesignControls` style sets, `EditorSectionsDock` mini
+previews, `media-asset-ids`. **tsc-driven sweep** across ~20 source+assertion files (carefully NOT touching the
+unit-*kinds* hero/cta/card, `cardsGrid`, or `ctaLabel`/style tokens). **Graceful degradation:** `WidgetRenderer`
+`default` case → `null`, so any leftover legacy instance in the throwaway pages renders nothing. Detection helper
+`legacy-widget-analysis.ts` (13 asserted) retained for spotting leftover legacy data. All legacy assertions updated
+(registered-guards/palette-loops/media-fixtures/source-checks/widget-count 45→42 now assert the widgets are GONE);
+unused `he.ts` legacy strings left intentionally (a few assertions check their existence). **130 assertion files
+green**, tsc/build clean, RGL clean, Hebrew=`he.ts` only. Details: `docs/legacy-widget-removal-m5.md` (dry-run
+`docs/legacy-removal-dryrun-m5.md` now historical).
+
+**Milestone 5 / #17 — D6 scoped custom CSS (allowlist parser) (2026-06-15).** **No package, no migration, NO
+stored-layout rewrite** (additive policy relaxation — the first M5 item, non-destructive). Authors can add scoped
+custom CSS declarations to a widget (advanced tab) applied as **wrapper inline style** — scoped to that element,
+**no `<style>` tag, no selectors ⇒ no injection surface**. Pure `scoped-css.ts`: declarations-only parser with a
+~40-property **allowlist** + **value rejection** (`url(`/`expression`/`javascript:`/`@`/`<`/`>`/comments/braces) +
+bounds (≤24 decls, ≤120/value, ≤2000 input, dupes dropped first-wins); `normalizeScopedCss` canonicalises to
+allowlisted decls only (idempotent), `scopedCssToStyle` kebab→camelCase React style. Model:
+`DesignAdvanced.customCss?` — `normalizeDesignAdvanced` canonicalises, `validateDesignAdvanced` allows the key +
+rejects non-canonical/unsafe. `WidgetRenderer` merges it into wrapper inline style LAST (author wins). Inspector:
+monospace textarea (blur-commit) + he `customCss*`. New `scoped-css.assertions.ts` (32 incl. DesignAdvanced
+round-trip + WidgetRenderer wiring). **129 assertion files green**, tsc/build clean, Hebrew=`he.ts` only, RGL clean.
+Details: `docs/scoped-css-m5.md`. **M5 remaining (DESTRUCTIVE — need dry-run + explicit confirm):** #16 legacy
+widget removal (rewrites stored layouts), #18 grid density 12→24 (rescales stored layouts); #19 listing-template
+kind + per-page OG (small additive, OG field may want a migration).
+
+**Milestone 4 / #12 — E4 live unit thumbnails (2026-06-15).** **Owner-approved migration
+`20260615130000_unit_snapshots.sql` (applied locally). No package. Milestone 4 COMPLETE.** Design-units library
+tiles now show a LIVE thumbnail (the unit rendered by the real public renderer in an `<iframe>`) instead of the
+abstract glyph (glyph stays behind as loading/fallback). Migration `unit_snapshots` caches one rendered HTML doc
+per unit, polymorphic `(unit_kind, unit_id)` + `content_hash`; **RLS service-role only — verified anon sees 0
+rows** (DB smoke insert→read→anon-deny→cleanup). Pure `unit-snapshot.ts`: `computeLayoutHash` (deterministic
+key-order-stable FNV-1a), `snapshotIsStale`, `buildThumbnailDocument` (self-contained doc: reset+tokens+body),
+`cssVarsToRootCss` (`buildCssVars`→`:root{}`). Server `unit-snapshots.ts`: resolve layout (`page`→pages, else→
+reusable_components.layoutJson) → `getUnitThumbnail` returns cached when hash matches else renders via the **same
+`GridPageRenderer`** (`renderToStaticMarkup` **dynamically imported** to stay out of the App Router RSC graph — Next
+forbids static import) + token wrap + upsert. Route `GET /admin/design-units/snapshot/[kind]/[id]` (Node, proxy-
+protected, `X-Frame-Options:SAMEORIGIN`+`frame-ancestors 'self'`). UI: tile `<iframe loading=lazy sandbox=""
+aria-hidden>` scaled (width 333%×scale(0.3)) to fill the band, `pointer-events:none` so the Link stays clickable;
+lazy ⇒ renders only when viewed, cached after. New `unit-snapshot.assertions.ts` (17). **128 assertion files
+green**, tsc/build clean (route registered), Hebrew=`he.ts` only, RGL clean, migration applied, DB smoke + RLS
+verified. Details: `docs/live-thumbnails-m4.md`.
+
+**Milestone 6 / #22 — keyframe timeline (zero-JS CSS compiler) (2026-06-15).** **No package, no migration.** A
+widget can carry a bounded keyframe **timeline** (keyframes at 0–100% with opacity/translateX/translateY/scale/
+rotate) that compiles to **pure CSS `@keyframes`**, plays on load, zero-JS, reduced-motion-safe, degrades to the
+resting state JS-off. Pure self-contained `animation-timeline.ts`: `normalizeWidgetTimeline` (clamp duration
+100–10000ms/drop unknown easing/clamp each keyframe/sort by at/dedupe last-wins/cap 12/require ≥2 → else undefined)
++ `compileWidgetTimeline(name)` → `{className, css}` = scoped `@keyframes <name>` + `.<name>{animation:… both}` +
+`@media(prefers-reduced-motion:reduce){…animation:none}`, all bounded numeric CSS (no `<`/`>` can leak) +
+`widgetTimelineClassName` safe `vc-tl-<id>`. No import from legacy `animation` (no cycle). Model:
+`WidgetAnimation.timeline?` — `normalizeWidgetAnimation` normalises it, `validateWidgetAnimation` accepts the key +
+rejects malformed (must yield ≥2 keyframes), so it round-trips via the load-normaliser. `WidgetRenderer` emits a
+scoped `<style>` (compiled CSS) next to the wrapper + adds the class — **additive, non-timeline widgets
+byte-identical**, no RuntimeScripts change. New `animation-timeline.assertions.ts` (30 incl. WidgetRenderer wiring:
+`<style>`+class+reduced-motion emitted, non-timeline → none). **127 assertion files green**, tsc/build clean,
+Hebrew=`he.ts` only, RGL clean. Details: `docs/keyframe-timeline-m6.md`. **Deferred:** inspector authoring UI
+(foundation→UI split — timelines are data-driven + asserted today). **Milestone 6 COMPLETE** (#20/#21/#22) aside
+from this authoring-UI follow-up.
+
+**Milestone 6 / #21 — inline create-CPT (L1) (2026-06-15).** **No package, no migration.** Authors can create a
+content type without leaving the editor: the listing widget's `contentTypeKey` binding gains a "+ new content type"
+inline form (label + optional key) that creates the type and binds to it immediately. Asserted core
+`content-engine/helpers.ts` `prepareNewContentType(key,label)` (trim/validate label; derive key from explicit key
+or label; `normalizeContentKey`+`isValidContentKey`; explicit-invalid-key rejected not silently changed → returns
+`{key,label}` or `invalid_key`/`invalid_label`) — SAME normalisation the server applies. Reuses the existing
+`/admin/content-engine/types` POST (`createContentType` upserts on `(site_id,key)`) — **no new route/DAL/table/
+migration**. Thin client `InlineCreateContentType.tsx` wired into `ListingContentEditor` (onCreated → set
+contentTypeKey). #21's "nested-instance hosting" (editable local component copy) already exists via
+`onDropComponentCopy`. `helpers.assertions.ts` +7 (used deep-eq `assert`, since its `assertEquals` is ref-equality).
+**126 assertion files green**, tsc/build clean, Hebrew=`he.ts` only, RGL clean. Details:
+`docs/inline-create-cpt-m6.md`. **M6 remaining:** #22 keyframe timeline (renderer-injection design risk).
+
+**Milestone 6 / #20 — split-mode editor draggable divider (2026-06-15).** **No package, no migration, no
+public-output change** (editor-only). The `splitParallel` left-column ratio is now set by a **draggable divider**
+instead of a 5-option discrete `<select>`: drag the handle or use ←/→ (30–70%, gentle snap to 30/40/50/60/70).
+The `splitParallel` canvas already renders side-by-side publicly via `getSplitColumnsValue`; this just drives the
+existing `flow.splitRatio` continuously (no data-model change — `normalizeSplitRatio` already clamps any integer).
+Pure `editor-split.ts` (`clampSplitRatio`, `splitRatioFromPointerX`, `snapSplitRatio`, `stepSplitRatio`;
+direction-agnostic LTR fraction) + thin `SplitRatioControl.tsx` (LTR track + `role=slider` handle, pointer-capture
+drag + arrow keys) wired into `PagesStrip` (discrete picker removed, `SPLIT_RATIOS` import dropped). New
+`editor-split.assertions.ts` (17). **126 assertion files green**, tsc/build clean, Hebrew=`he.ts` only, RGL clean.
+Details: `docs/split-editor-m6.md`. **M6 remaining:** #21 L1 inline create-CPT dialog, #22 M3 keyframe timeline.
+
+**Milestone 4 / #14 (part) — modal + off-canvas overlay sections (2026-06-15).** **No package, no migration.**
+Top-level page sections can render as a page-level overlay: `settings.overlay="modal"` (centered dialog) or
+`"offCanvas"` (inline-end drawer, RTL-aware). Opens when a link targets `#<anchorId>`, closes via backdrop/× —
+**zero-JS baseline via CSS `:target`**; gated `runtime/modal.js` adds ESC/scroll-lock/focus. Needs an `anchorId`
+(its open target) else it stays inline. Pure `section-overlay.ts` (`normalizeSectionOverlay`,
+`getActiveSectionOverlay` = mode+sanitised-anchor, `overlayModeClass`, `sectionsNeedModalRuntime`). Wrap happens at
+the **top-level page loop only** (`OverlaySection` in `GridPageRenderer`) — overlays are page-level, so
+`SectionRenderer`/nested containers/**editor canvas stay untouched** (overlay section remains visible+editable in
+the editor); wrapper owns the `id` for `:target`, inner section rendered with `anchorId` stripped ⇒ **no duplicate
+id**; multi-canvas covered (GridDocumentRenderer delegates per-canvas). CSS: `.vc-overlay`(display:none)/`:target`
+(flex) + backdrop + modal/offcanvas panels + `.vc-overlay-scroll-lock` + zoom/slide keyframes, all
+reduced-motion-gated. `runtime/modal.js` import-free, gated via `sectionsNeedModalRuntime`→RuntimeScripts; animates
+nothing (CSS owns it). Inspector: overlay `<select>` in section advanced tab + he `sectionSettings.overlay*`. New
+`section-overlay.assertions.ts` (28: model/gate, OverlaySection markup incl. single-id + role=dialog + 2× `#`
+close + no script, GridPageRenderer integration, CSS + runtime contracts). **125 assertion files green**, tsc/build
+clean, Hebrew=`he.ts` only, RGL clean. Details: `docs/modal-offcanvas-m4.md`. **#14 remaining (optional):**
+unit-panel references (a unit can already be a `componentInstance` inside the overlay — thin nicety).
+
+**Milestone 4 / #14 (part) — H2 menu animations (2026-06-15).** **No package, no migration, no JS, no he strings.**
+First #14 sub-slice. Nav dropdowns + mobile drawer now **animate open** (one-shot fade+slide) while staying
+**zero-JS** (native `<details>`). Pure CSS: new `@keyframes vc-nav-reveal` (opacity+translateY, 160ms) applied to
+the three panels the renderer already emits — `.vc-nav-dropdown[open] > div` (desktop), `[data-nav-mobile][open] >
+ul` (mobile drawer), `.vc-nav-dropdown[open] > ul` (mobile nested). Fits public-output constraints: no `<script>`
+(JS-off ⇒ instant open), `prefers-reduced-motion` ⇒ `animation:none`, close is instant (CSS can't animate
+`<details>` closing — accepted, no layout shift). `nav-dropdown.assertions.ts` extended with a CSS-contract block
+(keyframe exists, applied to all three panels, reduced-motion-gated, markup carries the hooks, no script).
+**124 assertion files green**, tsc/build clean, Hebrew=`he.ts` only, RGL clean. Details:
+`docs/h2-menu-animations-m4.md`. **#14 remaining:** modal unit kind + off-canvas runtime (`runtime/modal.js`) +
+unit-panel references.
+
+**Milestone 4 / #15 — `page` sticky mode (2026-06-15).** **No package, no migration.** Completes the sticky family
+(section + until + page). New `advanced.sticky.mode="page"`: pins for the WHOLE page once it would scroll off and
+**never releases** — the page-spanning sticky CSS can't do (native sticky is bounded by the section). Mechanically
+`until` with no sentinel: model adds `"page"` to `DesignStickyMode`/`DESIGN_STICKY_MODES` (existing normalizer +
+validator accept it with zero new branching — validator still rejects `untilId` on non-until modes); renderer emits
+**NO inline sticky CSS** (JS-off ⇒ plain flow) + new `getStickyPageDataAttributes` (`data-sticky-page="1"`+offset) +
+`hasPageSticky`/`hasRuntimeSticky` folded into the runtime gate; `runtime/sticky.js` selector also matches
+`[data-sticky-page]` and (no untilId → sentinel never "reached") stays pinned page-wide; inspector mode `<select>`
+auto-gains the option + `buildSticky` helper makes handlers page-aware; he `stickyModes.page`. `sticky-position.
+assertions.ts` repointed the two "invalid mode" cases (used `"page"` while deferred) to an unknown mode + added a
+13-check page block. **124 assertion files green**, tsc/build clean, Hebrew=`he.ts` only, RGL clean. Details:
+`docs/page-sticky-mode-m4.md`. **M4 remaining:** #12 E4 live thumbnails (**gated on `unit_snapshots` migration —
+approval pending**), #14 modal/off-canvas + H2.
+
+**Milestone 4 / W3 — preset rollout (2026-06-15).** **No package, no migration, no new CSS, no new he strings.**
+Curated visual presets now on **15 more widget types** (cta, video, embed, gallery, table, list, testimonial,
+pricing, map, socialLinks, logoStrip, featureList, faq, countdown, timeline), extending the W3 foundation
+(heading/text/image + richText/icon/stats). Pure **data** change in `widget-presets.ts` — renderer
+(`resolveWidgetPreset`/`mergePresetStyle`/`getPresetSkinClass`), validator (`normalizeWidgetPresetId`), inspector
+picker (`getWidgetPresets`) are all generic over widget type, so zero new wiring. Safe-by-construction: every
+rollout preset is **token-only** (no skin class) from five shared wrapper-box constants
+(CARD/BOXED/SHADOW/FRAMED/ROUNDED) **reusing existing labelKeys** ⇒ no globals.css and no he additions; presets
+overlay UNDER user style (user wins) through the same pipeline as hand-set styles. The existing
+`widget-presets.assertions.ts` registry-integrity loop auto-validates each new entry (renderable + normalize-
+idempotent + label exists); added a targeted rollout block. **124 assertion files green**, tsc/build clean,
+Hebrew=`he.ts` only, RGL clean. Details: `docs/w3-preset-rollout-m4.md`. **M4 remaining:** #12 E4 live thumbnails
+(**still gated on `unit_snapshots` migration — owner approval pending**), #14 modal/off-canvas + H2, #15 `page`
+sticky mode.
+
+**Milestone 3 — editor-experience batch: E5 remainder + E3 zoom + C2 authoring (2026-06-15).** **No package, no
+migration. Milestone 3 COMPLETE (items 9/10/11).** Four pure cores + thin shells; every editor mutation is a
+section-local transform via `onSectionChange` (no parent prop-threading); RGL-only-file constraint preserved.
+**(#9 E5 remainder)** Canvas **context menu** — pure `editor-context-menu.ts` `getWidgetContextMenu(type,isOverlay)`
+(grouped: edit-text/duplicate · overlay authoring · delete) + `WidgetContextMenu.tsx` (cursor-positioned, closes on
+outside-click/Esc/scroll) + `onContextMenu`→`runContextAction` dispatch. **Image drop/paste** — pure
+`editor-image-drop.ts` (`isAcceptedImageFile`/`pickImageFile` MIME+size bound matching the upload route;
+`insertImageWidgetIntoSection` reuses canonical `addWidgetToSection` then patches image props) + file-drop branch in
+the section editor's drop handler (palette/component drops unaffected) → uploads via existing owner-gated
+`/admin/media/upload`, inserts the asset-backed image; inline status/err, never throws. **(#10 E3 zoom)** pure
+`editor-zoom.ts` (continuous 25–200%, clamp/step/canZoom/`computeFitZoom` never-upscale/`zoomScale`/`formatZoom`);
+`EditorZoom` widened `100|75|50`→`number`; `EditorTopBar` −/+/reset controls (click % = reset 100); `GridVisualEditor`
+scale+labels generalised; pan = native scroll (page-height drag/component resize already exist via RGL). **(#11 C2
+authoring)** pure `editor-overlay-ops.ts` `setWidgetOverlay` (toggle `layer:"overlay"` across breakpoints, strip
+anchor meta on detach) + `isWidgetOverlay` + `setWidgetZIndex`/`nudgeWidgetZIndex(InSection)` (clamp −10..100 on
+`advanced.stacking`, base `OVERLAY_BASE_Z_INDEX`) surfaced via the context menu (make/detach, bring-forward/send-back);
+**public renderer output unchanged** (reads resolved cell+z, pure CSS). New assertions: editor-zoom(14),
+editor-overlay-ops(23), editor-context-menu(13), editor-image-drop(16). **124 assertion files green**, tsc/build
+clean, Hebrew=`he.ts` only, RGL clean. Details: `docs/m3-editor-experience-batch.md`. **Owner hand-check:** live-editor
+feel + Drive-gated image upload end-to-end.
+
+**Milestone 3 / E5.2 — floating contextual toolbar (2026-06-15).** **No package, no migration.** Second E5
+sub-slice. Selecting a widget on the canvas shows a small floating toolbar (top corner) with quick actions:
+**edit text** (inline-text widgets only → enters the E5 editor), **duplicate**, **delete** — so common edits skip
+the right-inspector. Standard split: **pure asserted core** `grid-cms/editor-widget-ops.ts` —
+`removeWidgetFromSection`/`duplicateWidgetInSection` WRAP the canonical page transforms
+(`removeWidgetFromLayout`/`duplicateWidgetInLayout`) by treating one section as a single-section layout (identical
+deep-id/placement behaviour to the inspector, zero duplicated logic; same-reference/null on no-op) +
+`getWidgetToolbarActions(type)` (all widgets→dup+del; inline-text→+editText) + **presentation**
+`visual-editor/WidgetFloatingToolbar.tsx` + wiring in `GridVisualSectionEditor.tsx` (toolbar for the selected
+widget, hidden while inline-editing; `duplicateWidget` applies + selects the copy, `deleteWidget` applies removal —
+all via `onSectionChange`, **no parent prop-threading**). Pointer/keys stopped (no RGL drag). RGL-only-file
+constraint preserved. New `editor-widget-ops.assertions.ts` (17). **120 assertion files green**, tsc/build clean,
+Hebrew=`he.ts` only, RGL clean. Details: `docs/floating-toolbar-m3.md`. **Next E5:** context menu → image drop.
+
+**Milestone 3 / E5.1 — inline (on-canvas) text editing (2026-06-15).** **No package, no migration.** First E5
+sub-slice. Double-click a text-bearing widget on the editor canvas to edit it in place (`contentEditable`)
+instead of via the inspector; commit on Enter (single-line) / Ctrl-Enter (multiline) / blur, Escape cancels.
+Editable: `text` (multiline), `heading` + `button` (single-line, on `label`). Standard split: **pure asserted
+core** `grid-cms/editor-inline-text.ts` (registry `widgetType→{prop,multiline,maxLen}`; `isInlineTextEditable`/
+`getInlineTextField`/`getInlineTextValue`; `sanitizeInlineText` = CRLF→LF + strip control chars except tab/newline
++ single-line collapse / multiline tidy + length cap; immutable `applyInlineText`/`applyInlineTextToSection`
+**returning the SAME reference on a no-op** so undo doesn't churn) + **thin client shell**
+`visual-editor/InlineTextEditable.tsx` (uncontrolled seed, caret-to-end, commit/cancel fire once via `doneRef`,
+stops pointer/keys so no RGL drag) + wiring in `GridVisualSectionEditor.tsx` (dbl-click handler + content branch
++ `commitInlineText`→`onSectionChange` only when changed). RGL-only-file constraint preserved (no RGL added). New
+`editor-inline-text.assertions.ts` (30). **119 assertion files green**, tsc/build clean, Hebrew=`he.ts` only, RGL
+scan clean. Details: `docs/inline-text-editing-m3.md`. **Next E5:** floating toolbar → context menu → image drop.
+
+**Milestone 2.3b — dynamic notification recipients ADMIN UI (F4) (2026-06-15).** **No package, no migration.**
+Completes F4 end-to-end. `/admin/forms/notify-rules` (proxy-protected) manages the rules. Pure
+`grid-cms/form-enumeration.ts` `enumerateForms(pages)` walks every published page's layout and surfaces ONLY
+first-party (`store:true`) forms keyed by `(pageId,widgetId)` with each form's field `name`s (the admissible
+`matchField`s); `findEnumeratedForm` + `isValidRuleTarget` (matchField ∈ fields or "" = catch-all). Server bridge
+`cms/form-directory.ts` (`listEnumeratedFormsForSite`) feeds it the new pages DAL `listPublishedPagesForSite`.
+Admin page lists rules (human-readable `when <field> = <value> → <recipient>`, or catch-all) with delete + an
+add-rule form (`matchField` = `<select>` of real fields); **all native `<form>` posts → 303 redirect (JS-off
+friendly)**. Routes: `create` (authoritative `isValidRuleTarget` + `isLikelyEmail` validation → service-role
+`createNotifyRule`) and `[id]/delete`. DAL gained `listNotifyRuleRowsForSite` (keeps row id for the UI); pure
+`isLikelyEmail` added to `email-notification.ts`. Discoverability: sidebar `navFormNotify` + submissions-page
+link. New assertions `form-enumeration.assertions.ts` (14) + `isLikelyEmail` (8). **118 assertion files green**,
+tsc/build clean, Hebrew/RGL scans clean, no new package/migration. Details: `docs/dynamic-recipients-m2.md`.
+**Still deferred:** F1 file→Drive upload (security-sensitive public→Drive — its own scoped slice).
+
+**Milestone 2.3 — dynamic notification recipients FOUNDATION (F4) (2026-06-15).** **Owner-approved migration
+`20260615120000_form_notify_rules.sql` (applied locally). No package.** Route a submission notification to a
+recipient **by answer** (e.g. `department=sales` → `sales@…`), building on M2.2 email. **Security:** recipient
+emails live **server-side** (table), never in the public layout; RLS enabled with **no permissive policy ⇒
+service-role only** — **verified the `anon` role sees 0 rows**. `form_notify_rules` (site_id→sites FK, page_id,
+widget_id, match_field, match_value, recipient_email). Pure `resolveNotifyRecipient(data, rules, defaultTo)`
+(field-specific rule wins → catch-all (empty matchField) → global `FORMS_NOTIFY_TO`; never throws). Service-role
+DAL `form-notify-rules.ts` (list/create/delete + `toNotifyRule`). Submit route resolves the recipient before
+sending (best-effort; rules-lookup failure → global; submission never affected). `email-notification.assertions.ts`
+extended (resolver) + **DB smoke** (insert→read→cleanup + anon-deny). **118 assertion files green**, tsc/build
+clean, scans clean. Details: `docs/dynamic-recipients-m2.md`. **Deferred:** the rule-management **admin UI**
+(next step, foundation→UI split like S-track); **F1 file→Drive upload** (security-sensitive public→Drive — its
+own scoped slice).
+
+**Milestone 2.2 — form submission email notification (F1) (2026-06-15).** **No package** (plain `fetch` to
+**Resend** — the plan's recommended provider), **no migration**. The submit endpoint sends a **best-effort**
+notification after storing a submission — **only when the env is configured** and **never affecting the
+submission** (wrapped in try/catch; `sendEmail` never throws). Env: `RESEND_API_KEY` / `FORMS_NOTIFY_TO` /
+`FORMS_NOTIFY_FROM` (all required ⇒ enabled; absent ⇒ graceful no-op). Pure `email-notification.ts`:
+`buildSubmissionNotificationEmail` (subject=label+pageTitle, body=submitter+field:value lines, anon fallback) +
+`resolveEmailConfig(env)` (gating made pure → assertable; trims; any-missing→null). Server-only `email-send.ts`
+(`getEmailConfig`=`resolveEmailConfig(process.env)`, `sendEmail`→POST `api.resend.com/emails`). Hebrew labels
+from `he.ts` `formSubmissions.notify.*`. `email-notification.assertions.ts` (builder + resolver). **Owner input:**
+set the 3 env vars (Resend account + verified sender). **118 assertion files green**, tsc/build clean, scans
+clean. Details: `docs/email-notification-m2.md`. **Deferred:** dynamic recipients (F4); file→Drive (migration).
+
+**Milestone 2.1 — submission PDF via pdfmake (F5/D9) (2026-06-15).** **NEW DEPENDENCY: `pdfmake` +
+`@types/pdfmake` (the one owner-approved package of the roadmap; server-side only — public output stays
+dependency-free).** No migration. Per-submission PDF download: `GET /admin/forms/submissions/[id]/pdf`
+(`runtime=nodejs`, proxy-protected, service-role `getFormSubmissionById`) → `application/pdf`. Pure
+`submission-pdf.ts` `buildSubmissionPdfDocDefinition(submission, {font, labels})` → `TDocumentDefinitions` (RTL
+right-aligned; title, submitter/date, field/value table; Hebrew labels passed in from `he.ts` so the builder
+has no inline Hebrew). `submission-pdf-render.ts` (Node, DB-independent) `renderSubmissionPdf` via pdfmake 0.3
+`setFonts`+`createPdf().getBuffer()`; hardened (`setLocalAccessPolicy`=`.ttf` only, `setUrlAccessPolicy`=deny).
+**`renderSubmissionPdf` is assertion-verified to emit real `%PDF-` bytes** (Roboto baseline). **Owner input
+pending:** drop `assets/fonts/Hebrew.ttf` (OFL, e.g. Noto Sans Hebrew) → route auto-uses it (`hasHebrewFont()`),
+no code change; until then Latin renders, Hebrew=tofu (`assets/fonts/README.md`). Viewer per-row PDF link;
+`he.ts` `formSubmissions.pdf.*`. `submission-pdf.assertions.ts` (pure builder + real render). npm audit: 2
+pre-existing moderate advisories are in next's postcss — **pdfmake added none**. **117 assertion files green**,
+tsc/build clean, scans clean. Details: `docs/submission-pdf-m2.md`.
+
+**Milestone 1.5 — day-of-week visibility condition (2026-06-15).** **No migration, no package. Completes
+Milestone 1.** **Judgment call:** the planned `auth`/`language` conditions have **no evaluation context** today
+(no public member auth; single-language Hebrew site) ⇒ would be dead code, contrary to the minimum/clean
+directive — so M1.5 shipped the context-having **`dayOfWeek`** condition instead (visible only on chosen
+weekdays in the visitor's local TZ; client-evaluated exactly like `timeOfDay`). `conditions.ts`:
+`VisibilityConditionDayOfWeek { days: number[] }` + `normalizeDaysOfWeek` (dedupe/sort/bound 0–6) +
+`evaluateDayOfWeekVisible` (empty fails open); normalize drops empty/all-7; validate enforces 0–6 + non-empty.
+`getConditionDataAttributes` emits `data-cond-days` (and can emit it **with** `data-cond-time` — both ANDed);
+`hasClientVisibilityCondition`→existing runtime gate covers it (zero-JS when absent). `runtime/conditions.js`
+now ANDs the time window with `getDay()` weekday set, re-checks each minute, fail-open SSR. Inspector 7-button
+weekday picker; `he.ts` `conditionDaysLabel`/`conditionDayShort`. `conditions.assertions.ts` extended.
+**116 assertion files green**, tsc/build clean, scans clean. Details: `docs/dayofweek-condition-m1.md`.
+`auth`/`language` stay deferred until a member-area / i18n exists.
+
+**Milestone 1.4 — form submissions CSV export (2026-06-15).** **No migration, no package.** `GET
+/admin/forms/submissions/export` (admin-proxy-protected, service-role DAL) returns `text/csv` with a UTF-8 BOM
+(Excel/Hebrew), `attachment`, `no-store`. Pure core: `csv-utils.ts` gains the serialize side — `escapeCsvField`
+(RFC-4180 quoting + **CSV-injection guard**: leading `=+-@\t\r` → `'`-prefixed) + `serializeCsv` (CRLF); new
+pure `form-submissions-csv.ts` `buildSubmissionsCsv` (fixed metadata columns + sorted union of data-field
+columns, so jagged submissions align) on a minimal structural row type (no server-only import). Submissions
+viewer gains an "ייצוא ל‑CSV" button (shown when non-empty); `he.ts` `exportCsv`. `csv-utils.assertions.ts`
+extended (escape/serialize/round-trip) + new `form-submissions-csv.assertions.ts` (union, header, mapping,
+jagged gaps, null→empty, empty→header-only, injection). **116 assertion files green**, tsc/build clean, scans
+clean. Details: `docs/submissions-csv-export-m1.md`.
+
+**Milestone 1.3 — content-type archive routes (2026-06-15).** **No migration, no package.** `/<route_base>` now
+serves a **content-type archive** — a grid of the published entries of the content type whose active
+single-template owns that route base. **Pure reuse:** `app/[slug]/page.tsx` gains a fallback — when no published
+page matches the slug, `resolveArchivePage` looks up `getActiveSingleTemplateByRouteBase` → resolves
+`contentTypeId`→`key` (new `getContentTypeById` in content-engine.ts, mirrors `getContentTypeByKey`) →
+synthesizes an archive page rendered through the **same** `PublicPageView`. Coupling to a single-template means
+each card's `/<route_base>/<slug>` detail route is guaranteed to exist (no 404 links). Pure `archive-route.ts`:
+`buildArchiveListingLayout` (one section + a `listing` widget: contentTypeKey, sort newest, 3 cols,
+linkBase `/<routeBase>`, pageSize 12, **serverPaginated** → zero-JS pager) + `buildArchivePage` (synthetic
+published Page, empty id ⇒ site-global header/footer). `generateMetadata` shares the fallback.
+`archive-route.assertions.ts` (14: layout builder, synthetic page, render → entry cards linking to the detail
+route + zero-JS pager, no script). **114 assertion files green**, tsc/build clean, scans clean. Details:
+`docs/archive-routes-m1.md`. **Deferred:** route_base-scoped header/footer; richer archive (listing-template
+kind, M5); sitemap archive URLs.
+
+**Milestone 1.2 — `until` sticky mode (2026-06-15).** **No migration, no package.** The deferred C3 `until` sticky:
+pin a widget **across sections** until a sentinel element (`untilId`, e.g. a downstream section anchor) reaches
+the top. `DesignStickyMode` += `"until"` + `sticky.untilId?`; `normalizeSticky` requires the sentinel id
+(fail-safe drop), `validateSticky` enforces it (and forbids it on `section`). Render emits **NO inline sticky
+CSS** for until (JS-off ⇒ plain flow); the placement cell carries `data-sticky-until`/`data-sticky-offset`
+(`getStickyUntilDataAttributes`); `isStickyWidget` covers until for the z-index decision. **First public sticky
+runtime:** gated `public/runtime/sticky.js` (reduced-motion bail; rAF scroll; `position:fixed` + same-size
+placeholder so no reflow; releases when `getElementById(untilId)` reaches the band), gated by deep-scan
+`sectionsNeedStickyRuntime`. Sticky inspector group gains a mode select + sentinel-id input; `he.ts` `stickyMode*`.
+`sticky-position.assertions.ts` extended (model/normalize/validate, data attrs, gate top-level+nested, runtime
+contract). **113 assertion files green**, tsc/build clean, scans clean. Visual pin = owner hand-check. Details:
+`docs/sticky-behaviors-c3.md` §M1. **Still deferred:** `page` sticky (renderer-architecture change → M4).
+
+**Milestone 1.1 — global tooltip (2026-06-15).** **No migration, no package, zero public JS.** First item of the
+ratified execution order. Any widget can carry `advanced.tooltip { text, placement(top|bottom|left|right) }` —
+a **pure-CSS** hover/focus bubble (`vc-tooltip` + `data-tooltip`; `::after { content: attr(data-tooltip) }`),
+reduced-motion-safe, works JS-off. **Injection-safe** (text is a data attribute via CSS `attr()`, never markup).
+New pure `tooltip.ts` (mirrors `wrapper-link.ts`); `DesignAdvanced.tooltip?` + normalize/validate; `WidgetRenderer`
+merges the attr+class into the existing wrapper (no new element); `globals.css` `.vc-tooltip`;
+`WidgetAdvancedControls` Tooltip group + `he.ts`. `tooltip.assertions.ts` (23). **113 assertion files green**,
+tsc/build clean, scans clean. Details: `docs/tooltip-m1.md`.
+
+## Remaining work plan (2026-06-15)
+
+A consolidated, sorted plan for **everything in the master plan that hasn't landed** now lives at
+[`../REMAINING_WORK_PLAN.md`](../REMAINING_WORK_PLAN.md), with a **ratified 7-milestone execution order**
+(2026-06-15). It groups every deferred item by what unblocks it (code-only / migration-or-decision-gated /
+2nd-account-or-infra) and gives the minimum-change approach for each. **Owner package decisions (2026-06-15):**
+`pdfmake` is **APPROVED** for F5 Hebrew-RTL PDF (server-side only — public output stays dependency-free);
+Lottie backgrounds (D4) are **DEFERRED**. Net new dependencies for the whole remaining plan = **one
+(`pdfmake`)**. Everything else (rich text, charts, custom CSS, thumbnails, presence, email, CSV) is zero-package
+by design. Build order: M1 quick wins → M2 forms+PDF → M3 editor (E5/E3/C2-editor) → M4 thumbnails+presets →
+M5 gated data/policy cleanups → M6 multi-canvas stretch → M7 multi-tenant/infra.
 
 ## Master Implementation Plan (2026-06-11)
 

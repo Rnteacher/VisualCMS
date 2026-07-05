@@ -46,7 +46,7 @@ import {
 } from "@/lib/drive/upload";
 import { mapDriveFileToAssetInput } from "@/lib/drive/media-sync";
 import { createMediaAsset } from "@/lib/cms/media-assets";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 export async function POST(request: NextRequest) {
   // 1. Parse multipart body.
@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
   // 8. Register in media_assets.
   //    thumbnailUrl intentionally omitted so createMediaAsset auto-derives.
   const dbResult = await createMediaAsset({
-    siteSlug: getActiveProjectSlug(),
+    siteSlug: await getActiveAdminSiteSlug(),
     driveFileId: mapped.driveFileId,
     name: mapped.name,
     mimeType: mapped.mimeType,

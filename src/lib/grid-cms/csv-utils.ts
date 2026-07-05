@@ -16,6 +16,24 @@ import {
 } from "./table-utils";
 
 /**
+ * Escapes one CSV field (RFC 4180): wraps in quotes (doubling inner quotes) when
+ * it contains a comma, quote, or newline. **CSV-injection-safe:** a value whose
+ * first character could be read as a spreadsheet formula (`= + - @`, tab, CR) is
+ * prefixed with `'` so Excel/Sheets treat it as text. Pure.
+ */
+export function escapeCsvField(value: unknown): string {
+  let s = value === null || value === undefined ? "" : String(value);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+
+/** Serializes a matrix to a CSV string (CRLF record separators). Pure. */
+export function serializeCsv(rows: ReadonlyArray<ReadonlyArray<unknown>>): string {
+  return rows.map((row) => row.map(escapeCsvField).join(",")).join("\r\n");
+}
+
+/**
  * Parses CSV text into a matrix of string cells. Returns `[]` for empty input.
  * A trailing record separator does not produce a trailing empty row.
  */

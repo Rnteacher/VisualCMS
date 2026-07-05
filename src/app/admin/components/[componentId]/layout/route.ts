@@ -1,5 +1,5 @@
 import { updateReusableComponentLayout } from "@/lib/cms/reusable-components";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type LayoutUpdateBody = {
   layout?: unknown;
@@ -29,7 +29,7 @@ export async function POST(
   }
 
   const result = await updateReusableComponentLayout({
-    siteSlug: getActiveProjectSlug(),
+    siteSlug: await getActiveAdminSiteSlug(),
     componentId,
     layoutJson,
   });

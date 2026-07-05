@@ -36,7 +36,7 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { syncDriveFolderToMediaAssets } from "@/lib/cms/drive-media-sync";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type SyncRequestBody = {
   pageSize?: unknown;
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
   const q = typeof body.q === "string" && body.q.trim() ? body.q.trim() : undefined;
 
   // Run the sync — siteSlug is always "local-site", never from the request.
-  const result = await syncDriveFolderToMediaAssets(getActiveProjectSlug(), {
+  const result = await syncDriveFolderToMediaAssets(await getActiveAdminSiteSlug(), {
     pageSize,
     pageToken,
     q,

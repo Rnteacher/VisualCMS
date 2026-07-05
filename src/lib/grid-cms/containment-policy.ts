@@ -98,6 +98,7 @@ export const CONTAINER_WIDGET_TYPES_POLICY: readonly WidgetType[] = [
   "cardsGrid",
   "carousel",
   "frame",
+  "formContainer",
 ] as const;
 
 /** Widgets that link to another layout/source by reference. */
@@ -115,6 +116,7 @@ export const RECURSIVE_WIDGET_TYPES: readonly WidgetType[] = [
   "cardsGrid",
   "carousel",
   "frame",
+  "formContainer",
   "componentInstance",
 ] as const;
 

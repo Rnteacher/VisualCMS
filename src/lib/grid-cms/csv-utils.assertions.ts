@@ -5,7 +5,7 @@
  *   npx tsx src/lib/grid-cms/csv-utils.assertions.ts
  */
 
-import { csvToTableProps, parseCsv } from "./csv-utils";
+import { csvToTableProps, escapeCsvField, parseCsv, serializeCsv } from "./csv-utils";
 import { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS } from "./table-utils";
 
 let failures = 0;
@@ -126,6 +126,17 @@ check(
     return !!t && t.headers.length === 3 && t.rows.length === 0;
   })(),
 );
+
+// --- serializeCsv / escapeCsvField (M1.4 export) ---------------------------
+check("plain field unquoted", escapeCsvField("hello") === "hello");
+check("null/undefined → empty", escapeCsvField(null) === "" && escapeCsvField(undefined) === "");
+check("comma/quote/newline → quoted, inner quotes doubled", escapeCsvField('a,"b"\nc') === '"a,""b""\nc"');
+check("CSV-injection: leading = + - @ get a quote prefix", escapeCsvField("=SUM(A1)") === "'=SUM(A1)" && escapeCsvField("+1") === "'+1" && escapeCsvField("-1") === "'-1" && escapeCsvField("@x") === "'@x");
+check("serializeCsv joins with commas + CRLF rows", serializeCsv([["a", "b"], ["c", "d"]]) === "a,b\r\nc,d");
+check("serializeCsv round-trips through parseCsv (quoted commas)", (() => {
+  const csv = serializeCsv([["x", "a,b"], ["y", "z"]]);
+  return eq(parseCsv(csv), [["x", "a,b"], ["y", "z"]]);
+})());
 
 if (failures > 0) {
   console.error(`\n✗ ${failures} csv-utils assertion(s) failed.`);

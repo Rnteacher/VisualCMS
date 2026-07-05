@@ -9,7 +9,7 @@
  * No request body is expected — the asset ID comes from the URL param.
  */
 
-import { deleteMediaAsset } from "@/lib/cms/media-assets";
+import { deleteMediaAsset, currentUserOwnsMediaAsset } from "@/lib/cms/media-assets";
 
 export async function POST(
   _request: Request,
@@ -19,6 +19,11 @@ export async function POST(
 
   if (!assetId) {
     return Response.json({ ok: false, error: "missing_id" }, { status: 400 });
+  }
+
+  // Owner-gating (M7): only delete assets in the current user's workspace.
+  if (!(await currentUserOwnsMediaAsset(assetId))) {
+    return Response.json({ ok: false, error: "not_found" }, { status: 404 });
   }
 
   const result = await deleteMediaAsset(assetId);

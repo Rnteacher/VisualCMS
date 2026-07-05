@@ -366,7 +366,7 @@ console.log("gallery-widgets assertions (X7M-B)");
 
 // --- Regression ---
 {
-  for (const t of ["video", "embed", "divider", "spacer", "icon", "tabs", "accordion", "hero", "cta"] as WidgetType[]) {
+  for (const t of ["video", "embed", "divider", "spacer", "icon", "tabs", "accordion"] as WidgetType[]) {
     check(`${t} still registered`, t in widgetRegistry);
   }
 }

@@ -13,15 +13,14 @@ import {
   publishReusableComponent,
 } from "@/lib/cms/reusable-components";
 import { canPublishHeader } from "@/lib/grid-cms/header-lifecycle-rules";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ componentId: string }> },
 ) {
   const { componentId } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const trimmedId = componentId.trim();
   if (!trimmedId) {
     return NextResponse.json(

@@ -20,6 +20,10 @@ import {
   createDefaultTabsProps,
 } from "./container-widgets";
 import { createDefaultCardsGridProps } from "./cardsgrid-widgets";
+import {
+  createDefaultFormContainerProps,
+  createDefaultFormFieldProps,
+} from "./form-v2";
 import { createDefaultSocialLinksProps } from "./social-links-utils";
 import { createDefaultStatsProps } from "./stats-utils";
 import { createDefaultPricingProps } from "./pricing-utils";
@@ -115,6 +119,21 @@ export function createDefaultWidget<TType extends WidgetType>(
       id: generateId(),
       type,
       props: createDefaultFrameProps(),
+    } as WidgetInstance<TType>;
+  }
+  // Form v2 (Phase F): fresh formId + panel / fresh option ids per instance.
+  if (type === "formContainer") {
+    return {
+      id: generateId(),
+      type,
+      props: createDefaultFormContainerProps(),
+    } as WidgetInstance<TType>;
+  }
+  if (type === "formField") {
+    return {
+      id: generateId(),
+      type,
+      props: createDefaultFormFieldProps(),
     } as WidgetInstance<TType>;
   }
   // Leaf marketing widgets (X7O-A) — seed starter items with fresh unique ids

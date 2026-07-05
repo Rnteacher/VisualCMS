@@ -3,8 +3,9 @@ import Link from "next/link";
 import { CreatePageForm } from "@/components/admin/pages/CreatePageForm";
 import { getAdminPagesForSite } from "@/lib/cms/admin-pages";
 import { formatHebrewDateTime } from "@/lib/format/date";
+import { getSiteBaseUrl, pagePublicUrl } from "@/lib/site/site-url";
 import { he } from "@/lib/i18n/he";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 const statusClasses = {
   published: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -14,7 +15,8 @@ const statusClasses = {
 
 export default async function AdminPagesPage() {
   await connection();
-  const pages = await getAdminPagesForSite(getActiveProjectSlug());
+  const pages = await getAdminPagesForSite(await getActiveAdminSiteSlug());
+  const baseUrl = getSiteBaseUrl();
 
   return (
     <div dir="rtl" className="space-y-6">
@@ -109,6 +111,16 @@ export default async function AdminPagesPage() {
                       >
                         {he.admin.pages.settingsAction}
                       </Link>
+                      {page.status === "published" ? (
+                        <a
+                          href={pagePublicUrl(baseUrl, page.slug)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                        >
+                          {he.admin.pages.liveAction}
+                        </a>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

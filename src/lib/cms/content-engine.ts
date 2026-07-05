@@ -263,6 +263,40 @@ export async function getContentTypeByKey(
   };
 }
 
+/**
+ * Fetches a single content type by its id (e.g. a template's `contentTypeId`).
+ * Returns `{ ok: false, error: "not_found" }` when no matching row exists.
+ */
+export async function getContentTypeById(
+  siteSlug: string,
+  id: string,
+): Promise<GetContentTypeResult> {
+  const site = await getActiveSiteBySlug(siteSlug);
+  if (!site) return { ok: false, error: "site_not_found" };
+
+  const supabase = createServerClient();
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any)
+    .from("content_types")
+    .select("*")
+    .eq("site_id", site.id)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[getContentTypeById]", error.message);
+    return { ok: false, error: "database_error" };
+  }
+
+  if (!data) return { ok: false, error: "not_found" };
+
+  return {
+    ok: true,
+    contentType: mapContentTypeRow(data as ContentTypeRow),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // createContentField
 // ---------------------------------------------------------------------------

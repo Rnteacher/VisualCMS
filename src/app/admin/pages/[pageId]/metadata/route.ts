@@ -6,6 +6,7 @@ type MetadataUpdateBody = {
   description?: unknown;
   seoTitle?: unknown;
   seoDescription?: unknown;
+  ogImage?: unknown;
 };
 
 function isOptionalString(value: unknown) {
@@ -35,7 +36,8 @@ export async function POST(
     typeof body.slug !== "string" ||
     !isOptionalString(body.description) ||
     !isOptionalString(body.seoTitle) ||
-    !isOptionalString(body.seoDescription)
+    !isOptionalString(body.seoDescription) ||
+    !isOptionalString(body.ogImage)
   ) {
     return Response.json(
       { ok: false, error: "invalid_metadata_payload" },
@@ -50,6 +52,7 @@ export async function POST(
     description: optionalString(body.description),
     seoTitle: optionalString(body.seoTitle),
     seoDescription: optionalString(body.seoDescription),
+    ogImage: optionalString(body.ogImage),
   });
 
   if (!result.ok) {

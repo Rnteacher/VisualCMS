@@ -43,7 +43,19 @@ type NavLink = {
   match?: string;
 };
 
-export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
+type ProjectSummary = { slug: string; name: string };
+
+export function AdminSidebar({
+  userEmail,
+  isAdmin = false,
+  projects = [],
+  activeProjectSlug = "",
+}: {
+  userEmail?: string | null;
+  isAdmin?: boolean;
+  projects?: ProjectSummary[];
+  activeProjectSlug?: string;
+}) {
   const pathname = usePathname();
   const isHome = pathname === "/admin";
 
@@ -61,6 +73,7 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
     { label: t.navMedia, href: "/admin/media", icon: <ImageIcon />, match: "/admin/media" },
     { label: t.navContent, href: "/admin/content-engine", icon: <DatabaseIcon />, match: "/admin/content-engine" },
     { label: t.navFormSubmissions, href: "/admin/forms/submissions", icon: <InboxIcon />, match: "/admin/forms/submissions" },
+    { label: t.navFormNotify, href: "/admin/forms/notify-rules", icon: <InboxIcon />, match: "/admin/forms/notify-rules" },
     { label: t.navDesignSystem, href: "/admin/design", icon: <PaletteIcon />, match: "/admin/design" },
     { label: t.navSettings, href: "/admin/settings", icon: <SettingsIcon />, match: "/admin/settings" },
   ];
@@ -98,19 +111,65 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
         ))}
       </nav>
 
+      {isAdmin && (
+        <>
+          <SideHeading>{t.adminGroup}</SideHeading>
+          <nav className="space-y-0.5">
+            <SidebarLink
+              link={{ label: t.navAccess, href: "/admin/access", icon: <SettingsIcon />, match: "/admin/access" }}
+              active={pathname === "/admin/access" || pathname.startsWith("/admin/access/")}
+            />
+          </nav>
+        </>
+      )}
+
       <SideHeading>{t.projectsGroup}</SideHeading>
-      <div
-        className="flex items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm"
-        style={{ color: "var(--vc-ink)" }}
-      >
-        <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--vc-accent)" }} />
-        <span className="flex-1 truncate">{t.brandName}</span>
-        <span
-          className="rounded-full px-1.5 py-px text-[9px] font-semibold"
-          style={{ background: "var(--vc-bg-alt)", color: "var(--vc-mute)" }}
-        >
-          {t.comingSoon}
-        </span>
+      <div className="space-y-0.5">
+        {projects.map((project) => {
+          const active = project.slug === activeProjectSlug;
+          return active ? (
+            <div
+              key={project.slug}
+              className="flex items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm font-semibold"
+              style={{ background: "var(--vc-accent-soft)", color: "var(--vc-accent-text)" }}
+              aria-current="true"
+              title={t.activeProjectLabel}
+            >
+              <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--vc-accent)" }} />
+              <span className="flex-1 truncate">{project.name}</span>
+            </div>
+          ) : (
+            <form key={project.slug} method="post" action="/admin/projects/switch">
+              <input type="hidden" name="projectSlug" value={project.slug} />
+              <button
+                type="submit"
+                className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-start text-sm transition-colors"
+                style={{ color: "var(--vc-ink)" }}
+              >
+                <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--vc-border)" }} />
+                <span className="flex-1 truncate">{project.name}</span>
+              </button>
+            </form>
+          );
+        })}
+
+        {/* Create a new project (becomes active on creation). */}
+        <form method="post" action="/admin/projects/create" className="mt-1.5 flex items-center gap-1.5">
+          <input
+            type="text"
+            name="name"
+            placeholder={t.newProjectPlaceholder}
+            className="min-w-0 flex-1 rounded-[8px] px-2 py-1.5 text-xs"
+            style={{ background: "var(--vc-bg-alt)", color: "var(--vc-ink)", border: "1px solid var(--vc-border)" }}
+          />
+          <button
+            type="submit"
+            className="shrink-0 rounded-[8px] px-2.5 py-1.5 text-xs font-semibold text-white"
+            style={{ background: "var(--vc-accent)" }}
+          >
+            {t.createProject}
+          </button>
+        </form>
       </div>
 
       {/* Storage card */}

@@ -5,9 +5,8 @@ import {
   listContentFields,
   listContentTypes,
 } from "@/lib/cms/content-engine";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
-const SITE_SLUG = getActiveProjectSlug();
 const SMOKE_CONTENT_TYPE_KEY = "smoke_test";
 
 type SmokeStep =
@@ -44,6 +43,7 @@ export function GET() {
 }
 
 export async function POST() {
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const contentTypeResult = await createContentType({
     siteSlug: SITE_SLUG,
     key: SMOKE_CONTENT_TYPE_KEY,

@@ -271,7 +271,7 @@ console.log("logo-strip assertions (X7O-B)");
 
 // --- Regression ---
 {
-  for (const t of ["socialLinks", "stats", "gallery", "video", "embed", "tabs", "accordion", "cards", "cardsGrid", "hero", "cta"] as WidgetType[]) {
+  for (const t of ["socialLinks", "stats", "gallery", "video", "embed", "tabs", "accordion", "cardsGrid"] as WidgetType[]) {
     check(`${t} still registered`, t in widgetRegistry);
   }
 }

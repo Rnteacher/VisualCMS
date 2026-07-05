@@ -10,9 +10,33 @@ import {
 } from "@/lib/grid-cms/document-model";
 import { createServerClient } from "@/lib/supabase/server";
 import { validateCardsGridReferences } from "@/lib/cms/cardsgrid-linked-card-validation";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
+import { getCurrentUser } from "@/lib/cms/ownership";
+import { isOwnedBy } from "@/lib/cms/ownership-rules";
+import { normalizeOgImage } from "@/lib/site/page-metadata";
 
-const SITE_SLUG = getActiveProjectSlug();
+/**
+ * Owner-gating (M7): a page mutation is permitted only when the page's site is
+ * owned by the current user (legacy unowned sites stay editable). Pre-checked
+ * before each mutation so a user can only touch pages in their own workspace.
+ */
+export async function currentUserOwnsPage(pageId: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (!user) return false;
+  const supabase = createServerClient();
+  const { data: page } = await supabase
+    .from("pages")
+    .select("site_id")
+    .eq("id", pageId)
+    .maybeSingle();
+  if (!page) return false;
+  const { data: site } = await supabase
+    .from("sites")
+    .select("owner_id")
+    .eq("id", page.site_id as string)
+    .maybeSingle();
+  return isOwnedBy((site?.owner_id as string | null) ?? null, user.id);
+}
 
 type UpdatePageLayoutDraftInput = {
   pageId: string;
@@ -38,6 +62,8 @@ type UpdatePageMetadataInput = {
   description: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** #19 — per-page OG image (relative path or http(s) URL). */
+  ogImage?: string | null;
 };
 
 type CreatePageInput = {
@@ -107,6 +133,11 @@ export async function updatePageLayoutDraft({
     return { ok: false, error: "invalid_page_id" };
   }
 
+  const supabase = createServerClient();
+  if (!(await currentUserOwnsPage(pageId))) {
+    return { ok: false, error: "page_not_found" };
+  }
+
   // M1b: the editor may send a multi-canvas v2 document. Normalise as a document
   // (a v1 layout wraps to a single canvas). A single-canvas + vertical-flow
   // document is STORED as v1 `{version:1,sections}` — byte-identical to the
@@ -122,15 +153,13 @@ export async function updatePageLayoutDraft({
   // X7N-E: graph-aware save boundary for CardsGrid linked Card references.
   // Validated over ALL canvases' sections (flattened).
   const refCheck = await validateCardsGridReferences({
-    siteSlug: SITE_SLUG,
+    siteSlug: await getActiveAdminSiteSlug(),
     layout: { version: 1, sections: flatSections },
     hostKind: "page",
   });
   if (!refCheck.ok) {
     return { ok: false, error: refCheck.error };
   }
-
-  const supabase = createServerClient();
 
   const { data, error } = await supabase
     .from("pages")
@@ -161,6 +190,7 @@ export async function updatePageMetadata({
   description,
   seoTitle,
   seoDescription,
+  ogImage,
 }: UpdatePageMetadataInput): Promise<UpdatePageMetadataResult> {
   if (!pageId || !isValidPageId(pageId)) {
     return { ok: false, error: "invalid_page_id" };
@@ -177,6 +207,9 @@ export async function updatePageMetadata({
   }
 
   const supabase = createServerClient();
+  if (!(await currentUserOwnsPage(pageId))) {
+    return { ok: false, error: "page_not_found" };
+  }
 
   const { data, error } = await supabase
     .from("pages")
@@ -186,6 +219,7 @@ export async function updatePageMetadata({
       description: normalizeOptionalText(description),
       seo_title: normalizeOptionalText(seoTitle),
       seo_description: normalizeOptionalText(seoDescription),
+      og_image: normalizeOgImage(ogImage),
       status: "draft",
     })
     .eq("id", pageId)
@@ -299,6 +333,9 @@ export async function publishPage({
   }
 
   const supabase = createServerClient();
+  if (!(await currentUserOwnsPage(pageId))) {
+    return { ok: false, error: "page_not_found" };
+  }
   const publishedAt = new Date().toISOString();
 
   const { data, error } = await supabase
@@ -331,6 +368,9 @@ export async function archivePage({
   }
 
   const supabase = createServerClient();
+  if (!(await currentUserOwnsPage(pageId))) {
+    return { ok: false, error: "page_not_found" };
+  }
 
   const { data, error } = await supabase
     .from("pages")
@@ -361,11 +401,14 @@ export async function duplicatePage({
   }
 
   const supabase = createServerClient();
+  if (!(await currentUserOwnsPage(pageId))) {
+    return { ok: false, error: "not_found" };
+  }
 
   const { data: sourcePage, error: sourceError } = await supabase
     .from("pages")
     .select(
-      "id, site_id, title, slug, page_kind, layout, settings, description, seo_title, seo_description",
+      "id, site_id, title, slug, page_kind, layout, settings, description, seo_title, seo_description, og_image",
     )
     .eq("id", pageId)
     .maybeSingle();
@@ -410,6 +453,7 @@ export async function duplicatePage({
       description: sourcePage.description,
       seo_title: sourcePage.seo_title,
       seo_description: sourcePage.seo_description,
+      og_image: sourcePage.og_image,
       published_at: null,
     })
     .select("id")

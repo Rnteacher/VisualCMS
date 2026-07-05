@@ -29,7 +29,7 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { getMediaAssetById } from "@/lib/cms/media-assets";
+import { getMediaAssetById, currentUserOwnsMediaAsset } from "@/lib/cms/media-assets";
 import { fetchDriveImageBytes } from "@/lib/drive/thumbnail";
 
 export async function GET(
@@ -40,6 +40,11 @@ export async function GET(
   const { assetId } = await params;
 
   if (!assetId || typeof assetId !== "string") {
+    return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+  }
+
+  // Owner-gating (M7): don't serve thumbnails for other tenants' assets.
+  if (!(await currentUserOwnsMediaAsset(assetId))) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   }
 

@@ -186,13 +186,16 @@ function DesignUnitCard({ item }: { item: DesignUnitListItem }) {
 
   return (
     <li className="group flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-      {/* Abstract visual band (NOT a layout preview / screenshot) */}
+      {/* E4 (#12) — live thumbnail: an <iframe> of the unit rendered by the public
+          renderer (cached in unit_snapshots). The gradient + glyph sit BEHIND it
+          as the loading / fallback state (shown until the iframe paints, or if it
+          can't resolve). The iframe is non-interactive so the Link stays clickable. */}
       <Link
         href={item.href}
-        className={`relative flex h-24 items-center justify-center bg-gradient-to-br ${k.band}`}
+        className={`relative block h-24 overflow-hidden bg-gradient-to-br ${k.band}`}
         aria-label={`${k.label}: ${item.title}`}
       >
-        <span className="text-white/90">
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-white/90">
           {isPage ? (
             <PageBandGlyph />
           ) : isHeader ? (
@@ -209,6 +212,23 @@ function DesignUnitCard({ item }: { item: DesignUnitListItem }) {
             <ComponentBandGlyph />
           )}
         </span>
+        <iframe
+          title={`${k.label}: ${item.title}`}
+          src={`/admin/design-units/snapshot/${item.kind}/${item.id}`}
+          loading="lazy"
+          sandbox=""
+          tabIndex={-1}
+          aria-hidden
+          className="absolute inset-0 bg-white"
+          style={{
+            width: "333.33%",
+            height: "333.33%",
+            transform: "scale(0.3)",
+            transformOrigin: "top left",
+            border: 0,
+            pointerEvents: "none",
+          }}
+        />
         <span
           className={`absolute end-2 top-2 inline-flex rounded-full border bg-white px-2 py-0.5 text-[10.5px] font-semibold ${k.badge}`}
         >

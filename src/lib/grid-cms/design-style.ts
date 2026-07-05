@@ -6,6 +6,7 @@
  */
 
 import { normalizeSectionAnchorId } from "./section-style";
+import { normalizeScopedCss } from "./scoped-css";
 import {
   normalizeVisibilityConditions,
   validateVisibilityConditions,
@@ -16,6 +17,11 @@ import {
   sanitizeHref,
   type WrapperLink,
 } from "./wrapper-link";
+import {
+  normalizeTooltip,
+  TOOLTIP_PLACEMENTS,
+  type WidgetTooltip,
+} from "./tooltip";
 
 // ---------------------------------------------------------------------------
 // Token allowlists
@@ -363,17 +369,23 @@ export type DesignVisibility = {
  * - `"section"`: `position: sticky` pinned to the top of the scroll viewport,
  *   naturally bounded by the widget's section (its grid containing block) — pure
  *   CSS, zero JS, degrades to plain flow with JS off.
+ * - `"until"` (Milestone 1): pins (across sections) until a sentinel element —
+ *   referenced by id (`untilId`, e.g. a downstream section anchor) — reaches the
+ *   top. Needs `runtime/sticky.js` (placeholder + fixed + scroll). **JS off ⇒
+ *   plain flow** (accepted degradation), so the renderer emits NO sticky CSS for
+ *   this mode, only the runtime's data attributes.
  *
- * `"page"` (spans the whole page; needs the widget lifted out of its section's
- * containing block) and `"until"` (release at a sentinel widget; needs a client
- * IntersectionObserver) are deferred — see docs/sticky-behaviors-c3.md.
+ * - `"page"` (Milestone 4): pins for the WHOLE page once it would scroll off —
+ *   never releases. Same runtime mechanism as `until` (fixed cell + placeholder)
+ *   but with no sentinel, so the cell stays pinned to the bottom of the page.
+ *   **JS off ⇒ plain flow** (the renderer emits NO sticky CSS), like `until`.
  */
-export type DesignStickyMode = "section";
+export type DesignStickyMode = "section" | "until" | "page";
 
 /** Top offset token applied while a sticky widget is pinned (Phase C3). */
 export type DesignStickyOffset = "none" | "sm" | "md" | "lg";
 
-export const DESIGN_STICKY_MODES: readonly DesignStickyMode[] = ["section"];
+export const DESIGN_STICKY_MODES: readonly DesignStickyMode[] = ["section", "until", "page"];
 export const DESIGN_STICKY_OFFSETS: readonly DesignStickyOffset[] = [
   "none",
   "sm",
@@ -390,6 +402,12 @@ export type DesignAdvanced = {
    * Sanitized class token list. This is not raw CSS.
    */
   className?: string;
+  /**
+   * D6 (M5 #17) — scoped custom CSS: a canonical `prop: value; …` string of
+   * ALLOWLISTED declarations only (see `scoped-css.ts`). Applied as inline style
+   * on the widget wrapper, so it is scoped to that element by construction.
+   */
+  customCss?: string;
   visibility?: DesignVisibility;
   stacking?: {
     /**
@@ -408,6 +426,8 @@ export type DesignAdvanced = {
   sticky?: {
     mode: DesignStickyMode;
     offset?: DesignStickyOffset;
+    /** `until` mode only — the sentinel element id to release at (sanitized). */
+    untilId?: string;
   };
   /**
    * Visibility conditions (Phase B3) — an AND-list. Server-evaluable conditions
@@ -424,6 +444,12 @@ export type DesignAdvanced = {
    * See `wrapper-link.ts`.
    */
   wrapperLink?: WrapperLink;
+  /**
+   * Tooltip (Milestone 1) — a whole-widget hover/focus tooltip. Applied by the
+   * public renderer as a `data-tooltip` attribute + `vc-tooltip` class (pure CSS,
+   * zero-JS). See `tooltip.ts`.
+   */
+  tooltip?: WidgetTooltip;
 };
 
 export type DesignValidationResult =
@@ -795,22 +821,26 @@ export function normalizeDesignAdvanced(
     typeof value.className === "string"
       ? normalizeDesignClassName(value.className)
       : undefined;
+  const customCss = normalizeScopedCss(value.customCss);
   const visibility = normalizeVisibility(value.visibility);
   const stacking = normalizeStacking(value.stacking);
   const sticky = normalizeSticky(value.sticky);
   const conditions = normalizeVisibilityConditions(value.conditions);
   const accessibility = normalizeAccessibility(value.accessibility);
   const wrapperLink = normalizeWrapperLink(value.wrapperLink);
+  const tooltip = normalizeTooltip(value.tooltip);
 
   return emptyToUndefined({
     htmlId,
     className,
+    customCss,
     visibility,
     stacking,
     sticky,
     conditions,
     accessibility,
     wrapperLink,
+    tooltip,
   });
 }
 
@@ -874,13 +904,42 @@ export function validateDesignAdvanced(value: unknown): DesignValidationResult {
   assertKnownKeys(value, "advanced", [
     "htmlId",
     "className",
+    "customCss",
     "visibility",
     "stacking",
     "sticky",
     "conditions",
     "accessibility",
     "wrapperLink",
+    "tooltip",
   ], errors);
+
+  if (value.customCss !== undefined) {
+    // Must be a string already canonicalised to allowlisted declarations only.
+    if (typeof value.customCss !== "string" || normalizeScopedCss(value.customCss) !== value.customCss) {
+      errors.push("advanced.customCss must be a canonical allowlisted scoped-CSS string");
+    }
+  }
+
+  if (value.tooltip !== undefined) {
+    const tip = value.tooltip;
+    if (typeof tip !== "object" || tip === null) {
+      errors.push("advanced.tooltip must be an object");
+    } else {
+      const tt = tip as { text?: unknown; placement?: unknown };
+      for (const k of Object.keys(tt)) {
+        if (k !== "text" && k !== "placement") {
+          errors.push(`advanced.tooltip has unknown key "${k}"`);
+        }
+      }
+      if (typeof tt.text !== "string" || tt.text.trim() === "") {
+        errors.push("advanced.tooltip.text must be a non-empty string");
+      }
+      if (tt.placement !== undefined && !(TOOLTIP_PLACEMENTS as readonly string[]).includes(tt.placement as string)) {
+        errors.push("advanced.tooltip.placement must be top|bottom|left|right");
+      }
+    }
+  }
 
   if (value.wrapperLink !== undefined) {
     const wl = value.wrapperLink;
@@ -1039,6 +1098,15 @@ function normalizeSticky(
   if (mode === undefined) return undefined;
 
   const offset = normalizeToken(value.offset, DESIGN_STICKY_OFFSETS);
+
+  // `until` mode is meaningless without a sentinel id — drop to nothing (the
+  // runtime would have no target). The id reuses the anchor-id sanitizer.
+  if (mode === "until") {
+    const untilId =
+      typeof value.untilId === "string" ? normalizeSectionAnchorId(value.untilId) : undefined;
+    if (!untilId) return undefined;
+    return emptyToUndefined({ mode, offset, untilId });
+  }
   return emptyToUndefined({ mode, offset });
 }
 
@@ -1700,7 +1768,7 @@ function validateSticky(value: unknown, errors: string[]): void {
     return;
   }
 
-  assertKnownKeys(value, "advanced.sticky", ["mode", "offset"], errors);
+  assertKnownKeys(value, "advanced.sticky", ["mode", "offset", "untilId"], errors);
 
   if (!isToken(value.mode, DESIGN_STICKY_MODES)) {
     errors.push(
@@ -1714,6 +1782,14 @@ function validateSticky(value: unknown, errors: string[]): void {
     errors.push(
       `advanced.sticky.offset must be one of: ${DESIGN_STICKY_OFFSETS.join(", ")}`,
     );
+  }
+  // `until` requires a sentinel id; other modes must not carry one.
+  if (value.mode === "until") {
+    if (typeof value.untilId !== "string" || value.untilId.trim() === "") {
+      errors.push("advanced.sticky.untilId is required for mode 'until'");
+    }
+  } else if (value.untilId !== undefined) {
+    errors.push("advanced.sticky.untilId is only valid for mode 'until'");
   }
 }
 

@@ -73,7 +73,6 @@ console.log("cardsgrid-linked-card (X7N-E) assertions");
 
 // --- 1/2: legacy + local unchanged ----------------------------------------
 {
-  check("1. legacy cards widget still registered", "cards" in widgetRegistry);
   const props = (createDefaultWidget("cardsGrid").props as CardsGridWidgetProps);
   const normalized = normalizeCardsGridProps(props);
   check(

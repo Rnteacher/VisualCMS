@@ -18,7 +18,7 @@ import { getSiteBranding } from "@/lib/cms/site-branding";
 import { getSiteTheme } from "@/lib/cms/site-theme";
 import { he } from "@/lib/i18n/he";
 import type { ButtonStyle, SiteTheme } from "@/lib/theme";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 function Section({
   children,
@@ -119,9 +119,10 @@ function ThemePreview({ theme }: { theme: SiteTheme }) {
 export default async function AdminDesignPage() {
   await connection();
 
+  const siteSlug = await getActiveAdminSiteSlug();
   const [theme, branding] = await Promise.all([
-    getSiteTheme(getActiveProjectSlug()),
-    getSiteBranding(getActiveProjectSlug()),
+    getSiteTheme(siteSlug),
+    getSiteBranding(siteSlug),
   ]);
 
   return (

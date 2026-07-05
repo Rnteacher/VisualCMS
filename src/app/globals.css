@@ -328,6 +328,135 @@ body {
   }
 }
 
+/* C1b (#18) — dense page grid (24/16/8 cols) for documents with gridDensity=24.
+   Base 12/8/4 documents keep the stock Tailwind grid-cols-* classes (unchanged).
+   Placements are line-based (grid-column: col / span n), so only the container's
+   column count changes with density. */
+.vc-grid-dense {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+@media (min-width: 768px) {
+  .vc-grid-dense {
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .vc-grid-dense {
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+  }
+}
+
+/* #14 — page-level overlay sections (modal / off-canvas). Open/close BASELINE is
+   pure CSS via `:target` (a link to `#<id>` opens; backdrop/close links to `#`
+   close) — zero JS. `runtime/modal.js` adds ESC / scroll-lock / focus. */
+.vc-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.vc-overlay:target {
+  display: flex;
+}
+.vc-overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+}
+.vc-overlay-panel {
+  position: relative;
+  margin: auto;
+  width: 100%;
+  max-height: 100dvh;
+  overflow: auto;
+  background: var(--cms-color-surface, #ffffff);
+  outline: none;
+}
+.vc-overlay-modal .vc-overlay-panel {
+  max-width: 42rem;
+  border-radius: 0.75rem;
+  animation: vc-overlay-zoom 180ms ease-out;
+}
+/* Off-canvas: a full-height drawer pinned to the inline-end edge (RTL-aware). */
+.vc-overlay-offcanvas .vc-overlay-panel {
+  margin-inline-start: auto;
+  margin-block: 0;
+  height: 100dvh;
+  max-width: 22rem;
+  animation: vc-overlay-slide 200ms ease-out;
+}
+.vc-overlay-close {
+  position: absolute;
+  top: 0.5rem;
+  inset-inline-end: 0.5rem;
+  display: inline-flex;
+  padding: 0.25rem;
+  border-radius: 0.375rem;
+  color: var(--cms-color-muted-text, #64748b);
+  z-index: 1;
+}
+.vc-overlay-close:hover {
+  color: var(--cms-color-text, #0f172a);
+}
+.vc-overlay-scroll-lock {
+  overflow: hidden;
+}
+@keyframes vc-overlay-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vc-overlay-slide {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-overlay-modal .vc-overlay-panel,
+  .vc-overlay-offcanvas .vc-overlay-panel {
+    animation: none;
+  }
+}
+
+/* Phase H2 — menu open animation. A native <details> reveals its panel
+   instantly; this runs a one-shot fade+slide on the panel when it opens. Pure
+   CSS, zero JS — JS-off / unsupported simply shows the panel instantly, and the
+   close is instant (CSS can't animate <details> closing). Targets:
+   - desktop dropdown panel  → `.vc-nav-dropdown[open] > div`
+   - mobile drawer           → `[data-nav-mobile][open] > ul`
+   - mobile nested group     → `.vc-nav-dropdown[open] > ul`
+   prefers-reduced-motion disables the animation entirely. */
+@keyframes vc-nav-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.vc-nav-dropdown[open] > div,
+.vc-nav-dropdown[open] > ul,
+[data-nav-mobile][open] > ul {
+  animation: vc-nav-reveal 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-nav-dropdown[open] > div,
+  .vc-nav-dropdown[open] > ul,
+  [data-nav-mobile][open] > ul {
+    animation: none;
+  }
+}
+
 /* Phase P2 — server-safe Tabs. Active-tab styling is driven by the aria state
    the runtime maintains, so the default tab is styled correctly even before/
    without JS (when all panels are stacked and visible). */
@@ -625,6 +754,59 @@ body {
   .vc-mousefx {
     translate: none !important;
     transition: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Milestone 1 — pure-CSS tooltip (advanced.tooltip). Zero-JS: the bubble text
+ * comes from `content: attr(data-tooltip)` (plain text — no HTML injection), shown
+ * on :hover / :focus-within. Works with JS off. Reduced-motion drops the fade.
+ * ------------------------------------------------------------------------- */
+.vc-tooltip {
+  position: relative;
+}
+.vc-tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  z-index: 50;
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
+  background: var(--vc-fg, #0f172a);
+  color: var(--vc-surface, #ffffff);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.vc-tooltip:hover::after,
+.vc-tooltip:focus-within::after {
+  opacity: 1;
+}
+.vc-tooltip-top::after {
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%) translateY(-6px);
+}
+.vc-tooltip-bottom::after {
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+}
+.vc-tooltip-left::after {
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%) translateX(-6px);
+}
+.vc-tooltip-right::after {
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%) translateX(6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-tooltip::after {
+    transition: none;
   }
 }
 

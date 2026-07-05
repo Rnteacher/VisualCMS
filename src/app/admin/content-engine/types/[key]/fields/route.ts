@@ -8,9 +8,7 @@ import type {
   ContentFieldOptions,
   ContentFieldType,
 } from "@/lib/content-engine/types";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 type CreateContentFieldBody = {
   key?: unknown;
@@ -61,6 +59,7 @@ export async function GET(
   { params }: { params: Promise<{ key: string }> },
 ) {
   const { key } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const url = new URL(request.url);
   const fieldTypeFilter = url.searchParams.get("fieldType");
 
@@ -98,6 +97,7 @@ export async function POST(
   { params }: { params: Promise<{ key: string }> },
 ) {
   const { key: contentTypeKey } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   let body: CreateContentFieldBody;
 
   try {

@@ -319,7 +319,7 @@ console.log("social-links assertions (X7O-A)");
 
 // --- Regression ---
 {
-  for (const t of ["gallery", "video", "embed", "tabs", "accordion", "cards", "cardsGrid", "hero", "cta"] as WidgetType[]) {
+  for (const t of ["gallery", "video", "embed", "tabs", "accordion", "cardsGrid"] as WidgetType[]) {
     check(`${t} still registered`, t in widgetRegistry);
   }
 }

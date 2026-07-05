@@ -17,9 +17,7 @@
 
 import { NextResponse } from "next/server";
 import { archiveContentEntry } from "@/lib/cms/content-entries";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 export async function POST(
   _req: Request,
@@ -34,6 +32,7 @@ export async function POST(
     );
   }
 
+  const SITE_SLUG = await getActiveAdminSiteSlug();
   const result = await archiveContentEntry({ siteSlug: SITE_SLUG, entryId });
 
   if (!result.ok) {

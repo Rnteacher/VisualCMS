@@ -19,6 +19,7 @@ import {
   isMvpContentFieldType,
   isValidContentKey,
   normalizeContentKey,
+  prepareNewContentType,
   resolveLiteralFallbackPolicy,
 } from "./helpers";
 import type { ContentFieldBinding } from "./types";
@@ -122,6 +123,19 @@ assert(!isValidContentKey("Main"), "uppercase is invalid");
 assert(!isValidContentKey("_foo"), "leading underscore is invalid");
 assert(!isValidContentKey("foo bar"), "space is invalid");
 assert(!isValidContentKey("café"), "non-ASCII is invalid");
+
+// ---------------------------------------------------------------------------
+// prepareNewContentType (L1 inline create-CPT)
+// ---------------------------------------------------------------------------
+
+const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+assert(eq(prepareNewContentType("project", "Projects"), { ok: true, key: "project", label: "Projects" }), "explicit key + label");
+assert(eq(prepareNewContentType("", "Staff Member"), { ok: true, key: "staff_member", label: "Staff Member" }), "key derived from label when blank");
+assert(eq(prepareNewContentType("Solar-Lab 2026", "Solar Lab"), { ok: true, key: "solar_lab_2026", label: "Solar Lab" }), "key normalised from messy input");
+assert(eq(prepareNewContentType("project", "   "), { ok: false, error: "invalid_label" }), "blank label rejected");
+assert(eq(prepareNewContentType("123", "Numbers"), { ok: false, error: "invalid_key" }), "explicit invalid key (leading digit) rejected, not silently changed");
+assert(eq(prepareNewContentType("---", "###"), { ok: false, error: "invalid_key" }), "no usable key after normalisation");
+assert(eq(prepareNewContentType("  Projects  ", "Projects"), { ok: true, key: "projects", label: "Projects" }), "key trimmed + lowercased");
 
 // ---------------------------------------------------------------------------
 // createContentFieldValuePayload

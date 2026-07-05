@@ -10,15 +10,15 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getPublishedPageBySlug } from "@/lib/cms/pages";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-import { getSiteBaseUrl } from "@/lib/site/site-url";
+import { getActivePublicSiteSlug } from "@/lib/cms/active-public-project";
+import { getSiteBaseUrl, HOME_PAGE_SLUG } from "@/lib/site/site-url";
 import { buildPublicMetadata } from "@/lib/site/page-metadata";
 import { PublicPageView } from "@/components/public/PublicPageView";
 
-export const HOME_PAGE_SLUG = "home";
+export { HOME_PAGE_SLUG };
 
 export async function generateMetadata(): Promise<Metadata> {
-  const page = await getPublishedPageBySlug(getActiveProjectSlug(), HOME_PAGE_SLUG);
+  const page = await getPublishedPageBySlug(await getActivePublicSiteSlug(), HOME_PAGE_SLUG);
   if (!page) return {};
   return buildPublicMetadata({
     title: page.seo_title ?? page.title,
@@ -34,7 +34,7 @@ export default async function HomePage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await connection();
-  const page = await getPublishedPageBySlug(getActiveProjectSlug(), HOME_PAGE_SLUG);
+  const page = await getPublishedPageBySlug(await getActivePublicSiteSlug(), HOME_PAGE_SLUG);
   if (!page) notFound();
   const sp = searchParams ? await searchParams : undefined;
   return <PublicPageView page={page} searchParams={sp} />;

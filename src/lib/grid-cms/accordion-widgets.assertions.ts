@@ -377,8 +377,6 @@ console.log("accordion-widgets assertions (X7L-C)");
   check("spacer still registered", "spacer" in widgetRegistry);
   check("icon still registered", "icon" in widgetRegistry);
   check("tabs still registered", "tabs" in widgetRegistry);
-  check("legacy hero widget remains registered", "hero" in widgetRegistry);
-  check("legacy cta widget remains registered", "cta" in widgetRegistry);
 }
 
 if (failures > 0) {

@@ -310,7 +310,7 @@ console.log("table + badge assertions (X7O-E)");
   const editor = he.admin.pages.detail.structuredEditor.widgetEditor;
   check("table/badge labels present", typeof labels.table === "string" && typeof labels.badge === "string");
   check("table/badge inspector strings present", typeof editor.table.addRow === "string" && typeof editor.badge.toneOptions.warning === "string");
-  for (const t of ["timeline", "map", "featureList", "faq", "socialLinks", "stats", "logoStrip", "testimonial", "gallery", "video", "embed", "tabs", "accordion", "cards", "cardsGrid", "hero", "cta"] as WidgetType[]) {
+  for (const t of ["timeline", "map", "featureList", "faq", "socialLinks", "stats", "logoStrip", "testimonial", "gallery", "video", "embed", "tabs", "accordion", "cardsGrid"] as WidgetType[]) {
     check(`${t} still registered`, t in widgetRegistry);
   }
 }

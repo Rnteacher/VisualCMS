@@ -12,9 +12,7 @@
 
 import { createContentEntry } from "@/lib/cms/content-entries";
 import type { ContentEntry } from "@/lib/content-engine/types";
-import { getActiveProjectSlug } from "@/lib/cms/active-project";
-
-const SITE_SLUG = getActiveProjectSlug();
+import { getActiveAdminSiteSlug } from "@/lib/cms/active-admin-project";
 
 function toPickerEntry(entry: ContentEntry) {
   return {
@@ -53,6 +51,7 @@ export async function POST(
   { params }: { params: Promise<{ key: string }> },
 ) {
   const { key: contentTypeKey } = await params;
+  const SITE_SLUG = await getActiveAdminSiteSlug();
 
   let body: CreateEntryBody;
   try {
